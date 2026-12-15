@@ -228,7 +228,8 @@ func (c *Client) FindVideos(ctx context.Context, f VideoFilter, pageNum, perPage
 }
 
 // FindAllVideos returns every video matching f. progress, if non-nil, is
-// called after each page.
+// called after each page. On an error, including cancellation, the pages
+// already read are returned with it.
 func (c *Client) FindAllVideos(ctx context.Context, f VideoFilter, progress func(done, total int)) ([]Video, error) {
 	return c.findAllVideos(ctx, f.object(), progress)
 }
@@ -286,7 +287,7 @@ func (c *Client) findAllVideos(ctx context.Context, o videoObjectFilter, progres
 	for pageNum := 1; ; pageNum++ {
 		items, total, err := c.findVideoPage(ctx, o, pageNum, MaxPerPage)
 		if err != nil {
-			return nil, err
+			return out, err
 		}
 		out = append(out, items...)
 		if progress != nil {

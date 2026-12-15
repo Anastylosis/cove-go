@@ -187,3 +187,28 @@ func TestVideoHelpers(t *testing.T) {
 		t.Errorf("TagNames prefers Tags: %v", got)
 	}
 }
+
+func TestFindAllVideosKeepsPagesOnError(t *testing.T) {
+	calls := 0
+	c := serve(t, func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		if calls > 1 {
+			w.WriteHeader(http.StatusInternalServerError)
+			return
+		}
+		var b strings.Builder
+		b.WriteString(`{"totalCount":1500,"items":[`)
+		for i := range MaxPerPage {
+			if i > 0 {
+				b.WriteString(",")
+			}
+			b.WriteString(`{"id":1}`)
+		}
+		b.WriteString(`]}`)
+		_, _ = w.Write([]byte(b.String()))
+	})
+	vs, err := c.FindAllVideos(context.Background(), VideoFilter{}, nil)
+	if err == nil || len(vs) != MaxPerPage {
+		t.Errorf("got %d videos, err %v; want the first page and an error", len(vs), err)
+	}
+}
