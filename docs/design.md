@@ -1,0 +1,89 @@
+# Design
+
+Why the client is shaped this way. Facts about Cove's API are in the README;
+this file is about what the client does with them.
+
+## One Cove release at a time
+
+Cove's REST API is unversioned and changes between releases. Each cove-go
+release is tested against one Cove release, `TestedCoveVersion`, and the
+OpenAPI document that release serves is committed as `openapi/v<version>.json`.
+`Status` reports the server's version so a caller can warn on a mismatch.
+
+Bumping Cove: save the new spec, run
+`go run ./internal/cmd/specdiff openapi/v<old>.json openapi/v<new>.json`, fix
+what it lists, run the integration suite against the new image, then replace
+the old spec file. `openapi/used.txt` is the list it checks; it has to grow
+with the client.
+
+## Hand-written types
+
+The spec is OpenAPI 3.1 with nullable unions on almost every field, and many
+responses are undocumented ("200 OK", no schema). A generator would produce
+535 types, most of them unused, and nothing for the responses that matter.
+The types here hold the fields callers read, decoded leniently: an unknown
+field is ignored, so an additive Cove change is not a break.
+
+## Reads bypass Cove's cache
+
+Cove output-caches `GET` responses for a second and does not evict on write.
+A program that writes and then reads (as an import's read-back does) would see
+the old value. Every `GET` carries a random `_cg` query key; Cove varies its
+cache on the query string, so each read is a miss. Writes return the saved
+entity, which callers can use instead of a second read.
+
+## The token never leaves the client
+
+Cove appends the caller's token to image URLs (`imagePath=…&access_token=…`).
+Those values get printed, logged and written to files, so every image URL is
+stripped of `access_token` when decoded. The token is also scrubbed from
+error text, which some failures echo.
+
+## Stable paging
+
+Cove's default order is `updated_at`. A run that lists videos while updating
+them would see rows move between pages, skipping some and repeating others.
+Videos are listed by `created_at`, entities by `name`; both break ties by id.
+
+`FindAllVideos` pages at 1000, Cove's maximum, and returns the pages it has
+read along with an error, including cancellation.
+
+## Exact names
+
+Cove's `name` filter is a case-insensitive substring match, and its `equals`
+modifier is case-sensitive, while names are unique regardless of case. So the
+`Find*ByName` calls page through the substring results and compare on the
+client: an exact-case match first, then a case-insensitive one. Performers are
+unique by name plus disambiguation; `FindPerformerByName` prefers the one
+without a disambiguation and reports `ErrAmbiguous` rather than guessing among
+several that have one.
+
+A create that loses a race returns `ErrConflict`; the caller re-finds.
+
+## Partial updates
+
+`VideoUpdate` fields are pointers with `omitempty`: nil is "leave it", a
+pointer to `""` is "clear it", because Cove stores a blank string as no value.
+Date and studio cannot be cleared that way, so `ClearVideoFields` maps each
+field to whichever mechanism Cove honours for it.
+
+## Lists: atomic where Cove allows
+
+Tags and performers are added and removed through Cove's bulk endpoint, which
+merges on the server: an edit made by someone else at the same time survives.
+URLs have no such mode. `AddVideoURLs`/`RemoveVideoURLs` read the list and
+write it back whole, and say so: a URL added by another client in between is
+lost.
+
+## What it does not do
+
+**It does not fetch images.** `SetVideoCover` takes a reader. Downloading a
+scraped URL needs SSRF rules, a size cap and an expiry policy, all of which
+belong to the caller.
+
+**It does not define a media-manager interface.** Consumers declare the few
+methods they call, and a Stash client and this one can both satisfy it.
+
+**It does not wrap the whole API.** The surface is what fss's import needs,
+grown additively when another tool needs more. An untested wrapper is worse
+than none.

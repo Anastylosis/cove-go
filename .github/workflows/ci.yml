@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: Anastylosis/.github/.github/workflows/go-ci.yml@v1
+    permissions:
+      contents: read
+      checks: write
+      # The shared test job declares id-token: write for Codecov's OIDC auth,
+      # and a reusable workflow cannot request more than its caller grants.
+      id-token: write
+    secrets: inherit
+    with:
+      binary-name: cove-go
+      main-package: .
+      # Every unit test drives an httptest stub; reaching a real Cove is a bug.
+      offline-isolation: true
+      platform-tests: true
+      # integration_test.go needs a live Cove, which no runner has: type-check
+      # it without running it.
+      vet-integration-tag: true

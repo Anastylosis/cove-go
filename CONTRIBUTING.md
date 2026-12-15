@@ -1,0 +1,52 @@
+# Contributing
+
+## Tests
+
+`go test ./...` must pass with **no outbound network**. Every unit test drives
+an `httptest` stub; CI enforces it with `offline-isolation`.
+
+The integration suite (`-tags integration`) runs against a real Cove, the dev
+rig in `dev/`:
+
+```sh
+dev/reset.sh                       # fresh rig: owner, library, auth, token, scan
+set -a; . dev/credentials.env; set +a
+go test -tags integration ./...    # read-only
+COVE_IT_WRITE=1 go test -tags integration ./...
+```
+
+Without `COVE_IT_WRITE=1` the suite only reads. With it, tests create
+`cove-go-it-*` tags, performers and studios, edit two of the rig's videos, and
+undo all of it. **Never set it against a library you care about.**
+
+## Adding to the surface
+
+- **No dependencies.** Standard library only.
+- **Check the behaviour on the rig, not just the spec.** The spec omits most
+  responses, and some fields behave in ways it cannot say (see the README's
+  API facts). A new call gets a typed signature, the errors it really
+  returns, a doc comment on what it costs or cannot undo, an httptest-driven
+  test, and an integration test.
+- **Add what you call and decode to `openapi/used.txt`**, so a Cove bump
+  checks it.
+
+## Bumping the tested Cove release
+
+1. Change the image tag in `dev/docker-compose.yml`, run `dev/reset.sh`.
+2. Save `http://localhost:5074/openapi/v1.json` as `openapi/v<new>.json`.
+3. `go run ./internal/cmd/specdiff openapi/v<old>.json openapi/v<new>.json`
+   and fix what it lists.
+4. Run both integration modes, update `TestedCoveVersion`, delete the old
+   spec file.
+
+## Cutting a release
+
+Tag `vMAJOR.MINOR.PATCH`, signed, and push the tag. A published version
+cannot be withdrawn: the module proxy keeps it, and the fix for a bad one is a
+new patch release. CI cannot run the integration suite (there is no Cove on a
+runner), so run both modes on the rig before tagging.
+
+## Documentation
+
+- [README.md](README.md): what it covers, the rig, API facts
+- [docs/design.md](docs/design.md): why the client is shaped this way
