@@ -3,9 +3,12 @@
 package cove
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"image"
+	"image/jpeg"
 	"net/http"
 	"os"
 	"strings"
@@ -197,4 +200,117 @@ func TestIntegrationEntityLookups(t *testing.T) {
 	if !errors.Is(err, ErrConflict) || !errors.As(err, &he) || he.Code != "STUDIO_NAME_CONFLICT" {
 		t.Errorf("duplicate studio = %v, want ErrConflict STUDIO_NAME_CONFLICT", err)
 	}
+}
+
+// must(call())(t) fails the test on call's error and returns its value.
+func must[T any](v T, err error) func(*testing.T) T {
+	return func(t *testing.T) T {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
+}
+
+func noErr(t *testing.T, err error) {
+	t.Helper()
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestIntegrationWrites(t *testing.T) {
+	ctx := context.Background()
+	c := writeClient(t)
+	id := must(c.FindVideoByPath(ctx, "/media/a-hj061 K under pressure.wmv"))(t).ID
+	t.Cleanup(func() {
+		_, _ = c.ClearVideoFields(ctx, id, FieldTitle, FieldCode, FieldDetails, FieldDirector, FieldDate, FieldStudio)
+		_, _ = c.UpdateVideo(ctx, id, VideoUpdate{Organized: new(bool)})
+		_ = c.DeleteVideoCover(ctx, id)
+	})
+
+	tag := must(c.CreateTag(ctx, TagCreate{Name: "cove-go-it W Tag"}))(t)
+	t.Cleanup(func() { _ = c.DeleteTag(ctx, tag.ID) })
+	perf := must(c.CreatePerformer(ctx, PerformerCreate{Name: "cove-go-it W Perf"}))(t)
+	t.Cleanup(func() { _ = c.DeletePerformer(ctx, perf.ID) })
+	studio := must(c.CreateStudio(ctx, StudioCreate{Name: "cove-go-it W Studio"}))(t)
+	t.Cleanup(func() { _ = c.DeleteStudio(ctx, studio.ID) })
+	if _, err := c.CreateTag(ctx, TagCreate{Name: "COVE-GO-IT W TAG"}); !errors.Is(err, ErrConflict) {
+		t.Errorf("duplicate tag = %v, want ErrConflict", err)
+	}
+
+	itScalars(t, c, id, studio.ID)
+	itLists(t, c, id, tag.ID, perf.ID, studio.ID)
+	itCover(t, c, id)
+
+	if err := c.DeleteTag(ctx, tag.ID); err != nil {
+		t.Error(err)
+	}
+	if _, err := c.GetTag(ctx, tag.ID); !errors.Is(err, ErrNotFound) {
+		t.Errorf("deleted tag = %v, want ErrNotFound", err)
+	}
+}
+
+func itScalars(t *testing.T, c *Client, id, studioID int) {
+	ctx := context.Background()
+	title, details, date, yes := "cove-go-it title", "cove-go-it details", "2023-05-06", true
+	got := must(c.UpdateVideo(ctx, id, VideoUpdate{Title: &title, Details: &details, Date: &date, StudioID: &studioID, Organized: &yes}))(t)
+	if *got.Title != title || *got.Date != date || *got.StudioID != studioID || !got.Organized {
+		t.Errorf("UpdateVideo = %+v", got)
+	}
+	// Only the named field changes.
+	code := "cove-go-it-code"
+	got = must(c.UpdateVideo(ctx, id, VideoUpdate{Code: &code}))(t)
+	if *got.Title != title || *got.Code != code {
+		t.Errorf("partial update = %+v", got)
+	}
+}
+
+func itLists(t *testing.T, c *Client, id, tagID, perfID, studioID int) {
+	ctx := context.Background()
+	noErr(t, c.AddVideoTags(ctx, id, tagID))
+	noErr(t, c.AddVideoPerformers(ctx, id, perfID))
+	must(c.AddVideoURLs(ctx, id, "https://example.com/a", "https://example.com/b"))(t)
+	got := must(c.GetVideo(ctx, id))(t)
+	if len(got.Tags) != 1 || got.Tags[0].ID != tagID || len(got.Performers) != 1 || len(got.URLs) != 2 {
+		t.Errorf("after adds: tags %+v performers %+v urls %v", got.Tags, got.Performers, got.URLs)
+	}
+	if got.StudioID == nil || *got.StudioID != studioID {
+		t.Errorf("tag add disturbed studio: %v", got.StudioID)
+	}
+
+	noErr(t, c.RemoveVideoTags(ctx, id, tagID))
+	noErr(t, c.RemoveVideoPerformers(ctx, id, perfID))
+	must(c.RemoveVideoURLs(ctx, id, "https://example.com/a", "https://example.com/b"))(t)
+	got = must(c.ClearVideoFields(ctx, id, FieldTitle, FieldCode, FieldDetails, FieldDate, FieldStudio))(t)
+	if got.Title != nil || got.Code != nil || got.Details != nil || got.Date != nil || got.StudioID != nil {
+		t.Errorf("after clear = %+v", got)
+	}
+	got = must(c.GetVideo(ctx, id))(t)
+	if len(got.Tags) != 0 || len(got.Performers) != 0 || len(got.URLs) != 0 {
+		t.Errorf("after removes: %+v", got)
+	}
+}
+
+func itCover(t *testing.T, c *Client, id int) {
+	ctx := context.Background()
+	noErr(t, c.SetVideoCover(ctx, id, bytes.NewReader(tinyJPEG(t)), "image/jpeg"))
+	got := must(c.GetVideo(ctx, id))(t)
+	if got.ImagePath == nil || strings.Contains(*got.ImagePath, "access_token") {
+		t.Errorf("after cover: %v", got.ImagePath)
+	}
+	if err := c.DeleteVideoCover(ctx, id); err != nil {
+		t.Error(err)
+	}
+}
+
+func tinyJPEG(t *testing.T) []byte {
+	t.Helper()
+	img := image.NewRGBA(image.Rect(0, 0, 16, 9))
+	var b bytes.Buffer
+	if err := jpeg.Encode(&b, img, nil); err != nil {
+		t.Fatal(err)
+	}
+	return b.Bytes()
 }

@@ -1,0 +1,138 @@
+package cove
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"mime"
+	"mime/multipart"
+	"net/http"
+	"strings"
+	"testing"
+)
+
+type recorded struct {
+	method, path, contentType string
+	body                      []byte
+}
+
+// recorder answers every request with reply and records what was sent.
+func recorder(t *testing.T, reply string) (*Client, *[]recorded) {
+	var got []recorded
+	c := serve(t, func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		got = append(got, recorded{r.Method, r.URL.Path, r.Header.Get("Content-Type"), b})
+		_, _ = w.Write([]byte(reply))
+	})
+	return c, &got
+}
+
+func TestUpdateVideoSendsOnlySetFields(t *testing.T) {
+	c, got := recorder(t, `{"id":7,"title":"T"}`)
+	title, org := "T", true
+	v, err := c.UpdateVideo(context.Background(), 7, VideoUpdate{Title: &title, Organized: &org})
+	if err != nil || v.ID != 7 {
+		t.Fatal(v, err)
+	}
+	r := (*got)[0]
+	if r.method != "PUT" || r.path != "/api/videos/7" || string(r.body) != `{"title":"T","organized":true}` {
+		t.Errorf("sent %s %s %s", r.method, r.path, r.body)
+	}
+}
+
+func TestClearVideoFields(t *testing.T) {
+	c, got := recorder(t, `{"id":7}`)
+	if _, err := c.ClearVideoFields(context.Background(), 7, FieldTitle, FieldDetails, FieldDate, FieldStudio); err != nil {
+		t.Fatal(err)
+	}
+	var body map[string]any
+	_ = json.Unmarshal((*got)[0].body, &body)
+	if body["title"] != "" || body["details"] != "" {
+		t.Errorf("strings not blanked: %s", (*got)[0].body)
+	}
+	if cf, _ := json.Marshal(body["clearFields"]); string(cf) != `["date","studioId"]` {
+		t.Errorf("clearFields = %s", cf)
+	}
+	if _, err := c.ClearVideoFields(context.Background(), 7, "rating"); err == nil {
+		t.Error("unknown field accepted")
+	}
+}
+
+func TestBulkTagAndPerformerEdits(t *testing.T) {
+	c, got := recorder(t, `{"updated":1}`)
+	ctx := context.Background()
+	_ = c.AddVideoTags(ctx, 3, 1, 2)
+	_ = c.RemoveVideoPerformers(ctx, 3, 9)
+	_ = c.AddVideoTags(ctx, 3) // nothing to send
+	want := []string{
+		`{"ids":[3],"tagIds":[1,2],"tagMode":"add"}`,
+		`{"ids":[3],"performerIds":[9],"performerMode":"remove"}`,
+	}
+	if len(*got) != len(want) {
+		t.Fatalf("%d requests, want %d", len(*got), len(want))
+	}
+	for i, w := range want {
+		if r := (*got)[i]; r.path != "/api/videos/bulk" || string(r.body) != w {
+			t.Errorf("request %d = %s %s, want %s", i, r.path, r.body, w)
+		}
+	}
+}
+
+func TestBulkOnMissingVideo(t *testing.T) {
+	c, _ := recorder(t, `{"updated":0}`)
+	if err := c.AddVideoTags(context.Background(), 99, 1); !errors.Is(err, ErrNotFound) {
+		t.Errorf("err = %v, want ErrNotFound", err)
+	}
+}
+
+func TestURLEditsReadThenReplace(t *testing.T) {
+	var puts []string
+	c := serve(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPut {
+			b, _ := io.ReadAll(r.Body)
+			puts = append(puts, string(b))
+		}
+		_, _ = w.Write([]byte(`{"id":1,"urls":["a","b"]}`))
+	})
+	ctx := context.Background()
+	_, _ = c.AddVideoURLs(ctx, 1, "b", "c")
+	_, _ = c.RemoveVideoURLs(ctx, 1, "a", "b")
+	_, _ = c.AddVideoURLs(ctx, 1, "a") // already there: no write
+	want := []string{`{"urls":["a","b","c"]}`, `{"urls":[]}`}
+	if strings.Join(puts, "|") != strings.Join(want, "|") {
+		t.Errorf("PUTs = %q, want %q", puts, want)
+	}
+}
+
+func TestSetVideoCoverMultipart(t *testing.T) {
+	c, got := recorder(t, `{"blobId":"x"}`)
+	if err := c.SetVideoCover(context.Background(), 5, strings.NewReader("JPEGDATA"), "image/jpeg"); err != nil {
+		t.Fatal(err)
+	}
+	r := (*got)[0]
+	mt, params, _ := mime.ParseMediaType(r.contentType)
+	if r.path != "/api/videos/5/image" || mt != "multipart/form-data" {
+		t.Fatalf("sent %s %s", r.path, r.contentType)
+	}
+	part, err := multipart.NewReader(strings.NewReader(string(r.body)), params["boundary"]).NextPart()
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, _ := io.ReadAll(part)
+	if part.FormName() != "file" || part.Header.Get("Content-Type") != "image/jpeg" || string(data) != "JPEGDATA" {
+		t.Errorf("part %q %q %q", part.FormName(), part.Header.Get("Content-Type"), data)
+	}
+}
+
+func TestCreateConflict(t *testing.T) {
+	c := serve(t, func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusConflict)
+		_, _ = w.Write([]byte(`{"code":"PERFORMER_NAME_CONFLICT","message":"exists"}`))
+	})
+	_, err := c.CreatePerformer(context.Background(), PerformerCreate{Name: "X"})
+	var he *HTTPError
+	if !errors.Is(err, ErrConflict) || !errors.As(err, &he) || he.Code != "PERFORMER_NAME_CONFLICT" {
+		t.Errorf("err = %v", err)
+	}
+}

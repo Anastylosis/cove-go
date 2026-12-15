@@ -4,9 +4,10 @@ A Go client for the REST API of a running [Cove](https://yourcove.net) server.
 Standard library only. Tested against Cove **1.8.0** (`TestedCoveVersion`);
 Cove's API is unversioned, so each release pins one Cove release.
 
-Read side done (C1 in the local plan): auth, typed errors, filtered and
-paged video listing, entity lookups, cache bypass and token stripping.
-Writes come next.
+Covers what fss needs: auth, typed errors, filtered and paged video
+listing, entity lookups, partial video updates and clears, tag/performer
+add and remove, URL edits, covers, and tag/performer/studio create and
+delete.
 
 ## Dev rig
 
@@ -47,4 +48,10 @@ data dir is root-owned by the container; remove it with docker or sudo.
   `name` so paging is stable while writing.
 - Names are unique case-insensitively (409 on duplicate); `name` filter is
   a case-insensitive substring, `equals` is case-sensitive.
+- `PUT /api/videos/{id}` is partial (null = unchanged). Strings clear with
+  `""`; `clearFields` only knows date, productionDate, studioId and vr.
+  Lists given to `PUT` replace the whole list.
+- `POST /api/videos/bulk` adds/removes tags and performers atomically and
+  answers `{"updated":0}` (not 404) for a missing video. URLs have no such
+  mode, so URL edits are read-then-replace.
 - Scan skips truncated media ("moov atom not found") and retries next scan.

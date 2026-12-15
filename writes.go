@@ -1,0 +1,262 @@
+package cove
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"io"
+	"mime/multipart"
+	"net/http"
+	"net/textproto"
+	"slices"
+)
+
+// VideoUpdate changes a video's scalar fields. A nil field is left alone.
+// Cove stores a blank string as no value, so "" clears; for the fields that
+// are not strings use [Client.ClearVideoFields].
+type VideoUpdate struct {
+	Title     *string `json:"title,omitempty"`
+	Code      *string `json:"code,omitempty"`
+	Details   *string `json:"details,omitempty"`
+	Director  *string `json:"director,omitempty"`
+	Date      *string `json:"date,omitempty"` // YYYY, YYYY-MM or YYYY-MM-DD
+	Organized *bool   `json:"organized,omitempty"`
+	StudioID  *int    `json:"studioId,omitempty"`
+}
+
+// VideoField names a field [Client.ClearVideoFields] can empty.
+type VideoField string
+
+// Clearable video fields.
+const (
+	FieldTitle    VideoField = "title"
+	FieldCode     VideoField = "code"
+	FieldDetails  VideoField = "details"
+	FieldDirector VideoField = "director"
+	FieldDate     VideoField = "date"
+	FieldStudio   VideoField = "studioId"
+)
+
+// UpdateVideo applies u and returns the video as Cove saved it. The returned
+// video is fresh: it does not go through Cove's read cache.
+func (c *Client) UpdateVideo(ctx context.Context, id int, u VideoUpdate) (*Video, error) {
+	return c.putVideo(ctx, id, u)
+}
+
+// ClearVideoFields empties the named fields in one request.
+func (c *Client) ClearVideoFields(ctx context.Context, id int, fields ...VideoField) (*Video, error) {
+	// Strings clear by being blank; date and studio only through clearFields,
+	// which ignores the string fields.
+	body := map[string]any{}
+	var cleared []string
+	empty := ""
+	for _, f := range fields {
+		switch f {
+		case FieldTitle, FieldCode, FieldDetails, FieldDirector:
+			body[string(f)] = &empty
+		case FieldDate, FieldStudio:
+			cleared = append(cleared, string(f))
+		default:
+			return nil, fmt.Errorf("cove: cannot clear video field %q", f)
+		}
+	}
+	if len(cleared) > 0 {
+		body["clearFields"] = cleared
+	}
+	return c.putVideo(ctx, id, body)
+}
+
+func (c *Client) putVideo(ctx context.Context, id int, body any) (*Video, error) {
+	var v Video
+	if err := c.do(ctx, http.MethodPut, fmt.Sprintf("/api/videos/%d", id), body, &v); err != nil {
+		return nil, err
+	}
+	v.scrub()
+	return &v, nil
+}
+
+type bulkVideoUpdate struct {
+	IDs           []int  `json:"ids"`
+	TagIDs        []int  `json:"tagIds,omitempty"`
+	TagMode       string `json:"tagMode,omitempty"`
+	PerformerIDs  []int  `json:"performerIds,omitempty"`
+	PerformerMode string `json:"performerMode,omitempty"`
+}
+
+func (c *Client) bulkVideo(ctx context.Context, id int, b bulkVideoUpdate) error {
+	b.IDs = []int{id}
+	var out struct {
+		Updated int `json:"updated"`
+	}
+	if err := c.do(ctx, http.MethodPost, "/api/videos/bulk", b, &out); err != nil {
+		return err
+	}
+	if out.Updated == 0 {
+		return fmt.Errorf("cove: video %d: %w", id, ErrNotFound)
+	}
+	return nil
+}
+
+// AddVideoTags adds tags to a video, keeping the ones it has. Atomic on the
+// server: tags added concurrently by someone else are not lost.
+func (c *Client) AddVideoTags(ctx context.Context, id int, tagIDs ...int) error {
+	if len(tagIDs) == 0 {
+		return nil
+	}
+	return c.bulkVideo(ctx, id, bulkVideoUpdate{TagIDs: tagIDs, TagMode: "add"})
+}
+
+// RemoveVideoTags removes tags from a video; absent ones are ignored.
+func (c *Client) RemoveVideoTags(ctx context.Context, id int, tagIDs ...int) error {
+	if len(tagIDs) == 0 {
+		return nil
+	}
+	return c.bulkVideo(ctx, id, bulkVideoUpdate{TagIDs: tagIDs, TagMode: "remove"})
+}
+
+// AddVideoPerformers adds performers to a video, keeping the ones it has.
+func (c *Client) AddVideoPerformers(ctx context.Context, id int, performerIDs ...int) error {
+	if len(performerIDs) == 0 {
+		return nil
+	}
+	return c.bulkVideo(ctx, id, bulkVideoUpdate{PerformerIDs: performerIDs, PerformerMode: "add"})
+}
+
+// RemoveVideoPerformers removes performers from a video.
+func (c *Client) RemoveVideoPerformers(ctx context.Context, id int, performerIDs ...int) error {
+	if len(performerIDs) == 0 {
+		return nil
+	}
+	return c.bulkVideo(ctx, id, bulkVideoUpdate{PerformerIDs: performerIDs, PerformerMode: "remove"})
+}
+
+// AddVideoURLs adds URLs to a video, keeping the ones it has, and returns the
+// saved video. Cove has no add operation for URLs: this reads the list and
+// writes it back whole, so a URL another client adds in between is lost.
+func (c *Client) AddVideoURLs(ctx context.Context, id int, urls ...string) (*Video, error) {
+	return c.editURLs(ctx, id, func(cur []string) []string {
+		for _, u := range urls {
+			if !slices.Contains(cur, u) {
+				cur = append(cur, u)
+			}
+		}
+		return cur
+	})
+}
+
+// RemoveVideoURLs removes URLs from a video, with the same caveat as
+// [Client.AddVideoURLs].
+func (c *Client) RemoveVideoURLs(ctx context.Context, id int, urls ...string) (*Video, error) {
+	return c.editURLs(ctx, id, func(cur []string) []string {
+		return slices.DeleteFunc(cur, func(u string) bool { return slices.Contains(urls, u) })
+	})
+}
+
+func (c *Client) editURLs(ctx context.Context, id int, edit func([]string) []string) (*Video, error) {
+	v, err := c.GetVideo(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	before := slices.Clone(v.URLs)
+	after := edit(slices.Clone(v.URLs))
+	if after == nil {
+		after = []string{}
+	}
+	if slices.Equal(before, after) {
+		return v, nil
+	}
+	return c.putVideo(ctx, id, map[string]any{"urls": after})
+}
+
+// SetVideoCover uploads image as the video's cover. contentType is the
+// image's MIME type, e.g. "image/jpeg".
+func (c *Client) SetVideoCover(ctx context.Context, id int, image io.Reader, contentType string) error {
+	var buf bytes.Buffer
+	mw := multipart.NewWriter(&buf)
+	h := textproto.MIMEHeader{}
+	h.Set("Content-Disposition", `form-data; name="file"; filename="cover"`)
+	h.Set("Content-Type", contentType)
+	part, err := mw.CreatePart(h)
+	if err != nil {
+		return fmt.Errorf("cove: cover: %w", err)
+	}
+	if _, err := io.Copy(part, image); err != nil {
+		return fmt.Errorf("cove: cover: %w", err)
+	}
+	if err := mw.Close(); err != nil {
+		return fmt.Errorf("cove: cover: %w", err)
+	}
+	return c.doBody(ctx, http.MethodPost, fmt.Sprintf("/api/videos/%d/image", id), mw.FormDataContentType(), &buf, nil)
+}
+
+// DeleteVideoCover removes an uploaded cover; Cove falls back to its
+// generated one.
+func (c *Client) DeleteVideoCover(ctx context.Context, id int) error {
+	return c.do(ctx, http.MethodDelete, fmt.Sprintf("/api/videos/%d/image", id), nil, nil)
+}
+
+// TagCreate is a new tag.
+type TagCreate struct {
+	Name    string   `json:"name"`
+	Aliases []string `json:"aliases,omitempty"`
+}
+
+// PerformerCreate is a new performer.
+type PerformerCreate struct {
+	Name           string   `json:"name"`
+	Disambiguation string   `json:"disambiguation,omitempty"`
+	Aliases        []string `json:"aliases,omitempty"`
+}
+
+// StudioCreate is a new studio.
+type StudioCreate struct {
+	Name    string   `json:"name"`
+	Aliases []string `json:"aliases,omitempty"`
+}
+
+// CreateTag creates a tag. A name or alias already taken by any tag, in any
+// case, gives [ErrConflict].
+func (c *Client) CreateTag(ctx context.Context, t TagCreate) (*Tag, error) {
+	var out Tag
+	if err := c.do(ctx, http.MethodPost, "/api/tags", t, &out); err != nil {
+		return nil, fmt.Errorf("cove: create tag %q: %w", t.Name, err)
+	}
+	return &out, nil
+}
+
+// CreatePerformer creates a performer. A name and disambiguation already
+// taken, in any case, gives [ErrConflict].
+func (c *Client) CreatePerformer(ctx context.Context, p PerformerCreate) (*Performer, error) {
+	var out Performer
+	if err := c.do(ctx, http.MethodPost, "/api/performers", p, &out); err != nil {
+		return nil, fmt.Errorf("cove: create performer %q: %w", p.Name, err)
+	}
+	scrubImage(&out.ImagePath)
+	return &out, nil
+}
+
+// CreateStudio creates a studio. A name already taken, in any case, gives
+// [ErrConflict].
+func (c *Client) CreateStudio(ctx context.Context, s StudioCreate) (*Studio, error) {
+	var out Studio
+	if err := c.do(ctx, http.MethodPost, "/api/studios", s, &out); err != nil {
+		return nil, fmt.Errorf("cove: create studio %q: %w", s.Name, err)
+	}
+	scrubImage(&out.ImagePath)
+	return &out, nil
+}
+
+// DeleteTag deletes a tag; a missing id gives [ErrNotFound].
+func (c *Client) DeleteTag(ctx context.Context, id int) error {
+	return c.do(ctx, http.MethodDelete, fmt.Sprintf("/api/tags/%d", id), nil, nil)
+}
+
+// DeletePerformer deletes a performer; a missing id gives [ErrNotFound].
+func (c *Client) DeletePerformer(ctx context.Context, id int) error {
+	return c.do(ctx, http.MethodDelete, fmt.Sprintf("/api/performers/%d", id), nil, nil)
+}
+
+// DeleteStudio deletes a studio; a missing id gives [ErrNotFound].
+func (c *Client) DeleteStudio(ctx context.Context, id int) error {
+	return c.do(ctx, http.MethodDelete, fmt.Sprintf("/api/studios/%d", id), nil, nil)
+}

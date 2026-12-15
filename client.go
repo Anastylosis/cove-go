@@ -130,26 +130,31 @@ func NewClient(baseURL string, opts ...Option) *Client {
 	return c
 }
 
-// do sends a JSON request and decodes a JSON response into out (if non-nil).
+// do sends in as JSON (if non-nil) and decodes a JSON response into out.
 func (c *Client) do(ctx context.Context, method, path string, in, out any) error {
+	if in == nil {
+		return c.doBody(ctx, method, path, "", nil, out)
+	}
+	b, err := json.Marshal(in)
+	if err != nil {
+		return fmt.Errorf("cove: encode request: %w", err)
+	}
+	return c.doBody(ctx, method, path, "application/json", bytes.NewReader(b), out)
+}
+
+// doBody sends body as contentType and decodes a JSON response into out (if
+// non-nil).
+func (c *Client) doBody(ctx context.Context, method, path, contentType string, body io.Reader, out any) error {
 	if method == http.MethodGet {
 		path = withNonce(path)
-	}
-	var body io.Reader
-	if in != nil {
-		b, err := json.Marshal(in)
-		if err != nil {
-			return fmt.Errorf("cove: encode request: %w", err)
-		}
-		body = bytes.NewReader(b)
 	}
 	req, err := http.NewRequestWithContext(ctx, method, c.baseURL+path, body)
 	if err != nil {
 		return fmt.Errorf("cove: %w", err)
 	}
 	req.Header.Set("Accept", "application/json")
-	if in != nil {
-		req.Header.Set("Content-Type", "application/json")
+	if contentType != "" {
+		req.Header.Set("Content-Type", contentType)
 	}
 	if c.token != "" {
 		req.Header.Set("Authorization", "Bearer "+c.token)
