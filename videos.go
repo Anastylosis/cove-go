@@ -1,0 +1,302 @@
+package cove
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"strings"
+)
+
+// Video is the subset of Cove's VideoDto this package reads.
+//
+// A video from a list ([Client.FindVideos]) has TagIDs but an empty Tags,
+// and its files carry no fingerprints; [Client.GetVideo] fills both.
+type Video struct {
+	ID            int            `json:"id"`
+	Title         *string        `json:"title"`
+	Code          *string        `json:"code"`
+	Date          *string        `json:"date"`
+	Details       *string        `json:"details"`
+	Director      *string        `json:"director"`
+	Organized     bool           `json:"organized"`
+	StudioID      *int           `json:"studioId"`
+	StudioName    *string        `json:"studioName"`
+	URLs          []string       `json:"urls"`
+	Tags          []TagRef       `json:"tags"`
+	TagIDs        []int          `json:"tagIds"`
+	Performers    []PerformerRef `json:"performers"`
+	RemoteIDs     []RemoteID     `json:"remoteIds"`
+	Files         []File         `json:"files"`
+	PrimaryFileID *int           `json:"primaryFileId"`
+	// ImagePath is relative to the server root, with Cove's access_token
+	// parameter removed.
+	ImagePath *string `json:"imagePath"`
+}
+
+// TagRef is a tag as embedded in a video.
+type TagRef struct {
+	ID      int      `json:"id"`
+	Name    string   `json:"name"`
+	Aliases []string `json:"aliases"`
+}
+
+// PerformerRef is a performer as embedded in a video.
+type PerformerRef struct {
+	ID             int     `json:"id"`
+	Name           string  `json:"name"`
+	Disambiguation *string `json:"disambiguation"`
+}
+
+// RemoteID links a video to an entry on a metadata server such as StashDB;
+// it is Cove's counterpart of Stash's stash_ids.
+type RemoteID struct {
+	Endpoint string `json:"endpoint"`
+	RemoteID string `json:"remoteId"`
+}
+
+// File is a media file attached to a video.
+type File struct {
+	ID           int           `json:"id"`
+	Path         string        `json:"path"`
+	Basename     string        `json:"basename"`
+	Size         int64         `json:"size"`
+	Duration     float64       `json:"duration"`
+	Width        int           `json:"width"`
+	Height       int           `json:"height"`
+	Fingerprints []Fingerprint `json:"fingerprints"`
+}
+
+// Fingerprint is a file hash; Type is "oshash", "md5" or "phash".
+type Fingerprint struct {
+	Type  string `json:"type"`
+	Value string `json:"value"`
+}
+
+// Fingerprint returns the value of the given type, or "".
+func (f File) Fingerprint(typ string) string {
+	for _, fp := range f.Fingerprints {
+		if fp.Type == typ {
+			return fp.Value
+		}
+	}
+	return ""
+}
+
+// PrimaryFile returns the file Cove plays, or nil for a video without files.
+func (v *Video) PrimaryFile() *File {
+	if v.PrimaryFileID != nil {
+		for i := range v.Files {
+			if v.Files[i].ID == *v.PrimaryFileID {
+				return &v.Files[i]
+			}
+		}
+	}
+	if len(v.Files) > 0 {
+		return &v.Files[0]
+	}
+	return nil
+}
+
+// HasRemoteID reports whether the video is linked to any metadata server.
+func (v *Video) HasRemoteID() bool { return len(v.RemoteIDs) > 0 }
+
+// TagNames returns the names of the video's tags. List results carry only
+// TagIDs, so names come from lookup ([Client.TagLookup]); an ID missing from
+// it is skipped.
+func (v *Video) TagNames(lookup map[int]string) []string {
+	if len(v.Tags) > 0 {
+		out := make([]string, len(v.Tags))
+		for i, t := range v.Tags {
+			out[i] = t.Name
+		}
+		return out
+	}
+	out := make([]string, 0, len(v.TagIDs))
+	for _, id := range v.TagIDs {
+		if name, ok := lookup[id]; ok {
+			out = append(out, name)
+		}
+	}
+	return out
+}
+
+func (v *Video) scrub() {
+	if v.ImagePath != nil {
+		s := stripAccessToken(*v.ImagePath)
+		v.ImagePath = &s
+	}
+}
+
+// VideoFilter narrows [Client.FindVideos]. Zero fields do not filter.
+type VideoFilter struct {
+	// PathIncludes matches a substring of any file path, case-insensitively.
+	PathIncludes string
+	// PerformerIDs matches videos with any of these performers.
+	PerformerIDs []int
+	// StudioIDs matches videos from any of these studios.
+	StudioIDs []int
+	// HasRemoteID keeps only linked (true) or unlinked (false) videos.
+	HasRemoteID *bool
+}
+
+type stringCriterion struct {
+	Value    string `json:"value"`
+	Modifier string `json:"modifier"`
+}
+
+type intCriterion struct {
+	Value    int    `json:"value"`
+	Modifier string `json:"modifier"`
+}
+
+type multiIDCriterion struct {
+	Value    []int  `json:"value"`
+	Modifier string `json:"modifier"`
+}
+
+type fingerprintCriterion struct {
+	Type     string `json:"type"`
+	Value    string `json:"value"`
+	Modifier string `json:"modifier"`
+}
+
+type videoObjectFilter struct {
+	PathCriterion          *stringCriterion      `json:"pathCriterion,omitempty"`
+	FingerprintCriterion   *fingerprintCriterion `json:"fingerprintCriterion,omitempty"`
+	PerformersCriterion    *multiIDCriterion     `json:"performersCriterion,omitempty"`
+	StudiosCriterion       *multiIDCriterion     `json:"studiosCriterion,omitempty"`
+	RemoteIDCountCriterion *intCriterion         `json:"remoteIdCountCriterion,omitempty"`
+}
+
+func (f VideoFilter) object() videoObjectFilter {
+	var o videoObjectFilter
+	if f.PathIncludes != "" {
+		o.PathCriterion = &stringCriterion{Value: f.PathIncludes, Modifier: "includes"}
+	}
+	if len(f.PerformerIDs) > 0 {
+		o.PerformersCriterion = &multiIDCriterion{Value: f.PerformerIDs, Modifier: "includes"}
+	}
+	if len(f.StudioIDs) > 0 {
+		o.StudiosCriterion = &multiIDCriterion{Value: f.StudioIDs, Modifier: "includes"}
+	}
+	if f.HasRemoteID != nil {
+		mod := "equals"
+		if *f.HasRemoteID {
+			mod = "greaterThan"
+		}
+		o.RemoteIDCountCriterion = &intCriterion{Value: 0, Modifier: mod}
+	}
+	return o
+}
+
+// Cove's default order is updated_at, which shifts under a run that writes;
+// created_at (ties broken by id) does not.
+type findFilter struct {
+	Page      int    `json:"page"`
+	PerPage   int    `json:"perPage"`
+	Sort      string `json:"sort"`
+	Direction string `json:"direction"`
+}
+
+type filteredQuery[F any] struct {
+	FindFilter   findFilter `json:"findFilter"`
+	ObjectFilter F          `json:"objectFilter"`
+}
+
+type page[T any] struct {
+	TotalCount int `json:"totalCount"`
+	Items      []T `json:"items"`
+}
+
+// MaxPerPage is the largest page Cove serves.
+const MaxPerPage = 1000
+
+// GetVideo returns one video by id; a missing id gives [ErrNotFound].
+func (c *Client) GetVideo(ctx context.Context, id int) (*Video, error) {
+	var v Video
+	if err := c.do(ctx, http.MethodGet, fmt.Sprintf("/api/videos/%d", id), nil, &v); err != nil {
+		return nil, err
+	}
+	v.scrub()
+	return &v, nil
+}
+
+// FindVideos returns one page of videos (1-based, at most [MaxPerPage])
+// plus the total count, in a stable order.
+func (c *Client) FindVideos(ctx context.Context, f VideoFilter, pageNum, perPage int) ([]Video, int, error) {
+	return c.findVideoPage(ctx, f.object(), pageNum, perPage)
+}
+
+// FindAllVideos returns every video matching f. progress, if non-nil, is
+// called after each page.
+func (c *Client) FindAllVideos(ctx context.Context, f VideoFilter, progress func(done, total int)) ([]Video, error) {
+	return c.findAllVideos(ctx, f.object(), progress)
+}
+
+// FindVideoByPath returns the video owning the file at path, as Cove sees it
+// (a container path, not the host's). No match gives [ErrNotFound].
+func (c *Client) FindVideoByPath(ctx context.Context, path string) (*Video, error) {
+	vs, err := c.findAllVideos(ctx, videoObjectFilter{
+		PathCriterion: &stringCriterion{Value: path, Modifier: "equals"},
+	}, nil)
+	if err != nil {
+		return nil, err
+	}
+	for i := range vs {
+		for _, f := range vs[i].Files {
+			if f.Path == path {
+				return &vs[i], nil
+			}
+		}
+	}
+	return nil, ErrNotFound
+}
+
+// FindVideosByFingerprint returns every video with a file matching the hash.
+// Cove keeps byte-identical files as separate videos, so expect more than one.
+func (c *Client) FindVideosByFingerprint(ctx context.Context, typ, value string) ([]Video, error) {
+	return c.findAllVideos(ctx, videoObjectFilter{
+		FingerprintCriterion: &fingerprintCriterion{Type: typ, Value: value, Modifier: "equals"},
+	}, nil)
+}
+
+func (c *Client) findVideoPage(ctx context.Context, o videoObjectFilter, pageNum, perPage int) ([]Video, int, error) {
+	if pageNum < 1 {
+		pageNum = 1
+	}
+	if perPage < 1 || perPage > MaxPerPage {
+		perPage = MaxPerPage
+	}
+	var p page[Video]
+	q := filteredQuery[videoObjectFilter]{
+		FindFilter:   findFilter{Page: pageNum, PerPage: perPage, Sort: "created_at", Direction: "asc"},
+		ObjectFilter: o,
+	}
+	if err := c.do(ctx, http.MethodPost, "/api/videos/find", q, &p); err != nil {
+		return nil, 0, err
+	}
+	for i := range p.Items {
+		p.Items[i].scrub()
+	}
+	return p.Items, p.TotalCount, nil
+}
+
+func (c *Client) findAllVideos(ctx context.Context, o videoObjectFilter, progress func(done, total int)) ([]Video, error) {
+	var out []Video
+	for pageNum := 1; ; pageNum++ {
+		items, total, err := c.findVideoPage(ctx, o, pageNum, MaxPerPage)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, items...)
+		if progress != nil {
+			progress(len(out), total)
+		}
+		if len(items) == 0 || len(out) >= total {
+			return out, nil
+		}
+	}
+}
+
+// foldEqual is how Cove compares names for uniqueness.
+func foldEqual(a, b string) bool { return strings.EqualFold(a, b) }
