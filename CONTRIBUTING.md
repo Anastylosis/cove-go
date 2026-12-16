@@ -16,8 +16,13 @@ COVE_IT_WRITE=1 go test -tags integration ./...
 ```
 
 Without `COVE_IT_WRITE=1` the suite only reads. With it, tests create
-`cove-go-it-*` tags, performers and studios, edit two of the rig's videos, and
-undo all of it. **Never set it against a library you care about.**
+`cove-go-it-*` tags, performers and studios, edit the rig's first two videos,
+and undo all of it. **Never set it against a library you care about.** The
+suite uses whatever videos the rig has (at least two); `dev/make-media.sh`
+generates a pair for a rig with no library.
+
+CI's `Cove integration` job does exactly that on every push: generated clips,
+`dev/reset.sh`, both modes, against the pinned Cove image.
 
 ## Adding to the surface
 
@@ -32,7 +37,8 @@ undo all of it. **Never set it against a library you care about.**
 
 ## Bumping the tested Cove release
 
-1. Change the image tag in `dev/docker-compose.yml`, run `dev/reset.sh`.
+1. Change the image tag in `dev/docker-compose.yml` (CI follows it), run
+   `dev/reset.sh`.
 2. Save `http://localhost:5074/openapi/v1.json` as `openapi/v<new>.json`.
 3. `go run ./internal/cmd/specdiff openapi/v<old>.json openapi/v<new>.json`
    and fix what it lists.
@@ -43,8 +49,8 @@ undo all of it. **Never set it against a library you care about.**
 
 Tag `vMAJOR.MINOR.PATCH`, signed, and push the tag. A published version
 cannot be withdrawn: the module proxy keeps it, and the fix for a bad one is a
-new patch release. CI cannot run the integration suite (there is no Cove on a
-runner), so run both modes on the rig before tagging.
+new patch release. CI runs the integration suite against generated clips;
+also run it on a rig with a real library before tagging.
 
 ## Documentation
 

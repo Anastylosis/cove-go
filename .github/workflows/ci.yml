@@ -31,3 +31,26 @@ jobs:
       # integration_test.go needs a live Cove, which no runner has: type-check
       # it without running it.
       vet-integration-tag: true
+
+  # The integration suite against a real Cove, the release pinned in
+  # dev/docker-compose.yml, with generated clips and every write test on.
+  # The rig is the runner's own and thrown away with it.
+  cove-integration:
+    name: Cove integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-go@v7.0.0
+        with:
+          go-version-file: go.mod
+      - name: Generate test clips
+        run: dev/make-media.sh
+      - name: Start and bootstrap Cove
+        run: dev/reset.sh
+      - name: Integration tests
+        run: |
+          set -a; . dev/credentials.env; set +a
+          COVE_IT_WRITE=1 go test -tags integration -race -count=1 -v ./...

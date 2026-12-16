@@ -17,6 +17,8 @@ set -a; . dev/credentials.env; set +a               # COVE_URL, COVE_API_TOKEN, 
 go test ./...                                       # unit
 go test -tags integration ./...                     # against the rig, read-only
 COVE_IT_WRITE=1 go test -tags integration ./...     # also tests that write (rig only)
+dev/reset.sh                                        # wipe and rebuild the rig
+dev/make-media.sh                                   # generated clips, for a rig with no library
 ```
 
 `dev/media` (read-only at `/media`) and `dev/_cove-data` are gitignored. The
