@@ -58,4 +58,5 @@ also run it on a rig with a real library before tagging.
 ## Documentation
 
 - [README.md](README.md): what it covers, the rig, API facts
+- [docs/usage.md](docs/usage.md): the API and how to use it
 - [docs/design.md](docs/design.md): why the client is shaped this way

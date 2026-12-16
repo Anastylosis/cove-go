@@ -1,0 +1,330 @@
+# Usage
+
+```go
+import cove "github.com/Anastylosis/cove-go"
+```
+
+The import path ends in `cove-go`; the package is `cove`.
+
+**Connecting** · [the client](#connecting) · [your HTTP client](#bring-your-own-http-client) · [checking the server](#checking-the-server)
+
+**Videos** · [reading](#reading-videos) · [files and fingerprints](#files-and-fingerprints) · [filtering](#filtering) · [the whole library](#the-whole-library) · [tags on a list](#tag-names-on-a-list) · [writing](#writing-videos) · [clearing](#clearing-fields) · [tags and performers](#adding-and-removing-tags-and-performers) · [URLs](#urls) · [covers](#covers)
+
+**Tags, performers and studios** · [finding by name](#finding-by-name) · [find or create](#find-or-create) · [by id](#by-id) · [deleting](#deleting)
+
+**The rest** · [errors](#errors) · [the dev rig](#the-dev-rig)
+
+---
+
+## Connecting
+
+```go
+c := cove.NewClient("http://localhost:5073", cove.WithAPIToken(token))
+```
+
+Pass the server root. Omit `WithAPIToken` for a Cove with authentication
+disabled; there, every request runs as the owner.
+
+A token is made in Cove's settings, or with `POST /api/apitokens` while signed
+in; Cove shows its plaintext once. A session token from `/api/auth/login`
+works the same way. Both go in `Authorization: Bearer`, which is all the
+client sends; Cove rejects `X-Api-Key` and query-string keys.
+
+The client is safe for concurrent use: build one and share it.
+
+### Bring your own HTTP client
+
+```go
+c := cove.NewClient(url,
+    cove.WithAPIToken(token),
+    cove.WithHTTPClient(myRetryingClient),
+)
+```
+
+The default is a plain `http.Client` with a 30 s timeout and no retry. That
+timeout caps every context deadline, so for long calls pass a client without
+one. `WithMaxResponseBytes` overrides the 50 MiB response cap.
+
+### Checking the server
+
+```go
+s, err := c.Status(ctx)
+if err != nil {
+    return fmt.Errorf("cove unreachable: %w", err)
+}
+if s.Version != cove.TestedCoveVersion {
+    log.Printf("Cove %s; this client is tested against %s", s.Version, cove.TestedCoveVersion)
+}
+if s.AuthEnabled && token == "" {
+    return errors.New("cove has authentication on: set a token")
+}
+```
+
+`Status` needs no token, so it is the reachability check. `MigrationRequired`
+says the server is mid-upgrade.
+
+## Reading videos
+
+A Cove *video* is what Stash calls a scene: metadata around one or more
+files.
+
+```go
+v, err := c.GetVideo(ctx, 42)
+if errors.Is(err, cove.ErrNotFound) {
+    // no such video
+}
+fmt.Println(*v.Title, v.StudioName, v.URLs)
+```
+
+Optional scalars are pointers: `nil` means Cove has no value. `Date` is
+`YYYY`, `YYYY-MM` or `YYYY-MM-DD`; Cove stores partial dates.
+
+A read always reaches the server. Cove caches `GET` responses for a second
+and does not drop them on write; the client defeats that, so a read straight
+after a write sees the write.
+
+### Files and fingerprints
+
+```go
+f := v.PrimaryFile() // the one Cove plays; nil for a video without files
+fmt.Println(f.Path, f.Basename, f.Duration, f.Width, f.Height)
+fmt.Println(f.Fingerprint("oshash"), f.Fingerprint("md5"), f.Fingerprint("phash"))
+```
+
+Paths are as Cove sees them: inside its container (`/media/...`), not the
+host's.
+
+```go
+v, err := c.FindVideoByPath(ctx, "/media/clip.mp4")
+vs, err := c.FindVideosByFingerprint(ctx, "oshash", "3c32468047b3e2ca")
+```
+
+Cove keeps byte-identical files as **separate videos**, so a fingerprint
+lookup can return several. An empty type or value is refused: Cove would
+drop the filter and return the whole library.
+
+A token without permission to read files gets blank paths from Cove;
+`FindVideoByPath` then returns `ErrNoFilePaths` rather than a false
+`ErrNotFound`.
+
+### Filtering
+
+```go
+unlinked := false
+vs, total, err := c.FindVideos(ctx, cove.VideoFilter{
+    PathIncludes: "/media/studio-x/",  // substring, case-insensitive
+    PerformerIDs: []int{3},            // any of these
+    StudioIDs:    []int{7},            // any of these
+    HasRemoteID:  &unlinked,           // false: no StashDB (or other) link
+}, 1, 100)
+```
+
+Pages are 1-based, at most `MaxPerPage` (1000), in a stable order (created
+time, then id). Cove's own default orders by last update, which moves rows
+between pages while something writes; the client never uses it.
+
+Performer and studio filters take ids. To filter by name, look the id up
+first ([finding by name](#finding-by-name)): a name that matches nothing
+should be an error, not an empty result.
+
+`RemoteIDs` are Cove's counterpart of Stash's stash_ids, each an endpoint
+and an id. `HasRemoteID` filters on them; `Video.HasRemoteID()` tests one.
+
+### The whole library
+
+```go
+all, err := c.FindAllVideos(ctx, cove.VideoFilter{}, func(done, total int) {
+    log.Printf("%d/%d", done, total)
+})
+```
+
+On an error, including a cancelled context, the pages already read come back
+with it.
+
+**List results are thinner than `GetVideo`.** Their files carry no
+fingerprints, and their `Tags` is empty: only `TagIDs` is filled.
+
+### Tag names on a list
+
+```go
+names, err := c.TagLookup(ctx) // every tag, one request
+for _, v := range all {
+    fmt.Println(v.TagNames(names))
+}
+```
+
+`TagNames` uses the video's `Tags` when it has them (from `GetVideo`) and
+the lookup otherwise.
+
+## Writing videos
+
+```go
+title, date, yes := "New title", "2024-05-06", true
+v, err := c.UpdateVideo(ctx, 42, cove.VideoUpdate{
+    Title:     &title,
+    Date:      &date,
+    StudioID:  &studioID,
+    Organized: &yes,
+})
+```
+
+A `nil` field is left alone. The returned video is what Cove saved, fresh,
+so there is no need to read it back.
+
+A blank or whitespace-only string is **refused**: Cove would treat it as
+"clear this field", and a scraped `" "` must not wipe a title. Clearing is
+explicit:
+
+### Clearing fields
+
+```go
+v, err := c.ClearVideoFields(ctx, 42, cove.FieldTitle, cove.FieldDate, cove.FieldStudio)
+```
+
+`FieldTitle`, `FieldCode`, `FieldDetails`, `FieldDirector`, `FieldDate` and
+`FieldStudio`, in one request.
+
+### Adding and removing tags and performers
+
+```go
+err := c.AddVideoTags(ctx, 42, tagA.ID, tagB.ID)
+err = c.RemoveVideoTags(ctx, 42, tagA.ID)
+err = c.AddVideoPerformers(ctx, 42, perf.ID)
+err = c.RemoveVideoPerformers(ctx, 42, perf.ID)
+```
+
+These merge on the server: what the video already has is kept, and an add or
+remove by someone else at the same moment survives. A missing video is
+`ErrNotFound`. There is no "set the whole list" call on purpose; read, then
+add and remove the difference.
+
+### URLs
+
+```go
+err := c.AddVideoURLs(ctx, 42, "https://example.com/scene/1")
+err = c.RemoveVideoURLs(ctx, 42, "https://example.com/scene/1")
+```
+
+Cove has no merge operation for URLs, so these read the list and write it
+back whole. A URL another client adds in between is lost; if that matters,
+read the video afterwards and check.
+
+### Covers
+
+```go
+if v.ImagePath == nil { // no cover uploaded yet
+    err := c.SetVideoCover(ctx, 42, bytes.NewReader(jpeg), "image/jpeg")
+}
+err = c.DeleteVideoCover(ctx, 42) // back to Cove's generated cover
+```
+
+**An upload deletes the previous upload for good**; nothing restores it.
+`ImagePath` is `nil` exactly when no cover has been uploaded, so check it
+before replacing one you may want back. `DeleteVideoCover` answers
+`ErrNotFound` both for a missing video and for one with no uploaded cover.
+
+`SetVideoCover` takes a reader, not a URL: downloading a scraped image needs
+SSRF rules and a size cap, which are the caller's.
+
+`ImagePath` comes back with Cove's `access_token` parameter removed. Cove
+puts the caller's token in image URLs; the client strips it so it never
+reaches a log or a file. Fetching the image needs the token in the
+`Authorization` header.
+
+## Tags, performers and studios
+
+### Finding by name
+
+```go
+t, err := c.FindTagByName(ctx, "Outdoor")
+t, err = c.FindTagByAlias(ctx, "outside")
+s, err := c.FindStudioByName(ctx, "Example Studio")
+s, err = c.FindStudioByAlias(ctx, "ExS")
+p, err := c.FindPerformerByName(ctx, "Jo")
+```
+
+Exact names, case-insensitively, the way Cove enforces uniqueness; an
+exact-case match wins over a folded one. No match is `ErrNotFound`.
+
+Tag names and aliases share one namespace.
+
+Performers are unique by name **plus disambiguation**, and a disambiguated
+performer is a different person. `FindPerformerByName` only returns the one
+with no disambiguation, so a scraped "Jo" is never linked to "Jo (singer)".
+To see them all:
+
+```go
+ps, err := c.FindPerformersByName(ctx, "Jo")
+for _, p := range ps {
+    fmt.Println(p.Name, p.Disambiguation)
+}
+```
+
+### Find or create
+
+```go
+func ensureTag(ctx context.Context, c *cove.Client, name string) (*cove.Tag, error) {
+    t, err := c.FindTagByName(ctx, name)
+    if !errors.Is(err, cove.ErrNotFound) {
+        return t, err
+    }
+    t, err = c.CreateTag(ctx, cove.TagCreate{Name: name})
+    if errors.Is(err, cove.ErrConflict) { // created meanwhile, or taken as an alias
+        if t, err := c.FindTagByName(ctx, name); err == nil {
+            return t, nil
+        }
+        return c.FindTagByAlias(ctx, name)
+    }
+    return t, err
+}
+```
+
+A create whose name is taken, in any case, is `ErrConflict`; re-find rather
+than fail. The same shape works with `CreatePerformer` (name, optional
+disambiguation and aliases) and `CreateStudio`.
+
+### By id
+
+```go
+t, err := c.GetTag(ctx, id)
+p, err := c.GetPerformer(ctx, id)
+s, err := c.GetStudio(ctx, id)
+```
+
+Worth doing before acting on an id recorded earlier: check the name still
+matches, since entities can be renamed, merged or deleted in between.
+
+### Deleting
+
+```go
+err := c.DeleteTag(ctx, id)
+err = c.DeletePerformer(ctx, id)
+err = c.DeleteStudio(ctx, id)
+```
+
+## Errors
+
+| Error | Meaning |
+|---|---|
+| `ErrNotFound` | 404, or a lookup matched nothing |
+| `ErrConflict` | 409: the name is taken |
+| `ErrNoFilePaths` | the token cannot read file paths |
+| `*HTTPError` | any non-2xx: `StatusCode`, `Code` (e.g. `UNAUTHORIZED`, `STUDIO_NAME_CONFLICT`), `Message` |
+
+Match with `errors.Is` and `errors.As`, not on text:
+
+```go
+var he *cove.HTTPError
+if errors.As(err, &he) && he.StatusCode == http.StatusUnauthorized {
+    return errors.New("cove rejected the token")
+}
+```
+
+The token never appears in error text: it is scrubbed from server messages
+and transport errors alike.
+
+## The dev rig
+
+`dev/` holds a Cove pinned to `TestedCoveVersion` on port 5074, for trying
+calls against a real server. See [CONTRIBUTING.md](../CONTRIBUTING.md):
+`dev/reset.sh` builds it, `dev/credentials.env` holds its token.

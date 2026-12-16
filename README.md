@@ -9,6 +9,9 @@ listing, entity lookups, partial video updates and clears, tag/performer
 add and remove, URL edits, covers, and tag/performer/studio create and
 delete.
 
+[docs/usage.md](docs/usage.md) shows how to use it;
+[docs/design.md](docs/design.md) says why it is shaped this way.
+
 ## Dev rig
 
 ```sh
