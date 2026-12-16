@@ -1,0 +1,47 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  # artifacts: false — a library has no binary to ship. A Go module is consumed
+  # from its git tag through the module proxy, never from a release asset, so
+  # this exists for the changelog and the release page rather than for files.
+  release:
+    uses: Anastylosis/.github/.github/workflows/go-release.yml@v1
+    permissions:
+      # contents: write to publish the release and discussions: write to open
+      # its announcement thread; the rest are for attest-build-provenance,
+      # which the shared workflow declares even with artifacts off.
+      contents: write
+      discussions: write
+      id-token: write
+      attestations: write
+    secrets: inherit
+    with:
+      binary-name: cove-go
+      artifacts: false
+      # No manual-smoke-gate: the unit suite is hermetic and CI runs the
+      # integration suite against a real Cove, so there is nothing left for
+      # a person to attest. The release environment's reviewer still gates.
+      #
+      # The category must already exist; renaming it on GitHub without
+      # changing it here fails the API call mid-release.
+      discussion-category: Announcements
+      install-instructions: |
+        ```sh
+        go get github.com/Anastylosis/cove-go@${{ github.ref_name }}
+        ```
+
+        ```go
+        import cove "github.com/Anastylosis/cove-go"
+        ```

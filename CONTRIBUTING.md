@@ -47,7 +47,10 @@ CI's `Cove integration` job does exactly that on every push: generated clips,
 
 ## Cutting a release
 
-Tag `vMAJOR.MINOR.PATCH`, signed, and push the tag. A published version
+Tag `vMAJOR.MINOR.PATCH`, signed, and push the tag: `release.yml` publishes
+the GitHub release (after the `release` environment's approval) and opens an
+*Announcements* discussion. There are no assets; a Go module is fetched from
+its tag. A published version
 cannot be withdrawn: the module proxy keeps it, and the fix for a bad one is a
 new patch release. CI runs the integration suite against generated clips;
 also run it on a rig with a real library before tagging.
