@@ -45,8 +45,9 @@ Cove's default order is `updated_at`. A run that lists videos while updating
 them would see rows move between pages, skipping some and repeating others.
 Videos are listed by `created_at`, entities by `name`; both break ties by id.
 
-`FindAllVideos` pages at 1000, Cove's maximum, and returns the pages it has
-read along with an error, including cancellation.
+`FindAllVideos` pages at 1000 (Cove's cap on GET lists; its POST finds have
+none) and returns the pages it has read along with an error, including
+cancellation.
 
 ## Exact names
 
@@ -54,26 +55,41 @@ Cove's `name` filter is a case-insensitive substring match, and its `equals`
 modifier is case-sensitive, while names are unique regardless of case. So the
 `Find*ByName` calls page through the substring results and compare on the
 client: an exact-case match first, then a case-insensitive one. Performers are
-unique by name plus disambiguation; `FindPerformerByName` prefers the one
-without a disambiguation and reports `ErrAmbiguous` rather than guessing among
-several that have one.
+unique by name plus disambiguation, and a disambiguated performer is a
+different person: `FindPerformerByName` only returns the one without a
+disambiguation, so a scraped "Jo" is never linked to "Jo (singer)".
+`FindPerformersByName` returns them all for a caller that wants to choose.
 
 A create that loses a race returns `ErrConflict`; the caller re-finds.
 
 ## Partial updates
 
-`VideoUpdate` fields are pointers with `omitempty`: nil is "leave it", a
-pointer to `""` is "clear it", because Cove stores a blank string as no value.
-Date and studio cannot be cleared that way, so `ClearVideoFields` maps each
-field to whichever mechanism Cove honours for it.
+`VideoUpdate` fields are pointers with `omitempty`: nil is "leave it". Cove
+treats a blank or whitespace-only string as "clear it", so a scraped `" "`
+would wipe a title; `UpdateVideo` refuses blank strings, and clearing has one
+door, `ClearVideoFields`, which maps each field to whichever mechanism Cove
+honours for it (a blank string, or `clearFields` for date and studio).
+
+`FindVideosByFingerprint` refuses an empty type or value: Cove drops a
+fingerprint criterion with a blank type, and the lookup would return the whole
+library.
 
 ## Lists: atomic where Cove allows
 
 Tags and performers are added and removed through Cove's bulk endpoint, which
-merges on the server: an edit made by someone else at the same time survives.
+merges on the server: another add or remove at the same time survives (a
+concurrent full update that sets the list still replaces it).
 URLs have no such mode. `AddVideoURLs`/`RemoveVideoURLs` read the list and
 write it back whole, and say so: a URL added by another client in between is
 lost.
+
+## Covers cannot be restored
+
+Uploading a cover makes Cove delete the previously uploaded one. Nothing can
+bring it back, so a caller that may need to undo should check
+`Video.ImagePath` (nil when nothing was uploaded) before replacing it.
+`DeleteVideoCover` answers `ErrNotFound` both for a missing video and for one
+with no uploaded cover.
 
 ## What it does not do
 

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"slices"
 )
 
 // Tag is a Cove tag. Tag names and aliases share one namespace.
@@ -177,32 +178,22 @@ func (c *Client) FindPerformersByName(ctx context.Context, name string) ([]Perfo
 	return out, nil
 }
 
-// FindPerformerByName returns the performer with this name: the one without
-// a disambiguation if there is one, else the only match. No match gives
-// [ErrNotFound]; several disambiguated ones give [ErrAmbiguous].
+// FindPerformerByName returns the performer with this name and no
+// disambiguation, case-insensitively; no such performer gives
+// [ErrNotFound]. Performers who share the name but carry a disambiguation
+// are other people and never match: see [Client.FindPerformersByName].
 func (c *Client) FindPerformerByName(ctx context.Context, name string) (*Performer, error) {
 	ps, err := c.FindPerformersByName(ctx, name)
 	if err != nil {
 		return nil, err
 	}
-	var plain []Performer
-	for _, p := range ps {
-		if p.Disambiguation == nil || *p.Disambiguation == "" {
-			plain = append(plain, p)
-		}
+	plain := slices.DeleteFunc(ps, func(p Performer) bool {
+		return p.Disambiguation != nil && *p.Disambiguation != ""
+	})
+	if p, ok := pickNamed(plain, name, func(p Performer) []string { return []string{p.Name} }); ok {
+		return p, nil
 	}
-	switch {
-	case len(plain) > 0:
-		if p, ok := pickNamed(plain, name, func(p Performer) []string { return []string{p.Name} }); ok {
-			return p, nil
-		}
-		return &plain[0], nil
-	case len(ps) == 1:
-		return &ps[0], nil
-	case len(ps) == 0:
-		return nil, ErrNotFound
-	}
-	return nil, fmt.Errorf("cove: performer %q: %d disambiguated matches: %w", name, len(ps), ErrAmbiguous)
+	return nil, ErrNotFound
 }
 
 // FindStudioByName returns the studio with this name, case-insensitively.

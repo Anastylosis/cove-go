@@ -9,11 +9,13 @@ import (
 	"net/http"
 	"net/textproto"
 	"slices"
+	"strings"
 )
 
 // VideoUpdate changes a video's scalar fields. A nil field is left alone.
-// Cove stores a blank string as no value, so "" clears; for the fields that
-// are not strings use [Client.ClearVideoFields].
+// Cove treats a blank or whitespace-only string as "clear the field", so
+// [Client.UpdateVideo] refuses one: a scraped " " must not wipe a title.
+// Clearing goes through [Client.ClearVideoFields].
 type VideoUpdate struct {
 	Title     *string `json:"title,omitempty"`
 	Code      *string `json:"code,omitempty"`
@@ -40,13 +42,18 @@ const (
 // UpdateVideo applies u and returns the video as Cove saved it. The returned
 // video is fresh: it does not go through Cove's read cache.
 func (c *Client) UpdateVideo(ctx context.Context, id int, u VideoUpdate) (*Video, error) {
+	for name, v := range map[string]*string{"title": u.Title, "code": u.Code, "details": u.Details, "director": u.Director, "date": u.Date} {
+		if v != nil && strings.TrimSpace(*v) == "" {
+			return nil, fmt.Errorf("cove: blank %s would clear it; use ClearVideoFields", name)
+		}
+	}
 	return c.putVideo(ctx, id, u)
 }
 
 // ClearVideoFields empties the named fields in one request.
 func (c *Client) ClearVideoFields(ctx context.Context, id int, fields ...VideoField) (*Video, error) {
-	// Strings clear by being blank; date and studio only through clearFields,
-	// which ignores the string fields.
+	// Strings clear by being blank; studio only through clearFields, which
+	// ignores the strings. Date accepts both; clearFields says what is meant.
 	body := map[string]any{}
 	var cleared []string
 	empty := ""
@@ -97,8 +104,9 @@ func (c *Client) bulkVideo(ctx context.Context, id int, b bulkVideoUpdate) error
 	return nil
 }
 
-// AddVideoTags adds tags to a video, keeping the ones it has. Atomic on the
-// server: tags added concurrently by someone else are not lost.
+// AddVideoTags adds tags to a video, keeping the ones it has. The merge
+// happens on the server, so another add or remove at the same time is kept;
+// a concurrent full update that sets the tag list still replaces it.
 func (c *Client) AddVideoTags(ctx context.Context, id int, tagIDs ...int) error {
 	if len(tagIDs) == 0 {
 		return nil
@@ -130,10 +138,10 @@ func (c *Client) RemoveVideoPerformers(ctx context.Context, id int, performerIDs
 	return c.bulkVideo(ctx, id, bulkVideoUpdate{PerformerIDs: performerIDs, PerformerMode: "remove"})
 }
 
-// AddVideoURLs adds URLs to a video, keeping the ones it has, and returns the
-// saved video. Cove has no add operation for URLs: this reads the list and
-// writes it back whole, so a URL another client adds in between is lost.
-func (c *Client) AddVideoURLs(ctx context.Context, id int, urls ...string) (*Video, error) {
+// AddVideoURLs adds URLs to a video, keeping the ones it has. Cove has no add
+// operation for URLs: this reads the list and writes it back whole, so a URL
+// another client adds in between is lost.
+func (c *Client) AddVideoURLs(ctx context.Context, id int, urls ...string) error {
 	return c.editURLs(ctx, id, func(cur []string) []string {
 		for _, u := range urls {
 			if !slices.Contains(cur, u) {
@@ -146,30 +154,33 @@ func (c *Client) AddVideoURLs(ctx context.Context, id int, urls ...string) (*Vid
 
 // RemoveVideoURLs removes URLs from a video, with the same caveat as
 // [Client.AddVideoURLs].
-func (c *Client) RemoveVideoURLs(ctx context.Context, id int, urls ...string) (*Video, error) {
+func (c *Client) RemoveVideoURLs(ctx context.Context, id int, urls ...string) error {
 	return c.editURLs(ctx, id, func(cur []string) []string {
 		return slices.DeleteFunc(cur, func(u string) bool { return slices.Contains(urls, u) })
 	})
 }
 
-func (c *Client) editURLs(ctx context.Context, id int, edit func([]string) []string) (*Video, error) {
+func (c *Client) editURLs(ctx context.Context, id int, edit func([]string) []string) error {
 	v, err := c.GetVideo(ctx, id)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	before := slices.Clone(v.URLs)
 	after := edit(slices.Clone(v.URLs))
 	if after == nil {
 		after = []string{}
 	}
-	if slices.Equal(before, after) {
-		return v, nil
+	if slices.Equal(v.URLs, after) {
+		return nil
 	}
-	return c.putVideo(ctx, id, map[string]any{"urls": after})
+	_, err = c.putVideo(ctx, id, map[string]any{"urls": after})
+	return err
 }
 
 // SetVideoCover uploads image as the video's cover. contentType is the
-// image's MIME type, e.g. "image/jpeg".
+// image's MIME type, e.g. "image/jpeg". It replaces, and Cove deletes, any
+// cover uploaded before: that one cannot be restored. [Video.ImagePath] is
+// nil exactly when no cover has been uploaded, so check it first if an
+// existing cover should be kept.
 func (c *Client) SetVideoCover(ctx context.Context, id int, image io.Reader, contentType string) error {
 	var buf bytes.Buffer
 	mw := multipart.NewWriter(&buf)
@@ -190,7 +201,8 @@ func (c *Client) SetVideoCover(ctx context.Context, id int, image io.Reader, con
 }
 
 // DeleteVideoCover removes an uploaded cover; Cove falls back to its
-// generated one.
+// generated one. Cove answers 404, so [ErrNotFound], both for a missing
+// video and for a video with no uploaded cover.
 func (c *Client) DeleteVideoCover(ctx context.Context, id int) error {
 	return c.do(ctx, http.MethodDelete, fmt.Sprintf("/api/videos/%d/image", id), nil, nil)
 }

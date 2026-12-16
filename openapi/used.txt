@@ -44,3 +44,7 @@ schema PerformerFilter
 schema StudioDto
 schema StudioCreateDto
 schema StudioFilter
+schema TagLookupDto
+schema PerformerSummaryDto
+schema SystemStatusDto
+schema FingerprintDto

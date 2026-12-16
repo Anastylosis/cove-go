@@ -41,6 +41,19 @@ func TestUpdateVideoSendsOnlySetFields(t *testing.T) {
 	}
 }
 
+func TestUpdateVideoRefusesBlankStrings(t *testing.T) {
+	c, got := recorder(t, `{"id":7}`)
+	for _, blank := range []string{"", " ", "\t\n"} {
+		b := blank
+		if _, err := c.UpdateVideo(context.Background(), 7, VideoUpdate{Title: &b}); err == nil {
+			t.Errorf("UpdateVideo(title %q) accepted", blank)
+		}
+	}
+	if len(*got) != 0 {
+		t.Errorf("sent %d requests", len(*got))
+	}
+}
+
 func TestClearVideoFields(t *testing.T) {
 	c, got := recorder(t, `{"id":7}`)
 	if _, err := c.ClearVideoFields(context.Background(), 7, FieldTitle, FieldDetails, FieldDate, FieldStudio); err != nil {
@@ -96,9 +109,9 @@ func TestURLEditsReadThenReplace(t *testing.T) {
 		_, _ = w.Write([]byte(`{"id":1,"urls":["a","b"]}`))
 	})
 	ctx := context.Background()
-	_, _ = c.AddVideoURLs(ctx, 1, "b", "c")
-	_, _ = c.RemoveVideoURLs(ctx, 1, "a", "b")
-	_, _ = c.AddVideoURLs(ctx, 1, "a") // already there: no write
+	_ = c.AddVideoURLs(ctx, 1, "b", "c")
+	_ = c.RemoveVideoURLs(ctx, 1, "a", "b")
+	_ = c.AddVideoURLs(ctx, 1, "a") // already there: no write
 	want := []string{`{"urls":["a","b","c"]}`, `{"urls":[]}`}
 	if strings.Join(puts, "|") != strings.Join(want, "|") {
 		t.Errorf("PUTs = %q, want %q", puts, want)

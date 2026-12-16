@@ -41,8 +41,9 @@ var (
 	// ErrConflict means Cove answered 409: usually a create whose name is
 	// already taken, compared case-insensitively. Re-find, then use that.
 	ErrConflict = errors.New("cove: conflict")
-	// ErrAmbiguous means a lookup matched more than one entity.
-	ErrAmbiguous = errors.New("cove: ambiguous")
+	// ErrNoFilePaths means Cove withheld file paths: the token lacks
+	// permission to read files, so path matching cannot work.
+	ErrNoFilePaths = errors.New("cove: token cannot read file paths")
 )
 
 // HTTPError is a non-2xx response. Cove answers in three shapes:

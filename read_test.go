@@ -154,15 +154,34 @@ func TestFindPerformerByName(t *testing.T) {
 	ctx := context.Background()
 	c := pagedNames(t, []string{"Jo|actress", "Jo", "Joanna"})
 	if p, err := c.FindPerformerByName(ctx, "jo"); err != nil || p.ID != 2 {
-		t.Errorf("plain preferred: %+v, %v", p, err)
+		t.Errorf("plain one: %+v, %v", p, err)
 	}
-	c = pagedNames(t, []string{"Jo|actress", "Jo|singer"})
-	if _, err := c.FindPerformerByName(ctx, "Jo"); !errors.Is(err, ErrAmbiguous) {
-		t.Errorf("two disambiguated = %v, want ErrAmbiguous", err)
+	// A disambiguated Jo is someone else, even when no plain Jo exists.
+	c = pagedNames(t, []string{"Jo|singer"})
+	if p, err := c.FindPerformerByName(ctx, "Jo"); !errors.Is(err, ErrNotFound) {
+		t.Errorf("only disambiguated = %+v, %v; want ErrNotFound", p, err)
 	}
-	c = pagedNames(t, []string{"Jo|actress"})
-	if p, err := c.FindPerformerByName(ctx, "Jo"); err != nil || p.ID != 1 {
-		t.Errorf("single disambiguated: %+v, %v", p, err)
+	if ps, err := c.FindPerformersByName(ctx, "jo"); err != nil || len(ps) != 1 {
+		t.Errorf("FindPerformersByName = %+v, %v", ps, err)
+	}
+}
+
+func TestFingerprintLookupNeedsTypeAndValue(t *testing.T) {
+	c, got := recorder(t, `{"totalCount":0,"items":[]}`)
+	for _, tc := range [][2]string{{"", "abc"}, {"oshash", ""}, {" ", "abc"}} {
+		if _, err := c.FindVideosByFingerprint(context.Background(), tc[0], tc[1]); err == nil {
+			t.Errorf("FindVideosByFingerprint(%q, %q) accepted", tc[0], tc[1])
+		}
+	}
+	if len(*got) != 0 {
+		t.Errorf("sent %d requests for invalid lookups", len(*got))
+	}
+}
+
+func TestFindVideoByPathWithoutFileAccess(t *testing.T) {
+	c, _ := recorder(t, `{"totalCount":1,"items":[{"id":1,"files":[{"id":1,"path":""}]}]}`)
+	if _, err := c.FindVideoByPath(context.Background(), "/media/a.mp4"); !errors.Is(err, ErrNoFilePaths) {
+		t.Errorf("err = %v, want ErrNoFilePaths", err)
 	}
 }
 

@@ -2,6 +2,7 @@ package cove
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -208,7 +209,8 @@ type page[T any] struct {
 	Items      []T `json:"items"`
 }
 
-// MaxPerPage is the largest page Cove serves.
+// MaxPerPage is the page size this client asks for. Cove's GET lists cap
+// pages at 1000; its POST finds do not, but large pages are slow to build.
 const MaxPerPage = 1000
 
 // GetVideo returns one video by id; a missing id gives [ErrNotFound].
@@ -235,7 +237,9 @@ func (c *Client) FindAllVideos(ctx context.Context, f VideoFilter, progress func
 }
 
 // FindVideoByPath returns the video owning the file at path, as Cove sees it
-// (a container path, not the host's). No match gives [ErrNotFound].
+// (a container path, not the host's). No match gives [ErrNotFound]. Cove
+// blanks file paths for a token without file-read permission; that gives
+// [ErrNoFilePaths] rather than a false "not found".
 func (c *Client) FindVideoByPath(ctx context.Context, path string) (*Video, error) {
 	vs, err := c.findAllVideos(ctx, videoObjectFilter{
 		PathCriterion: &stringCriterion{Value: path, Modifier: "equals"},
@@ -243,12 +247,19 @@ func (c *Client) FindVideoByPath(ctx context.Context, path string) (*Video, erro
 	if err != nil {
 		return nil, err
 	}
+	blank := 0
 	for i := range vs {
 		for _, f := range vs[i].Files {
 			if f.Path == path {
 				return &vs[i], nil
 			}
+			if f.Path == "" {
+				blank++
+			}
 		}
+	}
+	if blank > 0 {
+		return nil, ErrNoFilePaths
 	}
 	return nil, ErrNotFound
 }
@@ -256,6 +267,10 @@ func (c *Client) FindVideoByPath(ctx context.Context, path string) (*Video, erro
 // FindVideosByFingerprint returns every video with a file matching the hash.
 // Cove keeps byte-identical files as separate videos, so expect more than one.
 func (c *Client) FindVideosByFingerprint(ctx context.Context, typ, value string) ([]Video, error) {
+	// Cove drops a criterion with a blank type, which would match everything.
+	if strings.TrimSpace(typ) == "" || strings.TrimSpace(value) == "" {
+		return nil, errors.New("cove: fingerprint lookup needs a type and a value")
+	}
 	return c.findAllVideos(ctx, videoObjectFilter{
 		FingerprintCriterion: &fingerprintCriterion{Type: typ, Value: value, Modifier: "equals"},
 	}, nil)

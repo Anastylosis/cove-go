@@ -192,6 +192,12 @@ func TestIntegrationEntityLookups(t *testing.T) {
 	if tg, err := c.FindTagByAlias(ctx, "cove-go-it-tag-alias"); err != nil || tg.ID != tagID {
 		t.Errorf("FindTagByAlias = %+v, %v", tg, err)
 	}
+	// Postgres LIKE would treat a backslash as an escape; Cove's lookup does
+	// not, which this pins.
+	bsID := create("/api/tags", map[string]any{"name": `cove-go-it AC\DC\`})
+	if tg, err := c.FindTagByName(ctx, `cove-go-it ac\dc\`); err != nil || tg.ID != bsID {
+		t.Errorf("FindTagByName with backslashes = %+v, %v", tg, err)
+	}
 	if p, err := c.FindPerformerByName(ctx, "cove-go-it perf"); err != nil || p.ID != perfID {
 		t.Errorf("FindPerformerByName = %+v, %v", p, err)
 	}
@@ -287,7 +293,7 @@ func itLists(t *testing.T, c *Client, id, tagID, perfID, studioID int) {
 	ctx := context.Background()
 	noErr(t, c.AddVideoTags(ctx, id, tagID))
 	noErr(t, c.AddVideoPerformers(ctx, id, perfID))
-	must(c.AddVideoURLs(ctx, id, "https://example.com/a", "https://example.com/b"))(t)
+	noErr(t, c.AddVideoURLs(ctx, id, "https://example.com/a", "https://example.com/b"))
 	got := must(c.GetVideo(ctx, id))(t)
 	if len(got.Tags) != 1 || got.Tags[0].ID != tagID || len(got.Performers) != 1 || len(got.URLs) != 2 {
 		t.Errorf("after adds: tags %+v performers %+v urls %v", got.Tags, got.Performers, got.URLs)
@@ -298,7 +304,7 @@ func itLists(t *testing.T, c *Client, id, tagID, perfID, studioID int) {
 
 	noErr(t, c.RemoveVideoTags(ctx, id, tagID))
 	noErr(t, c.RemoveVideoPerformers(ctx, id, perfID))
-	must(c.RemoveVideoURLs(ctx, id, "https://example.com/a", "https://example.com/b"))(t)
+	noErr(t, c.RemoveVideoURLs(ctx, id, "https://example.com/a", "https://example.com/b"))
 	got = must(c.ClearVideoFields(ctx, id, FieldTitle, FieldCode, FieldDetails, FieldDate, FieldStudio))(t)
 	if got.Title != nil || got.Code != nil || got.Details != nil || got.Date != nil || got.StudioID != nil {
 		t.Errorf("after clear = %+v", got)
