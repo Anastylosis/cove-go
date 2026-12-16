@@ -1,62 +1,121 @@
 # cove-go
 
+[![CI](https://github.com/Anastylosis/cove-go/actions/workflows/ci.yml/badge.svg)](https://github.com/Anastylosis/cove-go/actions/workflows/ci.yml)
+[![Go Reference](https://pkg.go.dev/badge/github.com/Anastylosis/cove-go.svg)](https://pkg.go.dev/github.com/Anastylosis/cove-go)
+[![Go Report Card](https://goreportcard.com/badge/github.com/Anastylosis/cove-go)](https://goreportcard.com/report/github.com/Anastylosis/cove-go)
+
 A Go client for the REST API of a running [Cove](https://yourcove.net) server.
-Standard library only. Tested against Cove **1.8.0** (`TestedCoveVersion`);
-Cove's API is unversioned, so each release pins one Cove release.
 
-Covers what fss needs: auth, typed errors, filtered and paged video
-listing, entity lookups, partial video updates and clears, tag/performer
-add and remove, URL edits, covers, and tag/performer/studio create and
-delete.
+Cove publishes an OpenAPI document, but much of what matters is not in it:
+responses with no schema, reads that are cached across your own writes, image
+URLs that carry your token, filters that widen to the whole library when a
+field is blank. This client handles those once, so a program pushing metadata
+into Cove does not rediscover them one bug at a time.
 
-[docs/usage.md](docs/usage.md) shows how to use it;
-[docs/design.md](docs/design.md) says why it is shaped this way.
+```go
+import cove "github.com/Anastylosis/cove-go"
 
-## Dev rig
+c := cove.NewClient("http://localhost:5073", cove.WithAPIToken(token))
 
-```sh
-docker compose -f dev/docker-compose.yml up -d     # Cove 1.8.0 on :5074
-set -a; . dev/credentials.env; set +a               # COVE_URL, COVE_API_TOKEN, admin login
-go test ./...                                       # unit
-go test -tags integration ./...                     # against the rig, read-only
-COVE_IT_WRITE=1 go test -tags integration ./...     # also tests that write (rig only)
-dev/reset.sh                                        # wipe and rebuild the rig
-dev/make-media.sh                                   # generated clips, for a rig with no library
+videos, err := c.FindAllVideos(ctx, cove.VideoFilter{PathIncludes: "/media/studio-x/"}, nil)
 ```
 
-`dev/media` (read-only at `/media`) and `dev/_cove-data` are gitignored. The
-data dir is root-owned by the container; remove it with docker or sudo.
-`openapi/v1.8.0.json` is the spec served by that release.
+## What it gives you
 
-## API facts found so far (1.8.0)
+- **No dependencies.** Standard library only.
+- **Your HTTP client.** `WithHTTPClient` takes whatever retry, proxy and
+  timeout behaviour your program already uses. The library imposes none.
+- **Typed errors.** `ErrNotFound`, `ErrConflict` and `ErrNoFilePaths` match
+  with `errors.Is`; `*HTTPError` carries the status and Cove's own error code.
+- **The token stays out of your logs.** It is scrubbed from error text, and
+  stripped from the image URLs Cove embeds it in.
+- **Reads that see your writes.** Cove caches `GET` responses for a second
+  and does not drop them on write; every read here bypasses that.
+- **Updates that cannot blank a field by accident.** Unset fields are left
+  alone, a blank string is refused, and clearing is a separate, explicit
+  call.
+- **Paging that holds still.** Cove orders lists by last update by default,
+  so rows move between pages while anything writes. The client asks for a
+  stable order.
 
-- Spec is OpenAPI 3.1.1 with nullable unions (`"type": ["null","string"]`,
-  `oneOf` with `null`) and no `securitySchemes`. Many responses are
-  undocumented (`/api/videos/find` returns just "OK").
-- Auth: API tokens (`POST /api/apitokens`, returned once as `plaintextToken`)
-  and session tokens (`POST /api/auth/login` → `token`) both go in
-  `Authorization: Bearer`. `X-Api-Key` and query params are rejected.
-- With auth disabled, anonymous requests run as the owner, including
-  `POST /api/users/{id}/password`.
-- `GET /api/system/status` is anonymous and reports `version`, `authEnabled`.
-- Errors: 401 is `{"code","message"}`; 404 is an RFC 9457 problem.
-- `POST /api/videos/find` filters by `pathCriterion` and
-  `fingerprintCriterion` (oshash/md5/phash). List results omit fingerprints;
-  `GET /api/videos/{id}` has them.
-- Byte-identical files become separate videos, so a fingerprint lookup can
-  return several.
-- `GET`s are output-cached for 1 s per Authorization + query string and are
-  not evicted on write; the client adds a nonce query key to every GET.
-- Image URLs in responses carry `access_token=<your token>`; the client
-  strips it.
-- Default list order is `updated_at`; the client sorts by `created_at` /
-  `name` so paging is stable while writing.
-- Names are unique case-insensitively (409 on duplicate); `name` filter is
-  a case-insensitive substring, `equals` is case-sensitive.
-- `PUT /api/videos/{id}` is partial (null = unchanged). Strings clear with
-  `""`; `clearFields` only knows date, productionDate, studioId and vr.
-  Lists given to `PUT` replace the whole list.
-- `POST /api/videos/bulk` adds/removes tags and performers atomically and
-  answers `{"updated":0}` (not 404) for a missing video. URLs have no such
-  mode, so URL edits are read-then-replace.
-- Scan skips truncated media ("moov atom not found") and retries next scan.
+## What it covers
+
+Videos: reading, filtering by path, performer, studio and metadata-server
+link, paging through the whole library, lookup by file path or fingerprint;
+updating and clearing their fields; adding and removing tags, performers and
+URLs; uploading and removing covers.
+
+Tags, performers and studios: exact lookup by name or alias, by id, create
+and delete.
+
+Server status and version.
+
+That is what a metadata push needs, and it is where this stops for now.
+Galleries, images, groups, segments, scraping, jobs and administration are not
+wrapped; they will be added when something needs them, each with tests against
+a real server.
+
+## Which Cove it works against
+
+**Cove 1.8.0.** Cove's API is unversioned and changes between releases, so
+each release of this module is tested against one Cove release,
+`cove.TestedCoveVersion`. `Status` reports the server's version, so a program
+can warn on a mismatch:
+
+```go
+s, err := c.Status(ctx)
+if err == nil && s.Version != cove.TestedCoveVersion {
+    log.Printf("Cove %s; cove-go is tested against %s", s.Version, cove.TestedCoveVersion)
+}
+```
+
+Newer releases usually add fields rather than change them, and the client
+ignores what it does not know. A Cove bump is checked with a diff of the
+OpenAPI documents limited to what the client uses.
+
+## Three things that surprise people
+
+**Byte-identical files are separate videos.** Cove does not merge two copies
+of a file into one video, so a fingerprint lookup can return several.
+
+**Covers cannot be restored.** Uploading one deletes the previous upload for
+good. `Video.ImagePath` is nil exactly when nothing was uploaded; check it
+before replacing a cover you may want back.
+
+**URL edits are not atomic.** Tags and performers are added and removed on
+the server, so concurrent edits survive. URLs have no such operation:
+`AddVideoURLs` reads the list and writes it back whole.
+
+## Documentation
+
+- [docs/usage.md](docs/usage.md): the API, call by call
+- [docs/design.md](docs/design.md): why it is shaped this way, and what it
+  deliberately does not do
+- [docs/cove-api.md](docs/cove-api.md): what Cove's API does where its
+  OpenAPI document is silent
+- [CONTRIBUTING.md](CONTRIBUTING.md): tests, the dev rig, bumping Cove,
+  cutting a release
+
+## Tests
+
+`go test ./...` needs no network: every unit test drives an `httptest` stub,
+and CI enforces that nothing reaches out.
+
+The integration suite runs against a real Cove. On every push, CI starts the
+pinned Cove image, generates two clips, and runs it with every write test on.
+Locally it runs against the dev rig in `dev/`:
+
+```sh
+dev/reset.sh                     # Cove 1.8.0 on :5074, owner, library, token, scan
+set -a; . dev/credentials.env; set +a
+go test -tags integration ./...  # read-only; COVE_IT_WRITE=1 adds the writes
+```
+
+## Status
+
+New. The surface it has is tested against a live server, writes included, and
+was reviewed before its first release. The surface it lacks is most of Cove.
+
+## License
+
+GPL-3.0.

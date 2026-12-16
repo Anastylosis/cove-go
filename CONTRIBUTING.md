@@ -19,7 +19,10 @@ Without `COVE_IT_WRITE=1` the suite only reads. With it, tests create
 `cove-go-it-*` tags, performers and studios, edit the rig's first two videos,
 and undo all of it. **Never set it against a library you care about.** The
 suite uses whatever videos the rig has (at least two); `dev/make-media.sh`
-generates a pair for a rig with no library.
+generates a pair for a rig with no library. `dev/media` (mounted read-only
+at `/media`), `dev/_cove-data` and `dev/credentials.env` are gitignored; the
+data directory is owned by the container, which is why `dev/reset.sh` empties
+it through one.
 
 CI's `Cove integration` job does exactly that on every push: generated clips,
 `dev/reset.sh`, both modes, against the pinned Cove image.
@@ -28,8 +31,8 @@ CI's `Cove integration` job does exactly that on every push: generated clips,
 
 - **No dependencies.** Standard library only.
 - **Check the behaviour on the rig, not just the spec.** The spec omits most
-  responses, and some fields behave in ways it cannot say (see the README's
-  API facts). A new call gets a typed signature, the errors it really
+  responses, and some fields behave in ways it cannot say (see
+  [docs/cove-api.md](docs/cove-api.md)). A new call gets a typed signature, the errors it really
   returns, a doc comment on what it costs or cannot undo, an httptest-driven
   test, and an integration test.
 - **Add what you call and decode to `openapi/used.txt`**, so a Cove bump
@@ -57,6 +60,7 @@ also run it on a rig with a real library before tagging.
 
 ## Documentation
 
-- [README.md](README.md): what it covers, the rig, API facts
+- [README.md](README.md): what it is and what it covers
+- [docs/cove-api.md](docs/cove-api.md): Cove's API where its spec is silent
 - [docs/usage.md](docs/usage.md): the API and how to use it
 - [docs/design.md](docs/design.md): why the client is shaped this way

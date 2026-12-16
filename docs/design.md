@@ -1,7 +1,7 @@
 # Design
 
-Why the client is shaped this way. Facts about Cove's API are in the README;
-this file is about what the client does with them.
+Why the client is shaped this way. What Cove's API itself does is in
+[cove-api.md](cove-api.md); this file is about what the client does with it.
 
 ## One Cove release at a time
 
