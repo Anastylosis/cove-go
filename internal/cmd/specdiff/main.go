@@ -6,6 +6,7 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -69,12 +70,12 @@ func main() {
 			if _, ok := n.Properties[k]; !ok {
 				report("REMOVED   %s.%s", name, k)
 			} else if !jsonEqual(o.Properties[k], n.Properties[k]) {
-				report("RETYPED   %s.%s: %s -> %s", name, k, o.Properties[k], n.Properties[k])
+				report("RETYPED   %s.%s: %s -> %s", name, k, compact(o.Properties[k]), compact(n.Properties[k]))
 			}
 		}
 		for _, k := range sortedKeys(n.Properties) {
 			if _, ok := o.Properties[k]; !ok {
-				report("ADDED     %s.%s %s", name, k, n.Properties[k])
+				report("ADDED     %s.%s %s", name, k, compact(n.Properties[k]))
 			}
 		}
 		if !reflect.DeepEqual(o.Enum, n.Enum) {
@@ -131,6 +132,14 @@ func jsonEqual(a, b json.RawMessage) bool {
 	_ = json.Unmarshal(a, &x)
 	_ = json.Unmarshal(b, &y)
 	return reflect.DeepEqual(x, y)
+}
+
+func compact(raw json.RawMessage) string {
+	var b bytes.Buffer
+	if json.Compact(&b, raw) != nil {
+		return string(raw)
+	}
+	return b.String()
 }
 
 func sortedKeys(m map[string]json.RawMessage) []string {
