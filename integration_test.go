@@ -11,6 +11,8 @@ import (
 	"image/jpeg"
 	"net/http"
 	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -26,6 +28,20 @@ func client(t *testing.T) *Client {
 		url = "http://localhost:5074"
 	}
 	return NewClient(url, WithAPIToken(os.Getenv("COVE_API_TOKEN")))
+}
+
+// rigVideos returns the instance's first n videos, in Cove's stable order,
+// so the suite runs against whatever library the rig holds.
+func rigVideos(t *testing.T, c *Client, n int) []Video {
+	t.Helper()
+	vs, _, err := c.FindVideos(context.Background(), VideoFilter{}, 1, n)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(vs) < n {
+		t.Fatalf("rig has %d videos, the suite needs %d", len(vs), n)
+	}
+	return vs
 }
 
 func writeClient(t *testing.T) *Client {
@@ -49,7 +65,8 @@ func TestIntegrationStatus(t *testing.T) {
 func TestIntegrationFindByPathAndFingerprint(t *testing.T) {
 	ctx := context.Background()
 	c := client(t)
-	v, err := c.FindVideoByPath(ctx, "/media/1000074237.mp4")
+	path := rigVideos(t, c, 1)[0].PrimaryFile().Path
+	v, err := c.FindVideoByPath(ctx, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,8 +82,9 @@ func TestIntegrationFindByPathAndFingerprint(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(vs) != 1 || vs[0].ID != v.ID {
-		t.Errorf("fingerprint lookup = %+v, want video %d", vs, v.ID)
+	// Byte-identical files are separate videos, so others may match too.
+	if !slices.ContainsFunc(vs, func(x Video) bool { return x.ID == v.ID }) {
+		t.Errorf("fingerprint lookup = %+v, want it to include video %d", vs, v.ID)
 	}
 }
 
@@ -85,12 +103,13 @@ func TestIntegrationFindAllVideos(t *testing.T) {
 	if err != nil || total != len(all) {
 		t.Errorf("FindVideos total = %d, %v; FindAllVideos = %d", total, err, len(all))
 	}
-	wmv, err := c.FindAllVideos(ctx, VideoFilter{PathIncludes: ".WMV"}, nil)
-	if err != nil || len(wmv) == 0 {
-		t.Errorf("PathIncludes .WMV = %d, %v", len(wmv), err)
+	ext := filepath.Ext(all[0].PrimaryFile().Path)
+	same, err := c.FindAllVideos(ctx, VideoFilter{PathIncludes: strings.ToUpper(ext)}, nil)
+	if err != nil || len(same) == 0 {
+		t.Errorf("PathIncludes %s = %d, %v", strings.ToUpper(ext), len(same), err)
 	}
-	for _, v := range wmv {
-		if !strings.HasSuffix(strings.ToLower(v.PrimaryFile().Path), ".wmv") {
+	for _, v := range same {
+		if !strings.Contains(strings.ToLower(v.PrimaryFile().Path), strings.ToLower(ext)) {
 			t.Errorf("PathIncludes matched %s", v.PrimaryFile().Path)
 		}
 	}
@@ -126,10 +145,7 @@ func TestIntegrationBadToken(t *testing.T) {
 func TestIntegrationReadAfterWrite(t *testing.T) {
 	ctx := context.Background()
 	c := writeClient(t)
-	v, err := c.FindVideoByPath(ctx, "/media/1000074237.mp4")
-	if err != nil {
-		t.Fatal(err)
-	}
+	v := rigVideos(t, c, 1)[0]
 	if _, err := c.GetVideo(ctx, v.ID); err != nil { // warm the cache
 		t.Fatal(err)
 	}
@@ -223,7 +239,7 @@ func noErr(t *testing.T, err error) {
 func TestIntegrationWrites(t *testing.T) {
 	ctx := context.Background()
 	c := writeClient(t)
-	id := must(c.FindVideoByPath(ctx, "/media/a-hj061 K under pressure.wmv"))(t).ID
+	id := rigVideos(t, c, 2)[1].ID
 	t.Cleanup(func() {
 		_, _ = c.ClearVideoFields(ctx, id, FieldTitle, FieldCode, FieldDetails, FieldDirector, FieldDate, FieldStudio)
 		_, _ = c.UpdateVideo(ctx, id, VideoUpdate{Organized: new(bool)})
