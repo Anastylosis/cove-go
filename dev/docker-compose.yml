@@ -19,3 +19,6 @@ services:
       - ./_cove-data/generated:/generated
       - ./_cove-data/backups:/backups
       - ./media:/media:ro
+      # Writable library for the tests that move and delete files; they create
+      # their own throwaway clips here.
+      - ./scratch:/scratch

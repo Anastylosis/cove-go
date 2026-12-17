@@ -19,8 +19,13 @@ Without `COVE_IT_WRITE=1` the suite only reads. With it, tests create
 `cove-go-it-*` tags, performers and studios, edit the rig's first two videos,
 and undo all of it. **Never set it against a library you care about.** The
 suite uses whatever videos the rig has (at least two); `dev/make-media.sh`
-generates a pair for a rig with no library. `dev/media` (mounted read-only
-at `/media`), `dev/_cove-data` and `dev/credentials.env` are gitignored; the
+generates a pair for a rig with no library. The file tests (move, merge,
+delete) work in `dev/scratch`, a second library mounted writable at
+`/scratch`: they copy a clip from `dev/media` there with a unique tail, scan
+it, act, and remove what they made (`COVE_SCRATCH_DIR`, `COVE_SCRATCH_PATH`
+and `COVE_IT_CLIP` override the folder, its path in Cove and the source clip).
+`dev/media` (mounted read-only at `/media`), `dev/scratch`,
+`dev/_cove-data` and `dev/credentials.env` are gitignored; the
 data directory is owned by the container, which is why `dev/reset.sh` empties
 it through one.
 

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"time"
 )
 
 // Video is the subset of Cove's VideoDto this package reads.
@@ -27,7 +28,7 @@ type Video struct {
 	TagIDs        []int          `json:"tagIds"`
 	Performers    []PerformerRef `json:"performers"`
 	RemoteIDs     []RemoteID     `json:"remoteIds"`
-	Files         []File         `json:"files"`
+	Files         []VideoFile    `json:"files"`
 	PrimaryFileID *int           `json:"primaryFileId"`
 	// ImagePath is relative to the server root, with Cove's access_token
 	// parameter removed.
@@ -55,16 +56,38 @@ type RemoteID struct {
 	RemoteID string `json:"remoteId"`
 }
 
-// File is a media file attached to a video.
-type File struct {
-	ID           int           `json:"id"`
-	Path         string        `json:"path"`
-	Basename     string        `json:"basename"`
-	Size         int64         `json:"size"`
+// VideoFile is a media file attached to a video. A video from a list carries
+// no fingerprints or captions; [Client.GetVideo] fills both.
+type VideoFile struct {
+	ID       int    `json:"id"`
+	Path     string `json:"path"`
+	Basename string `json:"basename"`
+	Format   string `json:"format"`
+	Size     int64  `json:"size"`
+	// Duration is in seconds, BitRate in bits per second.
 	Duration     float64       `json:"duration"`
 	Width        int           `json:"width"`
 	Height       int           `json:"height"`
+	VideoCodec   string        `json:"videoCodec"`
+	AudioCodec   string        `json:"audioCodec"`
+	FrameRate    float64       `json:"frameRate"`
+	BitRate      int64         `json:"bitRate"`
 	Fingerprints []Fingerprint `json:"fingerprints"`
+	Captions     []Caption     `json:"captions"`
+	// SourceUnreadableReason is set when Cove could not read the file.
+	SourceUnreadableReason *string `json:"sourceUnreadableReason"`
+}
+
+// File is the former name of [VideoFile].
+type File = VideoFile
+
+// Caption is a subtitle track Cove attached to a file, from a sidecar next to
+// it. It is per file, not per video.
+type Caption struct {
+	ID           int    `json:"id"`
+	LanguageCode string `json:"languageCode"`
+	CaptionType  string `json:"captionType"`
+	Filename     string `json:"filename"`
 }
 
 // Fingerprint is a file hash; Type is "oshash", "md5" or "phash".
@@ -74,7 +97,7 @@ type Fingerprint struct {
 }
 
 // Fingerprint returns the value of the given type, or "".
-func (f File) Fingerprint(typ string) string {
+func (f VideoFile) Fingerprint(typ string) string {
 	for _, fp := range f.Fingerprints {
 		if fp.Type == typ {
 			return fp.Value
@@ -84,7 +107,7 @@ func (f File) Fingerprint(typ string) string {
 }
 
 // PrimaryFile returns the file Cove plays, or nil for a video without files.
-func (v *Video) PrimaryFile() *File {
+func (v *Video) PrimaryFile() *VideoFile {
 	if v.PrimaryFileID != nil {
 		for i := range v.Files {
 			if v.Files[i].ID == *v.PrimaryFileID {
@@ -138,6 +161,10 @@ type VideoFilter struct {
 	StudioIDs []int
 	// HasRemoteID keeps only linked (true) or unlinked (false) videos.
 	HasRemoteID *bool
+	// UpdatedAfter keeps videos Cove changed after this time. Moving,
+	// splitting and assigning files does not count as a change, so it cannot
+	// drive a sync of the file layout.
+	UpdatedAfter time.Time
 }
 
 type stringCriterion struct {
@@ -167,6 +194,7 @@ type videoObjectFilter struct {
 	PerformersCriterion    *multiIDCriterion     `json:"performersCriterion,omitempty"`
 	StudiosCriterion       *multiIDCriterion     `json:"studiosCriterion,omitempty"`
 	RemoteIDCountCriterion *intCriterion         `json:"remoteIdCountCriterion,omitempty"`
+	UpdatedAtCriterion     *stringCriterion      `json:"updatedAtCriterion,omitempty"`
 }
 
 func (f VideoFilter) object() videoObjectFilter {
@@ -186,6 +214,9 @@ func (f VideoFilter) object() videoObjectFilter {
 			mod = "greaterThan"
 		}
 		o.RemoteIDCountCriterion = &intCriterion{Value: 0, Modifier: mod}
+	}
+	if !f.UpdatedAfter.IsZero() {
+		o.UpdatedAtCriterion = &stringCriterion{Value: f.UpdatedAfter.UTC().Format(time.RFC3339), Modifier: "greaterThan"}
 	}
 	return o
 }

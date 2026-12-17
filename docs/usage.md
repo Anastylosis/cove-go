@@ -10,6 +10,8 @@ The import path ends in `cove-go`; the package is `cove`.
 
 **Videos** · [reading](#reading-videos) · [files and fingerprints](#files-and-fingerprints) · [filtering](#filtering) · [the whole library](#the-whole-library) · [tags on a list](#tag-names-on-a-list) · [writing](#writing-videos) · [clearing](#clearing-fields) · [tags and performers](#adding-and-removing-tags-and-performers) · [URLs](#urls) · [covers](#covers)
 
+**Files and library** · [files](#moving-and-deleting-files) · [videos](#deleting-merging-and-splitting-videos) · [duplicates](#duplicate-search) · [jobs](#jobs) · [metadata servers](#metadata-servers) · [system](#system-backups-and-sidecars)
+
 **Tags, performers and studios** · [finding by name](#finding-by-name) · [find or create](#find-or-create) · [by id](#by-id) · [deleting](#deleting)
 
 **The rest** · [errors](#errors) · [the dev rig](#the-dev-rig)
@@ -31,6 +33,18 @@ works the same way. Both go in `Authorization: Bearer`, which is all the
 client sends; Cove rejects `X-Api-Key` and query-string keys.
 
 The client is safe for concurrent use: build one and share it.
+
+For a client that makes many requests, log in instead:
+
+```go
+c := cove.NewClient(url, cove.WithLogin("admin", password))
+```
+
+Cove spends about 220 ms checking an API token on every request and about
+1 ms on a session token. `WithLogin` logs in on the first request, keeps the
+session token (it lasts 15 minutes), logs in again a minute before it expires
+and once more if Cove answers 401. The password and session token are scrubbed
+from errors.
 
 ### Bring your own HTTP client
 
@@ -106,6 +120,12 @@ drop the filter and return the whole library.
 A token without permission to read files gets blank paths from Cove;
 `FindVideoByPath` then returns `ErrNoFilePaths` rather than a false
 `ErrNotFound`.
+
+### Changes since a time
+
+`VideoFilter{UpdatedAfter: t}` keeps videos changed after `t`. Moving,
+splitting and assigning files does not change a video's time, so it cannot
+find a changed file layout.
 
 ### Filtering
 
@@ -231,6 +251,117 @@ puts the caller's token in image URLs; the client strips it so it never
 reaches a log or a file. Fetching the image needs the token in the
 `Authorization` header.
 
+## Moving and deleting files
+
+```go
+res, err := c.MoveFiles(ctx, []int{fileID}, "/media/library/studio")
+if errors.Is(err, cove.ErrIncomplete) { /* res.Moved == 0 */ }
+n, err := c.DeleteFiles(ctx, []int{fileID})
+```
+
+File ids come from `Video.Files` (video and file ids are separate
+sequences). `MoveFiles` moves into an existing folder and keeps the basename:
+Cove has no rename and no call that creates a folder (a missing destination
+is a 400 `*HTTPError`). Cove answers 200 with `moved: 0` both when the
+destination already has a file of that name and when the file is already in
+that folder; both come back as `ErrIncomplete`, so check the file's folder
+first if either can happen. Cove does not check that the destination is in a
+library path, and neither does the client.
+
+`DeleteFiles` always deletes from disk, a few seconds after Cove answers. A
+video's primary or only file is a 409 (`ErrConflict`): set another primary, or
+use `DeleteVideo`.
+
+A subtitle sidecar is a *text* once a library scan has seen it. Its file id
+moves like any other; `RescanVideo` then attaches it to the video as a
+caption, and drops captions whose file moved away:
+
+```go
+tx, err := c.FindTextByPath(ctx, "/media/a/clip.en.srt") // or FindTextsByPath
+_, err = c.MoveFiles(ctx, []int{tx.Files[0].ID}, "/media/b")
+jobID, err := c.RescanVideo(ctx, videoID)
+_, err = c.WaitJob(ctx, jobID, time.Second)
+```
+
+## Deleting, merging and splitting videos
+
+```go
+err := c.DeleteVideo(ctx, id, true) // false keeps the files; a scan re-imports them
+merged, err := c.MergeVideos(ctx, targetID, []int{sourceID}, cove.MergeOptions{})
+err = c.SetPrimaryFile(ctx, videoID, fileID, currentPrimaryFileID)
+newVideoID, err := c.SplitFile(ctx, videoID, fileID)
+err = c.AssignFile(ctx, videoID, fileID)
+_, err = c.SetVideoRemoteIDs(ctx, id, []cove.RemoteID{{Endpoint: ep, RemoteID: uuid}})
+```
+
+A merge deletes the sources and cannot be undone. By default the target keeps
+its primary file and gains the sources' files, and metadata combines the way
+Cove does: the target wins every non-empty scalar, a source fills the empty
+ones, `organized` is OR-ed, and URLs, tags, performers and remote ids are
+unioned. `MergeOptions.Metadata` overrides that (`Fields["title"] = "source"`,
+or a list that replaces a union). `FileHandling: cove.MergeRemove` drops the
+sources' files instead, and with `DeleteFiles` deletes them from disk.
+`AssessMerge` compares sources to the target first.
+
+`SetPrimaryFile` needs the primary the caller last saw and gets a 409
+(`ErrConflict`) if it changed. `AssignFile` and `SplitFile` change a video's
+files without changing its `updatedAt`. `SetVideoRemoteIDs` replaces the
+whole list (read `Video.RemoteIDs` first to keep some); `nil` clears it.
+
+## Duplicate search
+
+```go
+st, err := c.StartDuplicateSearch(ctx, cove.DuplicateSearch{MatchType: cove.MatchPhash, Distance: 4})
+_, err = c.WaitJob(ctx, st.JobID, time.Second)
+groups, err := c.DuplicateGroups(ctx, st.SearchID)
+for _, g := range groups { ids := g.VideoIDs() }
+```
+
+`MatchFingerprint` groups byte-identical files; `MatchPhash` groups by
+perceptual hash within `Distance` bits (at most 16), transitively. Groups
+carry full videos (without fingerprints) and the keeper Cove's rules would
+pick. Searches expire after seven days; `DeleteDuplicateSearch` drops one.
+
+## Jobs
+
+```go
+id, err := c.StartScan(ctx, cove.ScanOptions{Paths: []string{"/media/new"}, GeneratePhashes: true})
+job, err := c.WaitJob(ctx, id, time.Second) // *cove.JobError if it failed or was cancelled
+```
+
+`StartScan`, `StartGenerate` and `StartIdentify` refuse an empty path or
+video list, where Cove would work on the whole library. `StartMissingPhashes`
+hashes every video that has none (and returns a job that ends at once if there
+is nothing to do). `WaitJob` polls until the job stops or `ctx` ends; ending
+the context does not cancel the job. A scan defers files modified in the last
+few seconds.
+
+## Metadata servers
+
+```go
+servers, err := c.MetadataServers(ctx)
+matches, err := c.SearchVideoMetadataServer(ctx, videoID, cove.MetadataSearch{})
+matches, err = c.FindVideosByRemoteIDs(ctx, endpoint, []string{uuid})
+```
+
+Cove queries its own configured servers (stash-boxes) with its own keys; the
+client never sees a key. Matches carry the entry's `Duration` and
+`Fingerprints`, each with the duration of the file it came from. With no
+server configured a search returns nothing and a lookup is a 500.
+
+## System, backups and sidecars
+
+```go
+st, err := c.Stats(ctx)                   // counts, sizes, total duration
+dirs, err := c.LibraryFolders(ctx, "")    // library roots; pass a path for its children
+b, err := c.Backup(ctx)                   // pg_dump on the server
+```
+
+`Backup` returns the server-side path, size and time of a SQL dump. Cove has
+no way to download it, so a remote caller can check that it exists and has a
+size, not its content. The dump runs inside the request: use an HTTP client
+with a longer timeout than the default 30 seconds for a large library.
+
 ## Tags, performers and studios
 
 ### Finding by name
@@ -309,6 +440,8 @@ err = c.DeleteStudio(ctx, id)
 | `ErrNotFound` | 404, or a lookup matched nothing |
 | `ErrConflict` | 409: the name is taken |
 | `ErrNoFilePaths` | the token cannot read file paths |
+| `ErrIncomplete` | a file move or delete applied to fewer files than asked |
+| `*JobError` | `WaitJob` on a job that failed or was cancelled |
 | `*HTTPError` | any non-2xx: `StatusCode`, `Code` (e.g. `UNAUTHORIZED`, `STUDIO_NAME_CONFLICT`), `Message` |
 
 Match with `errors.Is` and `errors.As`, not on text:
@@ -319,6 +452,9 @@ if errors.As(err, &he) && he.StatusCode == http.StatusUnauthorized {
     return errors.New("cove rejected the token")
 }
 ```
+
+`ErrIncomplete` is the other sentinel: a file move or delete Cove accepted but
+applied to fewer files than asked.
 
 The token never appears in error text: it is scrubbed from server messages
 and transport errors alike.

@@ -197,7 +197,7 @@ func (c *Client) SetVideoCover(ctx context.Context, id int, image io.Reader, con
 	if err := mw.Close(); err != nil {
 		return fmt.Errorf("cove: cover: %w", err)
 	}
-	return c.doBody(ctx, http.MethodPost, fmt.Sprintf("/api/videos/%d/image", id), mw.FormDataContentType(), &buf, nil)
+	return c.doBody(ctx, http.MethodPost, fmt.Sprintf("/api/videos/%d/image", id), mw.FormDataContentType(), buf.Bytes(), nil)
 }
 
 // DeleteVideoCover removes an uploaded cover; Cove falls back to its

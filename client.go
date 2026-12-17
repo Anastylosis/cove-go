@@ -15,6 +15,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -22,7 +23,9 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -86,6 +89,14 @@ type Client struct {
 	token    string
 	http     *http.Client
 	maxBytes int64
+
+	user, pass string
+	mu         sync.Mutex // guards jwt and jwtExp
+	jwt        string
+	jwtExp     time.Time
+	// seen is every session token issued, readable without mu so that an
+	// error can be scrubbed while another request logs in.
+	seen sync.Map
 }
 
 // Option configures a Client.
@@ -96,6 +107,16 @@ type Option func(*Client)
 // authentication is disabled.
 func WithAPIToken(token string) Option {
 	return func(c *Client) { c.token = token }
+}
+
+// WithLogin authenticates as a user instead: the client logs in on first use,
+// keeps the session token, logs in again shortly before it expires and once
+// more if Cove answers 401. Prefer it to [WithAPIToken] for a busy client:
+// Cove spends about 220 ms checking an API token on every request and about
+// 1 ms on a session token. The password and session token are scrubbed from
+// errors like an API token. If both options are given, the login wins.
+func WithLogin(username, password string) Option {
+	return func(c *Client) { c.user, c.pass = username, password }
 }
 
 // WithHTTPClient supplies the HTTP client for every request. The default has
@@ -140,16 +161,37 @@ func (c *Client) do(ctx context.Context, method, path string, in, out any) error
 	if err != nil {
 		return fmt.Errorf("cove: encode request: %w", err)
 	}
-	return c.doBody(ctx, method, path, "application/json", bytes.NewReader(b), out)
+	return c.doBody(ctx, method, path, "application/json", b, out)
 }
 
 // doBody sends body as contentType and decodes a JSON response into out (if
-// non-nil).
-func (c *Client) doBody(ctx context.Context, method, path, contentType string, body io.Reader, out any) error {
+// non-nil). With a login, a 401 is retried once on a fresh session.
+func (c *Client) doBody(ctx context.Context, method, path, contentType string, body []byte, out any) error {
 	if method == http.MethodGet {
 		path = withNonce(path)
 	}
-	req, err := http.NewRequestWithContext(ctx, method, c.baseURL+path, body)
+	used := ""
+	for attempt := 0; ; attempt++ {
+		tok, err := c.bearer(ctx, attempt > 0, used)
+		if err != nil {
+			return err
+		}
+		used = tok
+		err = c.send(ctx, method, path, contentType, body, tok, out)
+		var he *HTTPError
+		if attempt == 0 && c.user != "" && errors.As(err, &he) && he.StatusCode == http.StatusUnauthorized {
+			continue
+		}
+		return err
+	}
+}
+
+func (c *Client) send(ctx context.Context, method, path, contentType string, body []byte, token string, out any) error {
+	var rd io.Reader
+	if body != nil {
+		rd = bytes.NewReader(body)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, c.baseURL+path, rd)
 	if err != nil {
 		return fmt.Errorf("cove: %w", err)
 	}
@@ -157,8 +199,8 @@ func (c *Client) doBody(ctx context.Context, method, path, contentType string, b
 	if contentType != "" {
 		req.Header.Set("Content-Type", contentType)
 	}
-	if c.token != "" {
-		req.Header.Set("Authorization", "Bearer "+c.token)
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
 	}
 
 	resp, err := c.http.Do(req)
@@ -185,6 +227,58 @@ func (c *Client) doBody(ctx context.Context, method, path, contentType string, b
 		return fmt.Errorf("cove: decode %s %s: %w", method, path, err)
 	}
 	return nil
+}
+
+// sessionSkew is how long before a session token's expiry it is replaced.
+const sessionSkew = time.Minute
+
+// bearer returns the token to send. With a login it is the session token,
+// renewed when near expiry, or when force is set and stale (the token that
+// just failed) is still the current one.
+func (c *Client) bearer(ctx context.Context, force bool, stale string) (string, error) {
+	if c.user == "" {
+		return c.token, nil
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.jwt != "" && (!force || c.jwt != stale) && time.Now().Before(c.jwtExp.Add(-sessionSkew)) {
+		return c.jwt, nil
+	}
+	var out struct {
+		Token string `json:"token"`
+	}
+	b, _ := json.Marshal(map[string]string{"username": c.user, "password": c.pass})
+	// c.mu is held, so the login request must not read c.jwt through redact.
+	if err := c.sendLocked(ctx, b, &out); err != nil {
+		return "", fmt.Errorf("cove: login: %w", err)
+	}
+	if out.Token == "" {
+		return "", errors.New("cove: login: no token in the response")
+	}
+	c.jwt, c.jwtExp = out.Token, jwtExpiry(out.Token)
+	c.seen.Store(out.Token, struct{}{})
+	return c.jwt, nil
+}
+
+func (c *Client) sendLocked(ctx context.Context, body []byte, out any) error {
+	return c.send(ctx, http.MethodPost, "/api/auth/login", "application/json", body, "", out)
+}
+
+// jwtExpiry reads the exp claim without verifying anything; Cove checks the
+// token. An unreadable one is assumed to last ten minutes.
+func jwtExpiry(tok string) time.Time {
+	parts := strings.Split(tok, ".")
+	if len(parts) == 3 {
+		if b, err := base64.RawURLEncoding.DecodeString(parts[1]); err == nil {
+			var claims struct {
+				Exp int64 `json:"exp"`
+			}
+			if json.Unmarshal(b, &claims) == nil && claims.Exp > 0 {
+				return time.Unix(claims.Exp, 0)
+			}
+		}
+	}
+	return time.Now().Add(10 * time.Minute)
 }
 
 // Cove caches GET responses for a second and does not evict on write, so a
@@ -219,19 +313,29 @@ func (c *Client) httpError(resp *http.Response) error {
 	return e
 }
 
-// The token must never reach an error string, which ends up in logs.
+// Credentials must never reach an error string, which ends up in logs.
 func (c *Client) redact(s string) string {
-	if c.token == "" {
-		return s
+	for _, secret := range c.secrets() {
+		s = strings.ReplaceAll(s, secret, "[REDACTED]")
 	}
-	return strings.ReplaceAll(s, c.token, "[REDACTED]")
+	return s
+}
+
+// secrets lists what to scrub, session tokens included.
+func (c *Client) secrets() []string {
+	out := []string{c.token, c.pass}
+	c.seen.Range(func(k, _ any) bool {
+		out = append(out, k.(string))
+		return true
+	})
+	return slices.DeleteFunc(out, func(s string) bool { return s == "" })
 }
 
 func (c *Client) redactErr(err error) error {
-	if c.token == "" || !strings.Contains(err.Error(), c.token) {
-		return err
+	if red := c.redact(err.Error()); red != err.Error() {
+		return errors.New(red)
 	}
-	return errors.New(c.redact(err.Error()))
+	return err
 }
 
 // Cove appends the caller's token to image URLs it returns.

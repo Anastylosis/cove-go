@@ -1,0 +1,106 @@
+package cove
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/url"
+)
+
+// MetadataServer is a metadata server (a stash-box such as StashDB) that
+// Cove is configured to query. Cove holds the API key; it is never read here.
+type MetadataServer struct {
+	Endpoint string `json:"endpoint"`
+	Name     string `json:"name"`
+}
+
+// MetadataServers returns the servers in Cove's configuration. Cove queries
+// them itself, so a caller cannot supply its own credentials.
+func (c *Client) MetadataServers(ctx context.Context) ([]MetadataServer, error) {
+	var cfg struct {
+		Scraping struct {
+			MetadataServers []MetadataServer `json:"metadataServers"`
+		} `json:"scraping"`
+	}
+	if err := c.do(ctx, http.MethodGet, "/api/system/config", nil, &cfg); err != nil {
+		return nil, err
+	}
+	return cfg.Scraping.MetadataServers, nil
+}
+
+// MetadataFingerprint is a hash a metadata server holds for a video.
+type MetadataFingerprint struct {
+	Algorithm string `json:"algorithm"`
+	Hash      string `json:"hash"`
+	// Duration is the length of the file the hash came from, in seconds.
+	Duration *int `json:"duration"`
+}
+
+// MetadataServerMatch is a video entry on a metadata server.
+type MetadataServerMatch struct {
+	Endpoint   string  `json:"endpoint"`
+	ServerName string  `json:"metadataServerName"`
+	ID         string  `json:"id"`
+	Title      *string `json:"title"`
+	Code       *string `json:"code"`
+	Date       *string `json:"date"`
+	StudioName *string `json:"studioName"`
+	// Duration is the entry's length in whole seconds, when the server has
+	// one.
+	Duration       *int                  `json:"duration"`
+	PerformerNames []string              `json:"performerNames"`
+	Fingerprints   []MetadataFingerprint `json:"fingerprints"`
+	// MatchCount is how many of the video's fingerprints matched.
+	MatchCount int `json:"matchCount"`
+}
+
+// MetadataSearch narrows [Client.SearchVideoMetadataServer].
+type MetadataSearch struct {
+	// Term is a free-text query; empty searches by the video's fingerprints.
+	Term string
+	// Endpoint limits the search to one configured server.
+	Endpoint string
+	// Strategy is Cove's name for how to search; empty is Cove's default.
+	Strategy string
+}
+
+// SearchVideoMetadataServer asks Cove to search its metadata servers for a
+// video. It needs a configured server and network access from Cove; with no
+// server it returns an empty list.
+func (c *Client) SearchVideoMetadataServer(ctx context.Context, videoID int, s MetadataSearch) ([]MetadataServerMatch, error) {
+	q := url.Values{}
+	if s.Term != "" {
+		q.Set("term", s.Term)
+	}
+	if s.Endpoint != "" {
+		q.Set("endpoint", s.Endpoint)
+	}
+	if s.Strategy != "" {
+		q.Set("strategy", s.Strategy)
+	}
+	path := fmt.Sprintf("/api/videos/%d/metadata-server/search", videoID)
+	if len(q) > 0 {
+		path += "?" + q.Encode()
+	}
+	var out []MetadataServerMatch
+	if err := c.do(ctx, http.MethodGet, path, nil, &out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// FindVideosByRemoteIDs fetches entries from one configured server by their
+// ids, as in [Video.RemoteIDs]. An endpoint Cove is not configured for is a
+// 500 [*HTTPError].
+func (c *Client) FindVideosByRemoteIDs(ctx context.Context, endpoint string, ids []string) ([]MetadataServerMatch, error) {
+	if endpoint == "" || len(ids) == 0 {
+		return nil, errors.New("cove: lookup needs an endpoint and ids")
+	}
+	var out []MetadataServerMatch
+	body := map[string]any{"endpoint": endpoint, "ids": ids}
+	if err := c.do(ctx, http.MethodPost, "/api/videos/metadata-server/find-by-ids", body, &out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}

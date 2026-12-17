@@ -45,13 +45,21 @@ link, paging through the whole library, lookup by file path or fingerprint;
 updating and clearing their fields; adding and removing tags, performers and
 URLs; uploading and removing covers.
 
+Files: moving into a folder and deleting, with Cove's silent "moved nothing"
+answer turned into an error; sidecar subtitles (texts) by path. Videos:
+deleting, merging, splitting, choosing the primary file, rescanning, setting
+metadata-server links.
+
+Duplicate searches by fingerprint or phash. Jobs: scan, generate, identify,
+and waiting for them. Metadata-server search and lookup. Library stats and
+folders, database backup, and logging in with a user instead of a token.
+
 Tags, performers and studios: exact lookup by name or alias, by id, create
 and delete.
 
 Server status and version.
 
-That is what a metadata push needs, and it is where this stops for now.
-Galleries, images, groups, segments, scraping, jobs and administration are not
+Galleries, images, groups, segments and the rest of the administration are not
 wrapped; they will be added when something needs them, each with tests against
 a real server.
 
@@ -75,8 +83,9 @@ OpenAPI documents limited to what the client uses.
 
 ## Three things that surprise people
 
-**Byte-identical files are separate videos.** Cove does not merge two copies
-of a file into one video, so a fingerprint lookup can return several.
+**Byte-identical files can be separate videos.** Two copies first seen in one
+scan become two videos, so a fingerprint lookup can return several; a copy
+scanned later is attached to the existing video as a second file.
 
 **Covers cannot be restored.** Uploading one deletes the previous upload for
 good. `Video.ImagePath` is nil exactly when nothing was uploaded; check it
