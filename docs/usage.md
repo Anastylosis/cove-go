@@ -43,8 +43,10 @@ c := cove.NewClient(url, cove.WithLogin("admin", password))
 Cove spends about 220 ms checking an API token on every request and about
 1 ms on a session token. `WithLogin` logs in on the first request, keeps the
 session token (it lasts 15 minutes), logs in again a minute before it expires
-and once more if Cove answers 401. The password and session token are scrubbed
-from errors.
+and once more if Cove answers 401. Cove allows about ten logins a minute; a
+refused login (429) is retried after growing pauses, about a minute in all, so
+a program that makes many short-lived clients should keep one instead. The
+password and session token are scrubbed from errors.
 
 ### Bring your own HTTP client
 
@@ -262,15 +264,19 @@ n, err := c.DeleteFiles(ctx, []int{fileID})
 File ids come from `Video.Files` (video and file ids are separate
 sequences). `MoveFiles` moves into an existing folder and keeps the basename:
 Cove has no rename and no call that creates a folder (a missing destination
-is a 400 `*HTTPError`). Cove answers 200 with `moved: 0` both when the
-destination already has a file of that name and when the file is already in
-that folder; both come back as `ErrIncomplete`, so check the file's folder
-first if either can happen. Cove does not check that the destination is in a
+is a 400 `*HTTPError`). Cove answers 200 with `moved: 0` when the
+destination already has a file of that name, when the file is already in
+that folder, and when the file is missing on disk; all come back as
+`ErrIncomplete`, so look at both folders before concluding which. Cove does not check that the destination is in a
 library path, and neither does the client.
 
 `DeleteFiles` always deletes from disk, a few seconds after Cove answers. A
 video's primary or only file is a 409 (`ErrConflict`): set another primary, or
 use `DeleteVideo`.
+
+`Browse(ctx, dir)` lists a folder on the server's disk as it is now. The
+library keeps a file deleted or moved behind Cove's back until a clean, so
+`Browse` is how to tell whether a file Cove lists is really there.
 
 A subtitle sidecar is a *text* once a library scan has seen it. Its file id
 moves like any other; `RescanVideo` then attaches it to the video as a
@@ -299,7 +305,7 @@ its primary file and gains the sources' files, and metadata combines the way
 Cove does: the target wins every non-empty scalar, a source fills the empty
 ones, `organized` is OR-ed, and URLs, tags, performers and remote ids are
 unioned. `MergeOptions.Metadata` overrides that (`Fields["title"] = "source"`,
-or a list that replaces a union). `FileHandling: cove.MergeRemove` drops the
+or a list that replaces a union, an empty one included). `FileHandling: cove.MergeRemove` drops the
 sources' files instead, and with `DeleteFiles` deletes them from disk.
 `AssessMerge` compares sources to the target first.
 
@@ -320,7 +326,9 @@ for _, g := range groups { ids := g.VideoIDs() }
 `MatchFingerprint` groups byte-identical files; `MatchPhash` groups by
 perceptual hash within `Distance` bits (at most 16), transitively. Groups
 carry full videos (without fingerprints) and the keeper Cove's rules would
-pick. Searches expire after seven days; `DeleteDuplicateSearch` drops one.
+pick. `DurationDiff` is the duration difference allowed, in seconds, and is
+always sent: 0 means the same length. Searches expire after seven days;
+`DeleteDuplicateSearch` drops one.
 
 ## Jobs
 
@@ -330,7 +338,11 @@ job, err := c.WaitJob(ctx, id, time.Second) // *cove.JobError if it failed or wa
 ```
 
 `StartScan`, `StartGenerate` and `StartIdentify` refuse an empty path or
-video list, where Cove would work on the whole library. `StartMissingPhashes`
+video list, where Cove would work on the whole library. `StartIdentify`
+refuses a source (`IdentifyOptions.Sources`, metadata server endpoints) Cove
+is not configured with, which Cove itself would skip silently; a completed
+identify job may still have identified nothing, so read `Job.SubTask` or
+`Job.UnitsSucceeded`. `StartMissingPhashes`
 hashes every video that has none (and returns a job that ends at once if there
 is nothing to do). `WaitJob` polls until the job stops or `ctx` ends; ending
 the context does not cancel the job. A scan defers files modified in the last
@@ -346,8 +358,22 @@ matches, err = c.FindVideosByRemoteIDs(ctx, endpoint, []string{uuid})
 
 Cove queries its own configured servers (stash-boxes) with its own keys; the
 client never sees a key. Matches carry the entry's `Duration` and
-`Fingerprints`, each with the duration of the file it came from. With no
-server configured a search returns nothing and a lookup is a 500.
+`Fingerprints`, each with the duration of the file it came from. A lookup by
+id leaves out ids the server does not have. With no server configured a
+search returns nothing and a lookup is a 500; a server Cove cannot reach is a
+500 either way, so check `MetadataServers` before reading "no match" as an
+answer.
+
+### Scraping a page
+
+```go
+v, err := c.ScrapeVideoURL(ctx, "https://example.com/scene/1")
+if errors.Is(err, cove.ErrNotFound) { /* no scraper for it, or it read nothing */ }
+```
+
+Cove picks the first of its video scrapers (Stash-format YAML ones in its
+scraper folder included) whose URL patterns match, and fetches the page
+itself.
 
 ## System, backups and sidecars
 
@@ -356,6 +382,9 @@ st, err := c.Stats(ctx)                   // counts, sizes, total duration
 dirs, err := c.LibraryFolders(ctx, "")    // library roots; pass a path for its children
 b, err := c.Backup(ctx)                   // pg_dump on the server
 ```
+
+`ReadText(ctx, textID)` returns a text's file as stored, such as a
+subtitle's bytes.
 
 `Backup` returns the server-side path, size and time of a SQL dump. Cove has
 no way to download it, so a remote caller can check that it exists and has a
@@ -413,6 +442,15 @@ func ensureTag(ctx context.Context, c *cove.Client, name string) (*cove.Tag, err
 A create whose name is taken, in any case, is `ErrConflict`; re-find rather
 than fail. The same shape works with `CreatePerformer` (name, optional
 disambiguation and aliases) and `CreateStudio`.
+
+### Everything
+
+```go
+ps, err := c.FindAllPerformers(ctx)
+ss, err := c.FindAllStudios(ctx)
+```
+
+Every performer or studio, aliases included, in id order.
 
 ### By id
 

@@ -46,16 +46,18 @@ updating and clearing their fields; adding and removing tags, performers and
 URLs; uploading and removing covers.
 
 Files: moving into a folder and deleting, with Cove's silent "moved nothing"
-answer turned into an error; sidecar subtitles (texts) by path. Videos:
+answer turned into an error; sidecar subtitles (texts) by path, and their
+content. Videos:
 deleting, merging, splitting, choosing the primary file, rescanning, setting
 metadata-server links.
 
 Duplicate searches by fingerprint or phash. Jobs: scan, generate, identify,
-and waiting for them. Metadata-server search and lookup. Library stats and
+and waiting for them. Metadata-server search and lookup, and scraping a page
+with Cove's own scrapers. Library stats and
 folders, database backup, and logging in with a user instead of a token.
 
 Tags, performers and studios: exact lookup by name or alias, by id, create
-and delete.
+and delete; every performer and studio at once.
 
 Server status and version.
 

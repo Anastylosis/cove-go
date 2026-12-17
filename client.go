@@ -113,8 +113,10 @@ func WithAPIToken(token string) Option {
 // keeps the session token, logs in again shortly before it expires and once
 // more if Cove answers 401. Prefer it to [WithAPIToken] for a busy client:
 // Cove spends about 220 ms checking an API token on every request and about
-// 1 ms on a session token. The password and session token are scrubbed from
-// errors like an API token. If both options are given, the login wins.
+// 1 ms on a session token. Cove allows about ten logins a minute; a login it
+// refuses with 429 is retried after growing pauses, about a minute in all.
+// The password and session token are scrubbed from errors like an API
+// token. If both options are given, the login wins.
 func WithLogin(username, password string) Option {
 	return func(c *Client) { c.user, c.pass = username, password }
 }
@@ -223,11 +225,18 @@ func (c *Client) send(ctx context.Context, method, path, contentType string, bod
 	if int64(len(b)) > c.maxBytes {
 		return fmt.Errorf("cove: response exceeds %d bytes", c.maxBytes)
 	}
+	if raw, ok := out.(*rawBody); ok {
+		*raw = b
+		return nil
+	}
 	if err := json.Unmarshal(b, out); err != nil {
 		return fmt.Errorf("cove: decode %s %s: %w", method, path, err)
 	}
 	return nil
 }
+
+// rawBody, as do's out, takes the response body as it is.
+type rawBody []byte
 
 // sessionSkew is how long before a session token's expiry it is replaced.
 const sessionSkew = time.Minute
@@ -249,7 +258,7 @@ func (c *Client) bearer(ctx context.Context, force bool, stale string) (string, 
 	}
 	b, _ := json.Marshal(map[string]string{"username": c.user, "password": c.pass})
 	// c.mu is held, so the login request must not read c.jwt through redact.
-	if err := c.sendLocked(ctx, b, &out); err != nil {
+	if err := c.loginLocked(ctx, b, &out); err != nil {
 		return "", fmt.Errorf("cove: login: %w", err)
 	}
 	if out.Token == "" {
@@ -262,6 +271,27 @@ func (c *Client) bearer(ctx context.Context, force bool, stale string) (string, 
 
 func (c *Client) sendLocked(ctx context.Context, body []byte, out any) error {
 	return c.send(ctx, http.MethodPost, "/api/auth/login", "application/json", body, "", out)
+}
+
+// loginWaits are the pauses after a 429 on login: Cove allows about ten
+// logins a minute and lets one more in every few seconds.
+var loginWaits = []time.Duration{2 * time.Second, 4 * time.Second, 8 * time.Second, 16 * time.Second, 30 * time.Second}
+
+func (c *Client) loginLocked(ctx context.Context, body []byte, out any) error {
+	for i := 0; ; i++ {
+		err := c.sendLocked(ctx, body, out)
+		var he *HTTPError
+		if i == len(loginWaits) || !errors.As(err, &he) || he.StatusCode != http.StatusTooManyRequests {
+			return err
+		}
+		t := time.NewTimer(loginWaits[i])
+		select {
+		case <-ctx.Done():
+			t.Stop()
+			return err
+		case <-t.C:
+		}
+	}
 }
 
 // jwtExpiry reads the exp claim without verifying anything; Cove checks the

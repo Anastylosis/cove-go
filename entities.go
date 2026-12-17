@@ -99,11 +99,17 @@ func byAlias(alias string) nameFilter {
 }
 
 func findAll[T any](ctx context.Context, c *Client, path string, f nameFilter) ([]T, error) {
+	return findAllSorted[T](ctx, c, path, f, "name")
+}
+
+// findAllSorted pages through a find. Sorting by id keeps page boundaries
+// stable when names repeat.
+func findAllSorted[T any](ctx context.Context, c *Client, path string, f nameFilter, sort string) ([]T, error) {
 	var out []T
 	for pageNum := 1; ; pageNum++ {
 		var p page[T]
 		q := filteredQuery[nameFilter]{
-			FindFilter:   findFilter{Page: pageNum, PerPage: MaxPerPage, Sort: "name", Direction: "asc"},
+			FindFilter:   findFilter{Page: pageNum, PerPage: MaxPerPage, Sort: sort, Direction: "asc"},
 			ObjectFilter: f,
 		}
 		if err := c.do(ctx, http.MethodPost, path, q, &p); err != nil {
@@ -220,4 +226,28 @@ func (c *Client) FindStudioByAlias(ctx context.Context, alias string) (*Studio, 
 		return s, nil
 	}
 	return nil, ErrNotFound
+}
+
+// FindAllPerformers returns every performer, in id order.
+func (c *Client) FindAllPerformers(ctx context.Context) ([]Performer, error) {
+	ps, err := findAllSorted[Performer](ctx, c, "/api/performers/find", nameFilter{}, "id")
+	if err != nil {
+		return nil, fmt.Errorf("cove: list performers: %w", err)
+	}
+	for i := range ps {
+		scrubImage(&ps[i].ImagePath)
+	}
+	return ps, nil
+}
+
+// FindAllStudios returns every studio, in id order.
+func (c *Client) FindAllStudios(ctx context.Context) ([]Studio, error) {
+	ss, err := findAllSorted[Studio](ctx, c, "/api/studios/find", nameFilter{}, "id")
+	if err != nil {
+		return nil, fmt.Errorf("cove: list studios: %w", err)
+	}
+	for i := range ss {
+		scrubImage(&ss[i].ImagePath)
+	}
+	return ss, nil
 }

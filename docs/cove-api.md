@@ -39,7 +39,9 @@ re-checks them.
 - Scans skip truncated media ("moov atom not found") and retries next scan.
 - Auth cost: an API token is checked at about 220 ms per request, a session
   token (`POST /api/auth/login`) at about 1 ms. Session tokens are JWTs that
-  last 15 minutes.
+  last 15 minutes. Logins are rate-limited: about ten in a burst, then one
+  every six seconds or so; past that `/api/auth/login` answers 429 with no
+  `Retry-After`.
 - Video lists and finds return `files[].fingerprints` and `captions` empty;
   only `GET /api/videos/{id}` fills them (md5 only if it was generated).
   `files[0]` is not necessarily the primary: use `primaryFileId`.
@@ -48,20 +50,35 @@ re-checks them.
 - Files:
   - `POST /api/files/move {fileIds,destinationPath}` moves into an existing
     folder only and keeps the basename. A missing folder is a 400 with a plain
-    text body; no endpoint creates one. A name conflict, or a file already in
-    that folder, is a 200 `{"moved":0,"total":1}`. A destination outside every
-    library path is accepted, even `/tmp`. A sidecar subtitle does not move
-    with its video. Ids of text items (sidecars) work too.
+    text body; no endpoint creates one. A name conflict, a file already in
+    that folder, or a file Cove knows but cannot find on disk ("Source file
+    does not exist" in its log) is a 200 `{"moved":0,"total":1}`; an unknown
+    file id is `{"moved":0,"total":0}`. Several files in one call move one by
+    one (`{"moved":1,"total":2}` when one clashes). Moving a video's primary
+    file, of a one-file or a multi-file video, is a 200 like any other: the
+    409 "Set another file as primary" belongs to `assign-file`, not to a
+    move. A destination outside every library path is accepted, even `/tmp`.
+    A sidecar subtitle does not move with its video. Ids of text items
+    (sidecars) work too.
   - `POST /api/files/delete {fileIds,deleteFromDisk}` answers `{deleted:n}`;
     a video's primary or only file is a 409. Bytes go a few seconds later.
 - `DELETE /api/videos/{id}?deleteFile=` answers 204 and takes the last file.
+- A file deleted or moved behind Cove's back stays in the library at its old
+  path (no `sourceUnreadableReason` either) until a clean
+  (`POST /api/metadata/clean`). A scan finds a file moved by hand by its
+  fingerprint and updates the path, but in our tests not for files under
+  about 64 KiB: those were imported as new videos, the old video still
+  pointing at nothing. `GET /api/files/browse?path=` lists the disk as it is
+  (any readable folder, inside the library or not).
 - Merge (`POST /api/videos/merge`): the target wins every non-empty scalar, a
   source fills empty ones, `organized` is OR-ed, urls/tags/performers/remote
   ids are union-ed, and the target's primary file never changes.
   `metadata.fields` maps a field name to `"source"` or `"target"` (title,
   code, details, director, date, studioId, organized, productionDate, isVr);
-  `metadata.urls/tagIds/performerIds/remoteIds` replace the union.
-  `fileHandling.deleteFiles` needs mode `remove`.
+  `metadata.urls/tagIds/performerIds/remoteIds` replace the union, an empty
+  list too (`"tagIds":[]` leaves none). A source's rating carries onto an
+  unrated target (ratings are per user). `fileHandling.deleteFiles` needs
+  mode `remove`.
 - Set primary is `POST /api/videos/{id}/alignments/apply` with
   `resolution: "direct"`; without `expectedPrimaryFileId` it is a 409.
   `split-file` answers `{videoId}`; `assign-file` is a 409 for a file that is
@@ -77,5 +94,34 @@ re-checks them.
 - `POST /api/database/backup` is synchronous and writes a `pg_dump` SQL file
   on the server; there is no download.
 - A directory scan imports `.srt` files as text items; a video rescan attaches
-  `name.en.srt` as a caption.
+  `name.en.srt` as a caption. `GET /api/texts/{id}/file` serves a text's bytes
+  as stored; `/content` wraps them in JSON.
+- Performers and studios: `POST /api/performers/find` and
+  `/api/studios/find` honour `findFilter.sort: "id"`; an empty `objectFilter`
+  lists everything.
+- Metadata servers (stash-boxes) live in `scraping.metadataServers` of
+  `GET /api/system/config`, keys included only server side. Cove talks to a
+  server in GraphQL (`findScene(id)` for `find-by-ids`,
+  `findScenesBySceneFingerprints` for a fingerprint search), sending the key
+  as an `ApiKey` header. `POST /api/videos/metadata-server/find-by-ids` leaves
+  out ids the server does not have; an endpoint Cove is not configured for,
+  a server that cannot be reached, or one that answers with an error (GraphQL
+  `errors`, 401, 429, 500) is a 500, for the search too.
+  `GET /api/videos/{id}/metadata-server/search` without `term` searches by the
+  video's fingerprints (md5, phash); with no `endpoint` and no match it is
+  `[]`, an unknown endpoint is a 500.
+- Identify (`POST /api/metadata/identify`): `sources` are metadata server
+  endpoints. An unknown source is skipped without an error, and the job still
+  completes ("Identified 0 of 1 videos, 1 unmatched."). Cove applies a match
+  only within `scraping.identifyDefaults` (by default at least 4 fingerprint
+  matches and 5 s of duration); the job's `unitsSucceeded` counts identified
+  videos. A video already linked is not identified again.
+- Scrapers: Cove loads Stash-format YAML scrapers from
+  `scraping.scraperDirectories` (`/config/scrapers`). `POST
+  /api/system/scrapers/scrape-url-auto {url, entityType:"video"}` picks the
+  first scraper whose URL patterns match and answers `{scraperId, result}`,
+  where `result` has the scraper's own field names (`Title`, `Date`,
+  `Studio`, `Performers`, ...), each a string, a list or `{Name}` objects.
+  No matching scraper is a 404 `{"error":"No scraper matched this URL"}`, a
+  scrape that read nothing a 404 `{"error":"Scrape returned no results"}`.
 - Business errors (400, 409, 500) are often plain text, not JSON.

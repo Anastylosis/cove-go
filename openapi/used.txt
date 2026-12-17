@@ -45,6 +45,9 @@ POST /api/jobs/generate-video-phashes
 GET /api/videos/{id}/metadata-server/search
 POST /api/videos/metadata-server/find-by-ids
 POST /api/texts/find
+GET /api/texts/{id}/file
+GET /api/files/browse
+POST /api/system/scrapers/scrape-url-auto
 POST /api/auth/login
 schema VideoDto
 schema VideoFileDto

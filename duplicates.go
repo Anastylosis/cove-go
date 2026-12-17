@@ -27,8 +27,8 @@ type DuplicateSearch struct {
 	// put all three together.
 	Distance int `json:"distance"`
 	// DurationDiff is the duration difference allowed, in seconds; 0 is
-	// strict.
-	DurationDiff float64 `json:"durationDiff,omitempty"`
+	// strict. It is always sent: Cove reads a missing one as a tolerance.
+	DurationDiff float64 `json:"durationDiff"`
 	// IncludePaths and ExcludePaths limit the search to, or keep it out of,
 	// server paths.
 	IncludePaths    []string `json:"includePaths,omitempty"`

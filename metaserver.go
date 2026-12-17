@@ -45,11 +45,16 @@ type MetadataServerMatch struct {
 	Title      *string `json:"title"`
 	Code       *string `json:"code"`
 	Date       *string `json:"date"`
+	Details    *string `json:"details"`
+	Director   *string `json:"director"`
+	ImageURL   *string `json:"imageUrl"`
 	StudioName *string `json:"studioName"`
 	// Duration is the entry's length in whole seconds, when the server has
 	// one.
 	Duration       *int                  `json:"duration"`
 	PerformerNames []string              `json:"performerNames"`
+	TagNames       []string              `json:"tagNames"`
+	URLs           []string              `json:"urls"`
 	Fingerprints   []MetadataFingerprint `json:"fingerprints"`
 	// MatchCount is how many of the video's fingerprints matched.
 	MatchCount int `json:"matchCount"`
@@ -66,8 +71,10 @@ type MetadataSearch struct {
 }
 
 // SearchVideoMetadataServer asks Cove to search its metadata servers for a
-// video. It needs a configured server and network access from Cove; with no
-// server it returns an empty list.
+// video, by its fingerprints when Term is empty. It needs a configured server
+// and network access from Cove. With no server, or no Endpoint and no match,
+// it returns an empty list; an Endpoint Cove is not configured for, or a
+// server that cannot be reached, is a 500 [*HTTPError].
 func (c *Client) SearchVideoMetadataServer(ctx context.Context, videoID int, s MetadataSearch) ([]MetadataServerMatch, error) {
 	q := url.Values{}
 	if s.Term != "" {
@@ -91,8 +98,9 @@ func (c *Client) SearchVideoMetadataServer(ctx context.Context, videoID int, s M
 }
 
 // FindVideosByRemoteIDs fetches entries from one configured server by their
-// ids, as in [Video.RemoteIDs]. An endpoint Cove is not configured for is a
-// 500 [*HTTPError].
+// ids, as in [Video.RemoteIDs]. An id the server does not have is left out of
+// the result. An endpoint Cove is not configured for, or a server that cannot
+// be reached, is a 500 [*HTTPError].
 func (c *Client) FindVideosByRemoteIDs(ctx context.Context, endpoint string, ids []string) ([]MetadataServerMatch, error) {
 	if endpoint == "" || len(ids) == 0 {
 		return nil, errors.New("cove: lookup needs an endpoint and ids")

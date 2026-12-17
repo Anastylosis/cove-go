@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"time"
 )
 
@@ -23,6 +24,11 @@ type Job struct {
 	Error       *string `json:"error"`
 	StartedAt   *string `json:"startedAt"`
 	CompletedAt *string `json:"completedAt"`
+	// Units count what the job worked through, for jobs that report them.
+	UnitsTotal     int `json:"unitsTotal"`
+	UnitsSucceeded int `json:"unitsSucceeded"`
+	UnitsFailed    int `json:"unitsFailed"`
+	UnitsSkipped   int `json:"unitsSkipped"`
 }
 
 // Done reports whether the job has stopped, one way or another.
@@ -154,18 +160,35 @@ func (c *Client) StartMissingPhashes(ctx context.Context) (string, error) {
 type IdentifyOptions struct {
 	// VideoIDs are required: Cove identifies the whole library when it gets
 	// none.
-	VideoIDs      []int `json:"videoIds"`
-	SetCoverImage *bool `json:"setCoverImage,omitempty"`
-	SetTags       *bool `json:"setTags,omitempty"`
-	SetPerformers *bool `json:"setPerformers,omitempty"`
-	SetStudio     *bool `json:"setStudio,omitempty"`
-	MarkOrganized *bool `json:"markOrganized,omitempty"`
+	VideoIDs []int `json:"videoIds"`
+	// Sources are metadata server endpoints, as in [MetadataServer.Endpoint];
+	// empty means all of them. Cove skips a source it is not configured
+	// for without an error, so [Client.StartIdentify] refuses one.
+	Sources       []string `json:"sources,omitempty"`
+	SetCoverImage *bool    `json:"setCoverImage,omitempty"`
+	SetTags       *bool    `json:"setTags,omitempty"`
+	SetPerformers *bool    `json:"setPerformers,omitempty"`
+	SetStudio     *bool    `json:"setStudio,omitempty"`
+	MarkOrganized *bool    `json:"markOrganized,omitempty"`
 }
 
 // StartIdentify starts an identify job for the videos and returns its id.
+// The job completes whether or not it identified anything: read
+// [Job.SubTask] or [Job.UnitsSucceeded].
 func (c *Client) StartIdentify(ctx context.Context, o IdentifyOptions) (string, error) {
 	if len(o.VideoIDs) == 0 {
 		return "", errors.New("cove: identify needs video ids; none would cover the whole library")
+	}
+	if len(o.Sources) > 0 {
+		servers, err := c.MetadataServers(ctx)
+		if err != nil {
+			return "", err
+		}
+		for _, src := range o.Sources {
+			if !slices.ContainsFunc(servers, func(m MetadataServer) bool { return m.Endpoint == src }) {
+				return "", fmt.Errorf("cove: identify source %q is not a metadata server Cove is configured with", src)
+			}
+		}
 	}
 	return c.startJob(ctx, "/api/metadata/identify", o)
 }

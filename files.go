@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strings"
 )
 
@@ -24,9 +25,10 @@ type MoveResult struct {
 // when given its own id, and is attached to its video by [Client.RescanVideo].
 //
 // Cove answers 200 with moved 0 when a file of the same name is already in the
-// destination, and also when the file is already in that folder; both return
-// the result with [ErrIncomplete], so a caller that may move a file where it
-// already is compares the file's folder first. A missing destination is a 400
+// destination, when the file is already in that folder, when the file is
+// missing on disk, and (with total 0) for an id it does not know; all return
+// the result with [ErrIncomplete], so a caller looks at both folders before
+// deciding which it was. A missing destination is a 400
 // [*HTTPError] ("Destination directory does not exist"); Cove has no call to
 // create a folder. Cove does not check that the destination is inside a
 // library path, and neither does this client.
@@ -43,7 +45,7 @@ func (c *Client) MoveFiles(ctx context.Context, fileIDs []int, destinationDir st
 		return r, err
 	}
 	if r.Moved < len(fileIDs) || r.Moved < r.Total {
-		return r, fmt.Errorf("cove: moved %d of %d files (a file of that name may already be in the destination): %w", r.Moved, len(fileIDs), ErrIncomplete)
+		return r, fmt.Errorf("cove: moved %d of %d files (one of that name may be in the destination, or the file missing on disk): %w", r.Moved, len(fileIDs), ErrIncomplete)
 	}
 	return r, nil
 }
@@ -135,4 +137,35 @@ func (c *Client) findTexts(ctx context.Context, path *stringCriterion) ([]Text, 
 			return out, nil
 		}
 	}
+}
+
+// ReadText returns the content of a text item's file as stored on disk, such
+// as a subtitle's bytes; a missing id gives [ErrNotFound].
+func (c *Client) ReadText(ctx context.Context, textID int) ([]byte, error) {
+	var b rawBody
+	if err := c.do(ctx, http.MethodGet, fmt.Sprintf("/api/texts/%d/file", textID), nil, &b); err != nil {
+		return nil, err
+	}
+	return b, nil
+}
+
+// DirEntry is a file or folder on the server's disk.
+type DirEntry struct {
+	Path        string `json:"path"`
+	IsDirectory bool   `json:"isDirectory"`
+}
+
+// Browse lists a folder on the server's disk as it is now. Unlike the
+// library (videos, texts, [Client.LibraryFolders]), which keeps a file Cove
+// once scanned until a clean, it shows only what is there. Cove lists any
+// folder it can read, inside the library or not.
+func (c *Client) Browse(ctx context.Context, dir string) ([]DirEntry, error) {
+	if strings.TrimSpace(dir) == "" {
+		return nil, errors.New("cove: browse needs a folder")
+	}
+	var out []DirEntry
+	if err := c.do(ctx, http.MethodGet, "/api/files/browse?path="+url.QueryEscape(dir), nil, &out); err != nil {
+		return nil, err
+	}
+	return out, nil
 }

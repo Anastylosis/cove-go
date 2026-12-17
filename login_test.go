@@ -163,3 +163,30 @@ func TestLoginFailureScrubsCredentials(t *testing.T) {
 		t.Errorf("redact left a secret: %q", e.Body)
 	}
 }
+
+func TestLoginWaitsOutARateLimit(t *testing.T) {
+	saved := loginWaits
+	loginWaits = []time.Duration{time.Millisecond, time.Millisecond}
+	defer func() { loginWaits = saved }()
+	var logins int
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/auth/login" {
+			logins++
+			if logins < 3 {
+				w.WriteHeader(http.StatusTooManyRequests)
+				return
+			}
+			_, _ = w.Write([]byte(`{"token":"t"}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"version":"1.8.0"}`))
+	}))
+	defer srv.Close()
+	if _, err := NewClient(srv.URL, WithLogin("u", "p")).Status(context.Background()); err != nil || logins != 3 {
+		t.Fatalf("err %v after %d logins", err, logins)
+	}
+	logins = -10
+	if _, err := NewClient(srv.URL, WithLogin("u", "p")).Status(context.Background()); err == nil {
+		t.Error("a login refused past every wait succeeded")
+	}
+}

@@ -1,0 +1,142 @@
+package cove
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"strings"
+)
+
+// ScrapedVideo is what one of Cove's scrapers read from a page. Scrapers are
+// Stash-format YAML (or Cove's own); the fields are the ones custodian-like
+// callers compare and fill.
+type ScrapedVideo struct {
+	// ScraperID is the scraper Cove picked for the URL.
+	ScraperID      string
+	Title          string
+	Code           string
+	Date           string
+	Details        string
+	Director       string
+	URLs           []string
+	StudioName     string
+	PerformerNames []string
+	TagNames       []string
+	// RemoteSiteID is the metadata-server id a scraper reported, if any.
+	RemoteSiteID string
+}
+
+// ScrapeVideoURL asks Cove to scrape a page with the first video scraper
+// whose URL patterns match it. No scraper for the URL, or a scraper that read
+// nothing, gives [ErrNotFound]. Cove fetches the page itself.
+func (c *Client) ScrapeVideoURL(ctx context.Context, pageURL string) (*ScrapedVideo, error) {
+	if strings.TrimSpace(pageURL) == "" {
+		return nil, errors.New("cove: scrape needs a URL")
+	}
+	var out struct {
+		ScraperID string                     `json:"scraperId"`
+		Result    map[string]json.RawMessage `json:"result"`
+	}
+	body := map[string]string{"url": pageURL, "entityType": "video"}
+	err := c.do(ctx, http.MethodPost, "/api/system/scrapers/scrape-url-auto", body, &out)
+	var he *HTTPError
+	if errors.As(err, &he) && he.StatusCode == http.StatusNotFound {
+		// Cove's two "nothing here" answers; any other 404 is an error.
+		var msg struct {
+			Error string `json:"error"`
+		}
+		_ = json.Unmarshal([]byte(he.Body), &msg)
+		switch msg.Error {
+		case "No scraper matched this URL", "Scrape returned no results":
+			return nil, fmt.Errorf("cove: scrape %s: %s: %w", pageURL, msg.Error, ErrNotFound)
+		}
+		// Not wrapped: an HTTPError 404 would read as ErrNotFound.
+		return nil, fmt.Errorf("cove: scrape %s: %s", pageURL, he.Error())
+	}
+	if err != nil {
+		return nil, err
+	}
+	if len(out.Result) == 0 {
+		return nil, fmt.Errorf("cove: scrape %s: empty result: %w", pageURL, ErrNotFound)
+	}
+	r := scrapeResult(out.Result)
+	v := &ScrapedVideo{
+		ScraperID:      out.ScraperID,
+		Title:          r.first("Title"),
+		Code:           r.first("Code"),
+		Date:           r.first("Date"),
+		Details:        r.first("Details"),
+		Director:       r.first("Director"),
+		URLs:           r.all("URLs", "URL"),
+		StudioName:     r.first("Studio"),
+		PerformerNames: r.all("Performers"),
+		TagNames:       r.all("Tags"),
+		RemoteSiteID:   r.first("RemoteSiteID"),
+	}
+	return v, nil
+}
+
+// scrapeResult is a scraper's raw answer. A field can be a string, a list of
+// strings, an object with a Name, or a list of those, depending on how the
+// scraper's selectors matched.
+type scrapeResult map[string]json.RawMessage
+
+func (r scrapeResult) raw(key string) json.RawMessage {
+	if v, ok := r[key]; ok {
+		return v
+	}
+	for k, v := range r {
+		if strings.EqualFold(k, key) {
+			return v
+		}
+	}
+	return nil
+}
+
+func (r scrapeResult) first(key string) string {
+	if vs := values(r.raw(key)); len(vs) > 0 {
+		return vs[0]
+	}
+	return ""
+}
+
+func (r scrapeResult) all(keys ...string) []string {
+	var out []string
+	for _, k := range keys {
+		out = append(out, values(r.raw(k))...)
+	}
+	return out
+}
+
+func values(raw json.RawMessage) []string {
+	if len(raw) == 0 {
+		return nil
+	}
+	var s string
+	if json.Unmarshal(raw, &s) == nil {
+		if s = strings.TrimSpace(s); s != "" {
+			return []string{s}
+		}
+		return nil
+	}
+	var named struct {
+		Name string `json:"Name"`
+	}
+	if raw[0] == '{' && json.Unmarshal(raw, &named) == nil {
+		if n := strings.TrimSpace(named.Name); n != "" {
+			return []string{n}
+		}
+		return nil
+	}
+	var list []json.RawMessage
+	if json.Unmarshal(raw, &list) == nil {
+		var out []string
+		for _, item := range list {
+			out = append(out, values(item)...)
+		}
+		return out
+	}
+	return nil
+}
