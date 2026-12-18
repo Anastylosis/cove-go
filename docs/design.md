@@ -12,9 +12,10 @@ OpenAPI document that release serves is committed as `openapi/v<version>.json`.
 
 Bumping Cove: save the new spec, run
 `go run ./internal/cmd/specdiff openapi/v<old>.json openapi/v<new>.json`, fix
-what it lists, run the integration suite against the new image, then replace
-the old spec file. `openapi/used.txt` is the list it checks; it has to grow
-with the client.
+what it lists, point `targetSpec` in `spec_test.go` at the new document (the
+unit tests then list every request it rejects), run `dev/test.sh` against the
+new image, then replace the old spec file. `openapi/used.txt` is the list
+both check; it has to grow with the client.
 
 ## Hand-written types
 

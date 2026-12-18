@@ -70,8 +70,15 @@ a real server.
 
 **Cove 1.8.0.** Cove's API is unversioned and changes between releases, so
 each release of this module is tested against one Cove release,
-`cove.TestedCoveVersion`. `Status` reports the server's version, so a program
-can warn on a mismatch:
+`cove.TestedCoveVersion`:
+
+| cove-go | Cove |
+|---|---|
+| 0.3.x | 1.8.0 |
+| 0.2.x | 1.8.0 |
+| 0.1.x | 1.8.0 |
+
+`Status` reports the server's version, so a program can warn on a mismatch:
 
 ```go
 s, err := c.Status(ctx)
