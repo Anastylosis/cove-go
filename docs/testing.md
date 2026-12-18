@@ -69,5 +69,52 @@ has the whole procedure.
 
 ## Live suites
 
-See [CONTRIBUTING.md](../CONTRIBUTING.md#tests) for the dev rig in `dev/`
-and the integration suite.
+- **`-tags integration`** only reads, so it runs against any Cove
+  (`COVE_URL`, `COVE_API_TOKEN`; `COVE_USER` and `COVE_PASSWORD` add the
+  login test), a real library included. It uses whatever videos the server
+  has (at least two) and sends no request that changes anything.
+- **`-tags integration_rw`** adds the tests that create, change, move and
+  delete. They run only when `COVE_RIG=1` **and** the server's library roots
+  are exactly `/media` and `/scratch`, the rig's; anywhere else the first
+  writing test fails before anything is sent. Each test removes what it
+  made: `cove-go-it-*` tags, performers and studios, edits to the rig's
+  first two videos, which it undoes, and clips of its own in `/scratch`.
+
+```sh
+dev/test.sh -race   # both, against the rig; extra flags go to go test
+```
+
+Both run with the request check above, so every request a live test sends
+is validated too.
+
+## The dev rig
+
+`dev/` holds a disposable Cove pinned to the target release, for the live
+suites and for trying things by hand:
+
+```sh
+dev/make-media.sh   # two generated clips into dev/media
+dev/reset.sh        # wipe, start, set up, scan; writes dev/credentials.env
+dev/test.sh         # both live suites
+```
+
+The rig listens on `http://localhost:5074` with authentication on: user
+`admin`, a random password and an API token in `dev/credentials.env`
+(gitignored). `reset.sh` bootstraps the owner, adds the two libraries, turns
+security on, logs in and mints the token, so the suites use the same token
+path a real deployment does. It needs Docker, `curl`, `openssl` and
+`python3`.
+
+The library is generated, never copied from anywhere: `make-media.sh`
+renders an mp4 and a wmv with the ffmpeg inside the pinned Cove image, with
+different patterns and tones, so the two never merge as one video. `/media`
+(`dev/media`) is mounted read-only. `/scratch` (`dev/scratch`) is writable,
+for the file tests (move, merge, delete). Each copies a clip from
+`dev/media` there with a unique tail, scans it, acts, and removes what it
+made. `COVE_SCRATCH_DIR`, `COVE_SCRATCH_PATH` and `COVE_IT_CLIP` override
+the folder, its path in Cove and the source clip. `dev/_cove-data` is owned
+by the container, which is why `reset.sh` empties it through one.
+
+CI's `Cove integration` job runs `make-media.sh`, `reset.sh` and
+`test.sh -race` on every push and pull request, so a failure there
+reproduces locally with the same commands.

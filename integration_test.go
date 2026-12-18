@@ -1,4 +1,4 @@
-//go:build integration
+//go:build integration || integration_rw
 
 package cove
 
@@ -14,13 +14,13 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 )
 
-// Runs against the rig in dev/: `set -a; . dev/credentials.env; set +a;
-// go test -tags integration`. Read-only unless COVE_IT_WRITE=1, which lets
-// tests create (and then delete) cove-go-it-* entities and touch video
-// fields they restore. Never point a write run at a real library.
+// Two suites; see docs/testing.md. -tags integration only reads and runs
+// against any Cove. -tags integration_rw adds the tests that write, and they
+// refuse to run anywhere but the rig in dev/.
 func client(t *testing.T) *Client {
 	t.Helper()
 	url := os.Getenv("COVE_URL")
@@ -44,12 +44,43 @@ func rigVideos(t *testing.T, c *Client, n int) []Video {
 	return vs
 }
 
+var (
+	rigOnce sync.Once
+	rigErr  error
+)
+
+// writeClient returns a client for a test that writes, after making sure
+// the server is the rig: COVE_RIG=1 and exactly the rig's two libraries.
 func writeClient(t *testing.T) *Client {
 	t.Helper()
-	if os.Getenv("COVE_IT_WRITE") != "1" {
-		t.Skip("set COVE_IT_WRITE=1 to run tests that write to the rig")
+	if !rigWrites {
+		t.Skip("writes to the server: build with -tags integration_rw")
 	}
-	return client(t)
+	c := client(t)
+	rigOnce.Do(func() { rigErr = checkRig(c) })
+	if rigErr != nil {
+		t.Fatal(rigErr)
+	}
+	return c
+}
+
+func checkRig(c *Client) error {
+	if os.Getenv("COVE_RIG") != "1" {
+		return errors.New("integration_rw writes to the server: set COVE_RIG=1, and only against the rig in dev/")
+	}
+	roots, err := c.LibraryFolders(context.Background(), "")
+	if err != nil {
+		return fmt.Errorf("checking for the rig: %w", err)
+	}
+	var paths []string
+	for _, r := range roots {
+		paths = append(paths, r.Path)
+	}
+	slices.Sort(paths)
+	if !slices.Equal(paths, []string{"/media", "/scratch"}) {
+		return fmt.Errorf("not the rig: library roots are %q, want exactly /media and /scratch", paths)
+	}
+	return nil
 }
 
 func TestIntegrationStatus(t *testing.T) {

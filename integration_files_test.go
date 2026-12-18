@@ -1,4 +1,4 @@
-//go:build integration
+//go:build integration || integration_rw
 
 package cove
 
@@ -394,10 +394,10 @@ func TestIntegrationSystem(t *testing.T) {
 		t.Errorf("stats = %+v, %d videos", st, total)
 	}
 	roots := must(c.LibraryFolders(ctx, ""))(t)
-	if !slices.ContainsFunc(roots, func(f LibraryFolder) bool { return f.Path == "/media" }) {
-		t.Errorf("library roots = %+v", roots)
+	if len(roots) == 0 {
+		t.Fatal("no library roots")
 	}
-	if _, err := c.LibraryFolders(ctx, "/media"); err != nil {
+	if _, err := c.LibraryFolders(ctx, roots[0].Path); err != nil {
 		t.Error(err)
 	}
 	if _, err := c.Job(ctx, "no-such-job"); !errors.Is(err, ErrNotFound) {
@@ -417,7 +417,12 @@ func TestIntegrationSystem(t *testing.T) {
 			t.Errorf("unconfigured lookup = %v", err)
 		}
 	}
-	j := must(c.StartMissingPhashes(ctx))(t) // read-only in effect on a scanned rig
+}
+
+func TestIntegrationMissingPhashes(t *testing.T) {
+	ctx := context.Background()
+	c := writeClient(t)
+	j := must(c.StartMissingPhashes(ctx))(t)
 	if _, err := c.WaitJob(ctx, j, pollEvery); err != nil {
 		t.Error(err)
 	}

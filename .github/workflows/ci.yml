@@ -28,13 +28,14 @@ jobs:
       # Every unit test drives an httptest stub; reaching a real Cove is a bug.
       offline-isolation: true
       platform-tests: true
-      # integration_test.go needs a live Cove, which no runner has: type-check
-      # it without running it.
+      # The integration suites need a live Cove: type-check them here; the
+      # cove-integration job below runs them against the rig.
       vet-integration-tag: true
 
-  # The integration suite against a real Cove, the release pinned in
-  # dev/docker-compose.yml, with generated clips and every write test on.
-  # The rig is the runner's own and thrown away with it.
+  # Both live suites against the rig: the Cove release pinned in
+  # dev/docker-compose.yml, generated clips, the writing suite included.
+  # The same commands reproduce a failure locally. The rig is the runner's
+  # own and thrown away with it.
   cove-integration:
     name: Cove integration
     runs-on: ubuntu-latest
@@ -51,6 +52,4 @@ jobs:
       - name: Start and bootstrap Cove
         run: dev/reset.sh
       - name: Integration tests
-        run: |
-          set -a; . dev/credentials.env; set +a
-          COVE_IT_WRITE=1 go test -tags integration -race -count=1 -v ./...
+        run: dev/test.sh -race -v

@@ -117,14 +117,16 @@ and CI enforces that nothing reaches out. Every request the tests send is
 validated against Cove's OpenAPI document; see
 [docs/testing.md](docs/testing.md).
 
-The integration suite runs against a real Cove. On every push, CI starts the
-pinned Cove image, generates two clips, and runs it with every write test on.
-Locally it runs against the dev rig in `dev/`:
+Two live suites run against a real Cove: a read-only one, safe against any
+server, and one that writes, which refuses to run anywhere but the
+disposable rig in `dev/`. On every push, CI builds the rig from the pinned
+Cove image and generated clips and runs both; locally the same three
+commands do it:
 
 ```sh
-dev/reset.sh                     # Cove 1.8.0 on :5074, owner, library, token, scan
-set -a; . dev/credentials.env; set +a
-go test -tags integration ./...  # read-only; COVE_IT_WRITE=1 adds the writes
+dev/make-media.sh   # two generated clips
+dev/reset.sh        # Cove 1.8.0 on :5074: owner, libraries, token, scan
+dev/test.sh         # both suites
 ```
 
 ## Status

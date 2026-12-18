@@ -7,32 +7,17 @@ an `httptest` stub; CI enforces it with `offline-isolation`. Every request a
 test sends is validated against `openapi/v1.8.0.json`, and the run fails
 listing the ones Cove would reject; see [docs/testing.md](docs/testing.md).
 
-The integration suite (`-tags integration`) runs against a real Cove, the dev
-rig in `dev/`:
+The live suites run against a real Cove, the dev rig in `dev/`:
 
 ```sh
-dev/reset.sh                       # fresh rig: owner, library, auth, token, scan
-set -a; . dev/credentials.env; set +a
-go test -tags integration ./...    # read-only
-COVE_IT_WRITE=1 go test -tags integration ./...
+dev/make-media.sh   # once, if dev/media is empty: two generated clips
+dev/reset.sh        # fresh rig: owner, libraries, auth, token, scan
+dev/test.sh         # the read-only suite, then the writing one
 ```
 
-Without `COVE_IT_WRITE=1` the suite only reads. With it, tests create
-`cove-go-it-*` tags, performers and studios, edit the rig's first two videos,
-and undo all of it. **Never set it against a library you care about.** The
-suite uses whatever videos the rig has (at least two); `dev/make-media.sh`
-generates a pair for a rig with no library. The file tests (move, merge,
-delete) work in `dev/scratch`, a second library mounted writable at
-`/scratch`: they copy a clip from `dev/media` there with a unique tail, scan
-it, act, and remove what they made (`COVE_SCRATCH_DIR`, `COVE_SCRATCH_PATH`
-and `COVE_IT_CLIP` override the folder, its path in Cove and the source clip).
-`dev/media` (mounted read-only at `/media`), `dev/scratch`,
-`dev/_cove-data` and `dev/credentials.env` are gitignored; the
-data directory is owned by the container, which is why `dev/reset.sh` empties
-it through one.
-
-CI's `Cove integration` job does exactly that on every push: generated clips,
-`dev/reset.sh`, both modes, against the pinned Cove image.
+CI's `Cove integration` job runs exactly these on every push. The suites,
+the rig and what each test may touch are described in
+[docs/testing.md](docs/testing.md#live-suites).
 
 ## Adding to the surface
 
@@ -55,8 +40,8 @@ CI's `Cove integration` job does exactly that on every push: generated clips,
 3. `go run ./internal/cmd/specdiff openapi/v<old>.json openapi/v<new>.json`
    and fix what it lists. Change `targetSpec` in `spec_test.go` and run
    `go test ./...`: it lists every request the new document rejects.
-4. Run both integration modes, update `TestedCoveVersion`, delete the old
-   spec file.
+4. Run `dev/test.sh`, update `TestedCoveVersion`, delete the old spec
+   file.
 
 ## Cutting a release
 
