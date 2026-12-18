@@ -149,3 +149,14 @@ func TestCreateConflict(t *testing.T) {
 		t.Errorf("err = %v", err)
 	}
 }
+
+func TestCreatesSendWhatCoveRequires(t *testing.T) {
+	ctx := context.Background()
+	c, got := replier(t, 200, `{"id":1}`)
+	_, _ = c.CreateTag(ctx, TagCreate{Name: "T"})
+	_, _ = c.CreatePerformer(ctx, PerformerCreate{Name: "P"})
+	_, _ = c.CreateStudio(ctx, StudioCreate{Name: "S", Organized: true})
+	wantReq(t, *got, 0, "POST", "/api/tags", `{"name":"T","favorite":false}`)
+	wantReq(t, *got, 1, "POST", "/api/performers", `{"name":"P","favorite":false}`)
+	wantReq(t, *got, 2, "POST", "/api/studios", `{"name":"S","favorite":false,"organized":true}`)
+}

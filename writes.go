@@ -211,6 +211,8 @@ func (c *Client) DeleteVideoCover(ctx context.Context, id int) error {
 type TagCreate struct {
 	Name    string   `json:"name"`
 	Aliases []string `json:"aliases,omitempty"`
+	// Favorite is always sent: Cove's create request requires it.
+	Favorite bool `json:"favorite"`
 }
 
 // PerformerCreate is a new performer.
@@ -218,12 +220,18 @@ type PerformerCreate struct {
 	Name           string   `json:"name"`
 	Disambiguation string   `json:"disambiguation,omitempty"`
 	Aliases        []string `json:"aliases,omitempty"`
+	// Favorite is always sent: Cove's create request requires it.
+	Favorite bool `json:"favorite"`
 }
 
 // StudioCreate is a new studio.
 type StudioCreate struct {
 	Name    string   `json:"name"`
 	Aliases []string `json:"aliases,omitempty"`
+	// Favorite and Organized are always sent: Cove's create request
+	// requires them.
+	Favorite  bool `json:"favorite"`
+	Organized bool `json:"organized"`
 }
 
 // CreateTag creates a tag. A name or alias already taken by any tag, in any
