@@ -275,9 +275,9 @@ func TestSetVideoRemoteIDs(t *testing.T) {
 
 func TestDuplicateSearch(t *testing.T) {
 	ctx := context.Background()
-	c, got := replier(t, 200, `{"searchId":"s-1","jobId":"j-1","candidateCount":0}`)
+	c, got := replier(t, 200, `{"searchId":"6f1c2a9e-3b4d-4e5f-8a7b-0c1d2e3f4a5b","jobId":"j-1","candidateCount":0}`)
 	st, err := c.StartDuplicateSearch(ctx, DuplicateSearch{MatchType: MatchPhash, Distance: 4, DurationDiff: 5, IncludePaths: []string{"/m"}})
-	if err != nil || st.SearchID != "s-1" || st.JobID != "j-1" {
+	if err != nil || st.SearchID != "6f1c2a9e-3b4d-4e5f-8a7b-0c1d2e3f4a5b" || st.JobID != "j-1" {
 		t.Fatal(st, err)
 	}
 	wantReq(t, *got, 0, "POST", "/api/videos/duplicate-searches", `{"matchType":"phash","distance":4,"durationDiff":5,"includePaths":["/m"]}`)
@@ -286,16 +286,16 @@ func TestDuplicateSearch(t *testing.T) {
 		t.Error("unknown match type was sent")
 	}
 
-	c, got = replier(t, 200, `{"id":"s-1","status":"completed","groupCount":2,"videoCount":4,"reclaimableBytes":99}`)
-	info, err := c.DuplicateSearchInfo(ctx, "s-1")
+	c, got = replier(t, 200, `{"id":"6f1c2a9e-3b4d-4e5f-8a7b-0c1d2e3f4a5b","status":"completed","groupCount":2,"videoCount":4,"reclaimableBytes":99}`)
+	info, err := c.DuplicateSearchInfo(ctx, "6f1c2a9e-3b4d-4e5f-8a7b-0c1d2e3f4a5b")
 	if err != nil || info.GroupCount != 2 || info.ReclaimableBytes != 99 {
 		t.Fatal(info, err)
 	}
-	if err := c.DeleteDuplicateSearch(ctx, "s-1"); err != nil {
+	if err := c.DeleteDuplicateSearch(ctx, "6f1c2a9e-3b4d-4e5f-8a7b-0c1d2e3f4a5b"); err != nil {
 		t.Fatal(err)
 	}
-	wantReq(t, *got, 0, "GET", "/api/videos/duplicate-searches/s-1", "")
-	wantReq(t, *got, 1, "DELETE", "/api/videos/duplicate-searches/s-1", "")
+	wantReq(t, *got, 0, "GET", "/api/videos/duplicate-searches/6f1c2a9e-3b4d-4e5f-8a7b-0c1d2e3f4a5b", "")
+	wantReq(t, *got, 1, "DELETE", "/api/videos/duplicate-searches/6f1c2a9e-3b4d-4e5f-8a7b-0c1d2e3f4a5b", "")
 	if _, err := c.DuplicateSearchInfo(ctx, ""); err == nil {
 		t.Error("empty search id accepted")
 	}
@@ -312,7 +312,7 @@ func TestDuplicateGroupsPage(t *testing.T) {
 		}
 		_, _ = w.Write([]byte(`{"totalCount":2,"items":[{"id":2,"position":1,"videos":[{"id":8},{"id":9}]}]}`))
 	})
-	gs, err := c.DuplicateGroups(context.Background(), "s-1")
+	gs, err := c.DuplicateGroups(context.Background(), "6f1c2a9e-3b4d-4e5f-8a7b-0c1d2e3f4a5b")
 	if err != nil || len(gs) != 2 || strings.Join(pages, ",") != "1,2" {
 		t.Fatal(gs, pages, err)
 	}

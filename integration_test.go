@@ -170,7 +170,7 @@ func TestIntegrationReadAfterWrite(t *testing.T) {
 func TestIntegrationEntityLookups(t *testing.T) {
 	ctx := context.Background()
 	c := writeClient(t)
-	create := func(path string, body map[string]any) int {
+	create := func(path string, body any) int {
 		var out struct {
 			ID int `json:"id"`
 		}
@@ -180,11 +180,11 @@ func TestIntegrationEntityLookups(t *testing.T) {
 		t.Cleanup(func() { _ = c.do(ctx, http.MethodDelete, fmt.Sprintf("%s/%d", path, out.ID), nil, nil) })
 		return out.ID
 	}
-	tagID := create("/api/tags", map[string]any{"name": "cove-go-it Tag", "aliases": []string{"cove-go-it-tag-alias"}})
-	create("/api/tags", map[string]any{"name": "cove-go-it Tag Longer"})
-	perfID := create("/api/performers", map[string]any{"name": "cove-go-it Perf"})
-	create("/api/performers", map[string]any{"name": "cove-go-it Perf", "disambiguation": "other"})
-	studioID := create("/api/studios", map[string]any{"name": "cove-go-it Studio", "aliases": []string{"cove-go-it-studio-alias"}})
+	tagID := create("/api/tags", TagCreate{Name: "cove-go-it Tag", Aliases: []string{"cove-go-it-tag-alias"}})
+	create("/api/tags", TagCreate{Name: "cove-go-it Tag Longer"})
+	perfID := create("/api/performers", PerformerCreate{Name: "cove-go-it Perf"})
+	create("/api/performers", PerformerCreate{Name: "cove-go-it Perf", Disambiguation: "other"})
+	studioID := create("/api/studios", StudioCreate{Name: "cove-go-it Studio", Aliases: []string{"cove-go-it-studio-alias"}})
 
 	if tg, err := c.FindTagByName(ctx, "COVE-GO-IT TAG"); err != nil || tg.ID != tagID {
 		t.Errorf("FindTagByName = %+v, %v", tg, err)
@@ -194,7 +194,7 @@ func TestIntegrationEntityLookups(t *testing.T) {
 	}
 	// Postgres LIKE would treat a backslash as an escape; Cove's lookup does
 	// not, which this pins.
-	bsID := create("/api/tags", map[string]any{"name": `cove-go-it AC\DC\`})
+	bsID := create("/api/tags", TagCreate{Name: `cove-go-it AC\DC\`})
 	if tg, err := c.FindTagByName(ctx, `cove-go-it ac\dc\`); err != nil || tg.ID != bsID {
 		t.Errorf("FindTagByName with backslashes = %+v, %v", tg, err)
 	}
@@ -217,7 +217,7 @@ func TestIntegrationEntityLookups(t *testing.T) {
 	if err != nil || lookup[tagID] != "cove-go-it Tag" {
 		t.Errorf("TagLookup[%d] = %q, %v", tagID, lookup[tagID], err)
 	}
-	err = c.do(ctx, http.MethodPost, "/api/studios", map[string]any{"name": "COVE-GO-IT STUDIO"}, nil)
+	err = c.do(ctx, http.MethodPost, "/api/studios", StudioCreate{Name: "COVE-GO-IT STUDIO"}, nil)
 	var he *HTTPError
 	if !errors.Is(err, ErrConflict) || !errors.As(err, &he) || he.Code != "STUDIO_NAME_CONFLICT" {
 		t.Errorf("duplicate studio = %v, want ErrConflict STUDIO_NAME_CONFLICT", err)

@@ -86,3 +86,5 @@ schema CaptionDto
 schema JobInfo
 schema JobStatus
 schema TimestampCriterion
+# Called only by the integration tests, to clean up.
+DELETE /api/texts/{id}

@@ -22,7 +22,8 @@ videos, err := c.FindAllVideos(ctx, cove.VideoFilter{PathIncludes: "/media/studi
 
 ## What it gives you
 
-- **No dependencies.** Standard library only.
+- **No dependencies.** The library is standard library only; the tests use
+  one JSON Schema validator.
 - **Your HTTP client.** `WithHTTPClient` takes whatever retry, proxy and
   timeout behaviour your program already uses. The library imposes none.
 - **Typed errors.** `ErrNotFound`, `ErrConflict` and `ErrNoFilePaths` match
@@ -104,13 +105,17 @@ the server, so concurrent edits survive. URLs have no such operation:
   deliberately does not do
 - [docs/cove-api.md](docs/cove-api.md): what Cove's API does where its
   OpenAPI document is silent
+- [docs/testing.md](docs/testing.md): how requests are checked against
+  Cove's OpenAPI document
 - [CONTRIBUTING.md](CONTRIBUTING.md): tests, the dev rig, bumping Cove,
   cutting a release
 
 ## Tests
 
 `go test ./...` needs no network: every unit test drives an `httptest` stub,
-and CI enforces that nothing reaches out.
+and CI enforces that nothing reaches out. Every request the tests send is
+validated against Cove's OpenAPI document; see
+[docs/testing.md](docs/testing.md).
 
 The integration suite runs against a real Cove. On every push, CI starts the
 pinned Cove image, generates two clips, and runs it with every write test on.

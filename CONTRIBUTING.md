@@ -3,7 +3,9 @@
 ## Tests
 
 `go test ./...` must pass with **no outbound network**. Every unit test drives
-an `httptest` stub; CI enforces it with `offline-isolation`.
+an `httptest` stub; CI enforces it with `offline-isolation`. Every request a
+test sends is validated against `openapi/v1.8.0.json`, and the run fails
+listing the ones Cove would reject; see [docs/testing.md](docs/testing.md).
 
 The integration suite (`-tags integration`) runs against a real Cove, the dev
 rig in `dev/`:
@@ -34,14 +36,16 @@ CI's `Cove integration` job does exactly that on every push: generated clips,
 
 ## Adding to the surface
 
-- **No dependencies.** Standard library only.
+- **Dependencies are welcome when small**, and test-only ones freely. Check a
+  new one's `go` line: it becomes this module's minimum Go.
 - **Check the behaviour on the rig, not just the spec.** The spec omits most
   responses, and some fields behave in ways it cannot say (see
   [docs/cove-api.md](docs/cove-api.md)). A new call gets a typed signature, the errors it really
   returns, a doc comment on what it costs or cannot undo, an httptest-driven
   test, and an integration test.
 - **Add what you call and decode to `openapi/used.txt`**, so a Cove bump
-  checks it.
+  checks it. The request check fails a test that calls an operation missing
+  from the list.
 
 ## Bumping the tested Cove release
 
@@ -49,7 +53,8 @@ CI's `Cove integration` job does exactly that on every push: generated clips,
    `dev/reset.sh`.
 2. Save `http://localhost:5074/openapi/v1.json` as `openapi/v<new>.json`.
 3. `go run ./internal/cmd/specdiff openapi/v<old>.json openapi/v<new>.json`
-   and fix what it lists.
+   and fix what it lists. Change `targetSpec` in `spec_test.go` and run
+   `go test ./...`: it lists every request the new document rejects.
 4. Run both integration modes, update `TestedCoveVersion`, delete the old
    spec file.
 
@@ -69,3 +74,5 @@ also run it on a rig with a real library before tagging.
 - [docs/cove-api.md](docs/cove-api.md): Cove's API where its spec is silent
 - [docs/usage.md](docs/usage.md): the API and how to use it
 - [docs/design.md](docs/design.md): why the client is shaped this way
+- [docs/testing.md](docs/testing.md): the request check against the OpenAPI
+  document
