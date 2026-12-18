@@ -129,4 +129,5 @@ was reviewed before its first release. The surface it lacks is most of Cove.
 
 ## License
 
-GPL-3.0.
+MIT. The OpenAPI document in `openapi/` is Cove's, under AGPL-3.0; it is
+not part of the module download (see [openapi/README.md](openapi/README.md)).

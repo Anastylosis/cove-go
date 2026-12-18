@@ -6,6 +6,11 @@ licensed under AGPL-3.0; see [Cove](https://yourcove.net/). It is kept here
 as a reference for the API cove-go targets and is not compiled into the
 library.
 
+The `go.mod` beside this file makes the directory a module of its own, which
+keeps it out of the cove-go module zip: anyone depending on cove-go (MIT)
+downloads none of these files. The tests and `internal/cmd/specdiff` read
+them by path from a checkout.
+
 `used.txt` lists the endpoints and schemas cove-go calls and decodes.
 `internal/cmd/specdiff` compares them between two saved specs when Cove is
 bumped; see [CONTRIBUTING.md](../CONTRIBUTING.md).
