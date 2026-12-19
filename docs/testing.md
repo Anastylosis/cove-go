@@ -61,6 +61,16 @@ Notes:
 - The integration suite runs with the same check, so every request a live
   test sends is validated too.
 
+## Every input field can be set
+
+`TestInputTypesCoverTheSpec` (`input_test.go`) fills each Go input type
+completely by reflection, encodes it the way the client sends it, and
+compares the keys with Cove's request schema in both directions: every
+property Cove takes must be reachable from Go, and nothing the Go type
+sends may be unknown to Cove. A property set through another call is
+listed with that call (`clearFields`: `ClearVideoFields`). A new field in a
+Cove release fails the test until the Go type gains it.
+
 ## The OpenAPI document
 
 `openapi/v1.8.0.json` is what Cove 1.8.0 serves at `/openapi/v1.json`,

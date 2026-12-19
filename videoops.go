@@ -198,14 +198,3 @@ func (c *Client) AssignFile(ctx context.Context, videoID, fileID int) error {
 func (c *Client) RescanVideo(ctx context.Context, id int) (string, error) {
 	return c.startJob(ctx, fmt.Sprintf("/api/videos/%d/rescan", id), nil)
 }
-
-// SetVideoRemoteIDs replaces the video's metadata-server links with ids; an
-// empty list removes them all. Cove has no add or remove for these, so a
-// caller that wants to keep the current links reads them first
-// ([Video.RemoteIDs]); a link another client adds in between is lost.
-func (c *Client) SetVideoRemoteIDs(ctx context.Context, id int, ids []RemoteID) (*Video, error) {
-	if ids == nil {
-		ids = []RemoteID{}
-	}
-	return c.putVideo(ctx, id, map[string]any{"remoteIds": ids})
-}

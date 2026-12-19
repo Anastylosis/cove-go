@@ -52,6 +52,7 @@ type specParam struct {
 
 var (
 	specOps      []*specOp
+	specDoc      map[string]any
 	specUsed     map[string]bool // operation → listed as called by tests only
 	specMu       sync.Mutex
 	specFailures = map[string]string{}
@@ -110,6 +111,7 @@ func loadSpec(specPath, usedPath string) error {
 	}
 	paths, _ := doc["paths"].(map[string]any)
 	adjustSchemas(doc, doc)
+	specDoc = doc
 
 	// Inline schemas are copied under x-cg so that each compiles with the
 	// document as its resource and its #/components refs resolve.

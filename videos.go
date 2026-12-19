@@ -34,6 +34,38 @@ type Video struct {
 	// ImagePath is relative to the server root, with Cove's access_token
 	// parameter removed.
 	ImagePath *string `json:"imagePath"`
+
+	ProductionDate *string        `json:"productionDate"`
+	Captions       *string        `json:"captions"`
+	IsVR           bool           `json:"isVr"`
+	VR             *VideoVR       `json:"vr"` // nil: Cove detects the layout
+	Groups         []GroupRef     `json:"groups"`
+	Galleries      []GalleryRef   `json:"galleries"`
+	CustomFields   map[string]any `json:"customFields"`
+	CreatedAt      time.Time      `json:"createdAt"`
+	UpdatedAt      time.Time      `json:"updatedAt"`
+	// ParentVideoID is set on a sub-video, a clip Cove cut from another
+	// video, together with its place in the parent.
+	ParentVideoID    *int     `json:"parentVideoId"`
+	ParentVideoTitle *string  `json:"parentVideoTitle"`
+	ClipStartSec     *float64 `json:"clipStartSec"`
+	ClipEndSec       *float64 `json:"clipEndSec"`
+	ChildVideoCount  int      `json:"childVideoCount"`
+	ImportWarnings   []string `json:"importWarnings"`
+}
+
+// GroupRef is a group as embedded in a video, with the video's place in it.
+type GroupRef struct {
+	ID         int    `json:"id"`
+	Name       string `json:"name"`
+	VideoIndex int    `json:"videoIndex"`
+}
+
+// GalleryRef is a gallery as embedded in a video.
+type GalleryRef struct {
+	ID    int     `json:"id"`
+	Title *string `json:"title"`
+	Date  *string `json:"date"`
 }
 
 // TagRef is a tag as embedded in a video.

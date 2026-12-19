@@ -298,8 +298,8 @@ func TestIntegrationWrites(t *testing.T) {
 	c := writeClient(t)
 	id := rigVideos(t, c, 2)[1].ID
 	t.Cleanup(func() {
-		_, _ = c.ClearVideoFields(ctx, id, FieldTitle, FieldCode, FieldDetails, FieldDirector, FieldDate, FieldStudio)
-		_, _ = c.UpdateVideo(ctx, id, VideoUpdate{Organized: new(bool)})
+		_, _ = c.ClearVideoFields(ctx, id, FieldTitle, FieldCode, FieldDetails, FieldDirector, FieldDate, FieldStudio, FieldProductionDate, FieldCaptions, FieldVR)
+		_, _ = c.UpdateVideo(ctx, id, VideoUpdate{Organized: new(bool), IsVR: new(bool), TagIDs: []int{}})
 		_ = c.DeleteVideoCover(ctx, id)
 	})
 
@@ -314,6 +314,7 @@ func TestIntegrationWrites(t *testing.T) {
 	}
 
 	itScalars(t, c, id, studio.ID)
+	itFullUpdate(t, c, id, tag.ID)
 	itLists(t, c, id, tag.ID, perf.ID, studio.ID)
 	itCover(t, c, id)
 
@@ -337,6 +338,36 @@ func itScalars(t *testing.T, c *Client, id, studioID int) {
 	got = must(c.UpdateVideo(ctx, id, VideoUpdate{Code: &code}))(t)
 	if *got.Title != title || *got.Code != code {
 		t.Errorf("partial update = %+v", got)
+	}
+}
+
+func itFullUpdate(t *testing.T, c *Client, id, tagID int) {
+	ctx := context.Background()
+	prod, capt, rating, yes := "2022-03", "cove-go-it captions", 80, true
+	vr := VideoVR{Projection: "equirectangular", FieldOfView: 180, StereoMode: "sideBySide"}
+	got := must(c.UpdateVideo(ctx, id, VideoUpdate{
+		ProductionDate: &prod, Captions: &capt, Rating: &rating, IsVR: &yes, VR: &vr, TagIDs: []int{tagID},
+	}))(t)
+	if got.ProductionDate == nil || *got.ProductionDate != prod || got.Captions == nil || *got.Captions != capt ||
+		!got.IsVR || got.VR == nil || got.VR.Projection != vr.Projection || got.VR.FieldOfView != 180 ||
+		len(got.Tags) != 1 || got.Tags[0].ID != tagID {
+		t.Errorf("full update = %+v (vr %+v)", got, got.VR)
+	}
+	if got.CreatedAt.IsZero() || got.UpdatedAt.Before(got.CreatedAt) {
+		t.Errorf("timestamps %v %v", got.CreatedAt, got.UpdatedAt)
+	}
+	// An empty list empties; a nil one leaves.
+	got = must(c.UpdateVideo(ctx, id, VideoUpdate{URLs: []string{"https://example.com/full"}}))(t)
+	if len(got.Tags) != 1 || len(got.URLs) != 1 {
+		t.Errorf("nil TagIDs disturbed tags: %+v, urls %v", got.Tags, got.URLs)
+	}
+	got = must(c.UpdateVideo(ctx, id, VideoUpdate{TagIDs: []int{}, URLs: []string{}}))(t)
+	if len(got.Tags) != 0 || len(got.URLs) != 0 {
+		t.Errorf("empty lists = tags %+v urls %v", got.Tags, got.URLs)
+	}
+	got = must(c.ClearVideoFields(ctx, id, FieldProductionDate, FieldCaptions, FieldVR))(t)
+	if got.ProductionDate != nil || got.Captions != nil || (got.VR != nil && !got.VR.Inferred) {
+		t.Errorf("cleared = production %v captions %v vr %+v", got.ProductionDate, got.Captions, got.VR)
 	}
 }
 

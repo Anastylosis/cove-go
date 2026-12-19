@@ -242,10 +242,10 @@ func itRemoteIDsAndDeletes(t *testing.T, s *scratch, host string, aID, cID int) 
 	c := s.c
 	// Remote ids: replace, read back, clear.
 	re := []RemoteID{{Endpoint: "https://example.invalid/graphql", RemoteID: "cove-go-it-1"}}
-	if got := must(c.SetVideoRemoteIDs(ctx, aID, re))(t); len(got.RemoteIDs) != 1 || got.RemoteIDs[0] != re[0] {
+	if got := must(c.UpdateVideo(ctx, aID, VideoUpdate{RemoteIDs: re}))(t); len(got.RemoteIDs) != 1 || got.RemoteIDs[0] != re[0] {
 		t.Errorf("set remote ids = %+v", got.RemoteIDs)
 	}
-	if got := must(c.SetVideoRemoteIDs(ctx, aID, nil))(t); len(got.RemoteIDs) != 0 {
+	if got := must(c.UpdateVideo(ctx, aID, VideoUpdate{RemoteIDs: []RemoteID{}}))(t); len(got.RemoteIDs) != 0 {
 		t.Errorf("cleared remote ids = %+v", got.RemoteIDs)
 	}
 

@@ -37,3 +37,24 @@ var f cove.VideoFile
 ```
 
 `File` was an alias kept from before the type was renamed.
+
+### `SetVideoRemoteIDs` is gone; set `VideoUpdate.RemoteIDs`
+
+```go
+// v0.3
+_, err = c.SetVideoRemoteIDs(ctx, id, ids)
+_, err = c.SetVideoRemoteIDs(ctx, id, nil) // clear
+// v0.4
+_, err = c.UpdateVideo(ctx, id, cove.VideoUpdate{RemoteIDs: ids})
+_, err = c.UpdateVideo(ctx, id, cove.VideoUpdate{RemoteIDs: []cove.RemoteID{}}) // clear
+```
+
+`VideoUpdate` now sets every field Cove's update takes, lists included. A
+`nil` list is left alone, so clearing takes an empty, non-nil one.
+
+### **Behaviour:** `VideoUpdate` covers lists, and an empty one empties
+
+`VideoUpdate` gained `ProductionDate`, `Captions`, `Rating`, `IsVR`, `VR`,
+`ClipStartSec`, `ClipEndSec`, `URLs`, `TagIDs`, `PerformerIDs`,
+`GalleryIDs`, `Groups`, `RemoteIDs` and `CustomFields`. Code that names its
+fields compiles unchanged; a positional `VideoUpdate{…}` literal does not.

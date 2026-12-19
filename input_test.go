@@ -1,0 +1,99 @@
+package cove
+
+import (
+	"encoding/json"
+	"reflect"
+	"sort"
+	"testing"
+)
+
+// fill sets every exported field, so that encoding shows every key a Go
+// input type can send.
+func fill(v reflect.Value) {
+	switch v.Kind() {
+	case reflect.Pointer:
+		v.Set(reflect.New(v.Type().Elem()))
+		fill(v.Elem())
+	case reflect.Struct:
+		for i := 0; i < v.NumField(); i++ {
+			if v.Type().Field(i).IsExported() {
+				fill(v.Field(i))
+			}
+		}
+	case reflect.Slice:
+		v.Set(reflect.MakeSlice(v.Type(), 1, 1))
+		fill(v.Index(0))
+	case reflect.Map:
+		v.Set(reflect.MakeMap(v.Type()))
+		v.SetMapIndex(reflect.ValueOf("k").Convert(v.Type().Key()), reflect.Zero(v.Type().Elem()))
+	case reflect.String:
+		v.SetString("1")
+	case reflect.Int, reflect.Int64:
+		v.SetInt(1)
+	case reflect.Float64:
+		v.SetFloat(1)
+	case reflect.Bool:
+		v.SetBool(true)
+	}
+}
+
+func sentKeys[T any](t *testing.T) map[string]bool {
+	t.Helper()
+	var v T
+	fill(reflect.ValueOf(&v).Elem())
+	b, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(b, &m); err != nil {
+		t.Fatal(err)
+	}
+	keys := map[string]bool{}
+	for k := range m {
+		keys[k] = true
+	}
+	return keys
+}
+
+// Every property of Cove's request type can be set from the Go type, and
+// nothing the Go type sends is unknown to Cove. See docs/testing.md.
+func TestInputTypesCoverTheSpec(t *testing.T) {
+	schemas := specDoc["components"].(map[string]any)["schemas"].(map[string]any)
+	for _, c := range []struct {
+		schema string
+		sent   map[string]bool
+		skip   []string // set through another call, named in the reason
+	}{
+		{"VideoUpdateDto", sentKeys[VideoUpdate](t), []string{"clearFields"}}, // ClearVideoFields
+	} {
+		s, ok := schemas[c.schema].(map[string]any)
+		if !ok {
+			t.Fatalf("%s is not in the spec", c.schema)
+		}
+		props := s["properties"].(map[string]any)
+		skip := map[string]bool{}
+		for _, k := range c.skip {
+			skip[k] = true
+		}
+		var missing, unknown []string
+		for k := range props {
+			if !c.sent[k] && !skip[k] {
+				missing = append(missing, k)
+			}
+		}
+		for k := range c.sent {
+			if _, ok := props[k]; !ok {
+				unknown = append(unknown, k)
+			}
+		}
+		sort.Strings(missing)
+		sort.Strings(unknown)
+		if len(missing) > 0 {
+			t.Errorf("%s: cannot be set: %v", c.schema, missing)
+		}
+		if len(unknown) > 0 {
+			t.Errorf("%s: unknown to Cove: %v", c.schema, unknown)
+		}
+	}
+}

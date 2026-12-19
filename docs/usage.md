@@ -214,6 +214,18 @@ v, err := c.UpdateVideo(ctx, 42, cove.VideoUpdate{
 A `nil` field is left alone. The returned video is what Cove saved, fresh,
 so there is no need to read it back.
 
+A list that is set replaces the video's list, and an empty one empties it:
+`TagIDs: []int{}` removes every tag, `TagIDs: nil` leaves them. To add or
+remove some without replacing the rest, use the calls under
+[adding and removing](#adding-and-removing-tags-and-performers), which merge
+on the server. `RemoteIDs` has no such call: read `Video.RemoteIDs`, change
+the list, write it back. `CustomFields` writes the fields it names and keeps
+the others.
+
+`Rating` is 0 to 100. `ClipStartSec` and `ClipEndSec` only apply to a
+sub-video, a clip Cove cut from another video; on any other video Cove
+answers 400.
+
 A blank or whitespace-only string is **refused**: Cove would treat it as
 "clear this field", and a scraped `" "` must not wipe a title. Clearing is
 explicit:
@@ -224,8 +236,10 @@ explicit:
 v, err := c.ClearVideoFields(ctx, 42, cove.FieldTitle, cove.FieldDate, cove.FieldStudio)
 ```
 
-`FieldTitle`, `FieldCode`, `FieldDetails`, `FieldDirector`, `FieldDate` and
-`FieldStudio`, in one request.
+`FieldTitle`, `FieldCode`, `FieldDetails`, `FieldDirector`, `FieldCaptions`,
+`FieldDate`, `FieldProductionDate`, `FieldStudio` and `FieldVR` (back to
+Cove's own VR detection), in one request. Lists are emptied with an empty
+list in `UpdateVideo`.
 
 ### Adding and removing tags and performers
 
@@ -318,7 +332,6 @@ merged, err := c.MergeVideos(ctx, targetID, []int{sourceID}, cove.MergeOptions{}
 err = c.SetPrimaryFile(ctx, videoID, fileID, currentPrimaryFileID)
 newVideoID, err := c.SplitFile(ctx, videoID, fileID)
 err = c.AssignFile(ctx, videoID, fileID)
-_, err = c.SetVideoRemoteIDs(ctx, id, []cove.RemoteID{{Endpoint: ep, RemoteID: uuid}})
 ```
 
 A merge deletes the sources and cannot be undone. By default the target keeps
@@ -332,8 +345,7 @@ sources' files instead, and with `DeleteFiles` deletes them from disk.
 
 `SetPrimaryFile` needs the primary the caller last saw and gets a 409
 (`ErrConflict`) if it changed. `AssignFile` and `SplitFile` change a video's
-files without changing its `updatedAt`. `SetVideoRemoteIDs` replaces the
-whole list (read `Video.RemoteIDs` first to keep some); `nil` clears it.
+files without changing its `updatedAt`.
 
 ## Duplicate search
 

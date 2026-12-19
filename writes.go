@@ -12,18 +12,55 @@ import (
 	"strings"
 )
 
-// VideoUpdate changes a video's scalar fields. A nil field is left alone.
-// Cove treats a blank or whitespace-only string as "clear the field", so
-// [Client.UpdateVideo] refuses one: a scraped " " must not wipe a title.
-// Clearing goes through [Client.ClearVideoFields].
+// VideoUpdate changes a video. A nil field is left alone; a list that is
+// set, even empty, replaces the video's list. Strings must not be blank:
+// Cove would clear the field, so [Client.UpdateVideo] refuses one, and
+// clearing goes through [Client.ClearVideoFields]. See
+// docs/usage.md#writing-videos.
 type VideoUpdate struct {
-	Title     *string `json:"title,omitempty"`
-	Code      *string `json:"code,omitempty"`
-	Details   *string `json:"details,omitempty"`
-	Director  *string `json:"director,omitempty"`
-	Date      *string `json:"date,omitempty"` // YYYY, YYYY-MM or YYYY-MM-DD
-	Organized *bool   `json:"organized,omitempty"`
-	StudioID  *int    `json:"studioId,omitempty"`
+	Title          *string `json:"title,omitempty"`
+	Code           *string `json:"code,omitempty"`
+	Details        *string `json:"details,omitempty"`
+	Director       *string `json:"director,omitempty"`
+	Date           *string `json:"date,omitempty"`           // YYYY, YYYY-MM or YYYY-MM-DD
+	ProductionDate *string `json:"productionDate,omitempty"` // as Date
+	Captions       *string `json:"captions,omitempty"`
+	// Rating is 0 to 100. Cove has no way to unset it here, and does not
+	// return it with the video.
+	Rating    *int  `json:"rating,omitempty"`
+	Organized *bool `json:"organized,omitempty"`
+	StudioID  *int  `json:"studioId,omitempty"`
+	IsVR      *bool `json:"isVr,omitempty"`
+	// VR sets an explicit layout; [FieldVR] goes back to detection.
+	VR *VideoVR `json:"vr,omitempty"`
+	// ClipStartSec and ClipEndSec move a sub-video within its parent; Cove
+	// refuses them on any other video.
+	ClipStartSec *float64 `json:"clipStartSec,omitempty"`
+	ClipEndSec   *float64 `json:"clipEndSec,omitempty"`
+
+	URLs         []string           `json:"urls,omitzero"`
+	TagIDs       []int              `json:"tagIds,omitzero"`
+	PerformerIDs []int              `json:"performerIds,omitzero"`
+	GalleryIDs   []int              `json:"galleryIds,omitzero"`
+	Groups       []VideoGroupMember `json:"groups,omitzero"`
+	RemoteIDs    []RemoteID         `json:"remoteIds,omitzero"`
+	// CustomFields writes the named custom fields and leaves the others.
+	CustomFields map[string]any `json:"customFields,omitzero"`
+}
+
+// VideoVR is an explicit VR layout.
+type VideoVR struct {
+	Projection  string `json:"projection"` // equirectangular, fisheye, mkx200, flat
+	FieldOfView int    `json:"fieldOfView"`
+	StereoMode  string `json:"stereoMode"` // mono, sideBySide, topBottom
+	// Inferred, when read, says Cove guessed the layout; it is not sent.
+	Inferred bool `json:"inferred,omitempty"`
+}
+
+// VideoGroupMember places a video in a group, at Index (0-based).
+type VideoGroupMember struct {
+	GroupID int `json:"groupId"`
+	Index   int `json:"videoIndex"`
 }
 
 // VideoField names a field [Client.ClearVideoFields] can empty.
@@ -37,12 +74,16 @@ const (
 	FieldDirector VideoField = "director"
 	FieldDate     VideoField = "date"
 	FieldStudio   VideoField = "studioId"
+
+	FieldProductionDate VideoField = "productionDate"
+	FieldCaptions       VideoField = "captions"
+	FieldVR             VideoField = "vr"
 )
 
 // UpdateVideo applies u and returns the video as Cove saved it. The returned
 // video is fresh: it does not go through Cove's read cache.
 func (c *Client) UpdateVideo(ctx context.Context, id int, u VideoUpdate) (*Video, error) {
-	for name, v := range map[string]*string{"title": u.Title, "code": u.Code, "details": u.Details, "director": u.Director, "date": u.Date} {
+	for name, v := range map[string]*string{"title": u.Title, "code": u.Code, "details": u.Details, "director": u.Director, "date": u.Date, "productionDate": u.ProductionDate, "captions": u.Captions} {
 		if v != nil && strings.TrimSpace(*v) == "" {
 			return nil, fmt.Errorf("cove: blank %s would clear it; use ClearVideoFields", name)
 		}
@@ -52,16 +93,17 @@ func (c *Client) UpdateVideo(ctx context.Context, id int, u VideoUpdate) (*Video
 
 // ClearVideoFields empties the named fields in one request.
 func (c *Client) ClearVideoFields(ctx context.Context, id int, fields ...VideoField) (*Video, error) {
-	// Strings clear by being blank; studio only through clearFields, which
-	// ignores the strings. Date accepts both; clearFields says what is meant.
+	// Strings clear by being blank; studio and VR only through clearFields,
+	// which ignores the strings. Dates accept both; clearFields says what is
+	// meant.
 	body := map[string]any{}
 	var cleared []string
 	empty := ""
 	for _, f := range fields {
 		switch f {
-		case FieldTitle, FieldCode, FieldDetails, FieldDirector:
+		case FieldTitle, FieldCode, FieldDetails, FieldDirector, FieldCaptions:
 			body[string(f)] = &empty
-		case FieldDate, FieldStudio:
+		case FieldDate, FieldProductionDate, FieldStudio, FieldVR:
 			cleared = append(cleared, string(f))
 		default:
 			return nil, fmt.Errorf("cove: cannot clear video field %q", f)

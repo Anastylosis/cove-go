@@ -260,17 +260,18 @@ func TestSplitAssignRescan(t *testing.T) {
 	wantReq(t, *got, 0, "POST", "/api/videos/2/rescan", "")
 }
 
-func TestSetVideoRemoteIDs(t *testing.T) {
+func TestVideoUpdateLists(t *testing.T) {
+	ctx := context.Background()
 	c, got := replier(t, 200, `{"id":2,"remoteIds":[{"endpoint":"e","remoteId":"x"}]}`)
-	v, err := c.SetVideoRemoteIDs(context.Background(), 2, []RemoteID{{"e", "x"}})
+	v, err := c.UpdateVideo(ctx, 2, VideoUpdate{RemoteIDs: []RemoteID{{"e", "x"}}})
 	if err != nil || len(v.RemoteIDs) != 1 {
 		t.Fatal(v, err)
 	}
-	if _, err := c.SetVideoRemoteIDs(context.Background(), 2, nil); err != nil {
-		t.Fatal(err)
-	}
+	_, _ = c.UpdateVideo(ctx, 2, VideoUpdate{RemoteIDs: []RemoteID{}, TagIDs: []int{}})
+	_, _ = c.UpdateVideo(ctx, 2, VideoUpdate{Groups: []VideoGroupMember{{GroupID: 4, Index: 1}}, CustomFields: map[string]any{"k": "v"}})
 	wantReq(t, *got, 0, "PUT", "/api/videos/2", `{"remoteIds":[{"endpoint":"e","remoteId":"x"}]}`)
-	wantReq(t, *got, 1, "PUT", "/api/videos/2", `{"remoteIds":[]}`)
+	wantReq(t, *got, 1, "PUT", "/api/videos/2", `{"tagIds":[],"remoteIds":[]}`)
+	wantReq(t, *got, 2, "PUT", "/api/videos/2", `{"groups":[{"groupId":4,"videoIndex":1}],"customFields":{"k":"v"}}`)
 }
 
 func TestDuplicateSearch(t *testing.T) {
