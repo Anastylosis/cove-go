@@ -77,3 +77,18 @@ They gained the fields Cove returns (`Tag.Description`, `Performer.Gender`,
 `Studio.Details`, counts, times, …), and the create types gained every
 field Cove's create takes. Code naming its fields compiles unchanged; a
 positional literal of any of these types does not.
+
+### `FindVideosByRemoteIDs` is `FetchMetadataServerVideos`; `MetadataServerMatch` is `MetadataServerVideo`
+
+```go
+// v0.3
+var ms []cove.MetadataServerMatch
+ms, err = c.FindVideosByRemoteIDs(ctx, endpoint, ids)
+// v0.4
+var ms []cove.MetadataServerVideo
+ms, err = c.FetchMetadataServerVideos(ctx, endpoint, ids)
+```
+
+The old name read as a search of the library; it fetches entries from the
+metadata server. Tags, performers and studios have the same call, and their
+own entry types (`MetadataServerTag`, …).

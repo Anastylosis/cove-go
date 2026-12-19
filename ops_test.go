@@ -470,16 +470,16 @@ func TestMetadataServers(t *testing.T) {
 	wantReq(t, *got, 0, "GET", "/api/videos/5/metadata-server/search?endpoint=e&term=a+b", "")
 	wantReq(t, *got, 1, "GET", "/api/videos/5/metadata-server/search", "")
 
-	if _, err := c.FindVideosByRemoteIDs(ctx, "e", []string{"u1"}); err != nil {
+	if _, err := c.FetchMetadataServerVideos(ctx, "e", []string{"u1"}); err != nil {
 		t.Fatal(err)
 	}
 	wantReq(t, *got, 2, "POST", "/api/videos/metadata-server/find-by-ids", `{"endpoint":"e","ids":["u1"]}`)
-	if _, err := c.FindVideosByRemoteIDs(ctx, "", []string{"u1"}); err == nil {
+	if _, err := c.FetchMetadataServerVideos(ctx, "", []string{"u1"}); err == nil {
 		t.Error("blank endpoint accepted")
 	}
 	c, _ = replier(t, 500, `Configured metadata-server endpoint not found`)
 	var he *HTTPError
-	if _, err := c.FindVideosByRemoteIDs(ctx, "x", []string{"u1"}); !errors.As(err, &he) || he.StatusCode != 500 {
+	if _, err := c.FetchMetadataServerVideos(ctx, "x", []string{"u1"}); !errors.As(err, &he) || he.StatusCode != 500 {
 		t.Errorf("unconfigured = %v", err)
 	}
 }

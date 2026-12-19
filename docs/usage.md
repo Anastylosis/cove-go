@@ -386,7 +386,7 @@ few seconds.
 ```go
 servers, err := c.MetadataServers(ctx)
 matches, err := c.SearchVideoMetadataServer(ctx, videoID, cove.MetadataSearch{})
-matches, err = c.FindVideosByRemoteIDs(ctx, endpoint, []string{uuid})
+matches, err = c.FetchMetadataServerVideos(ctx, endpoint, []string{uuid})
 ```
 
 Cove queries its own configured servers (stash-boxes) with its own keys; the
@@ -396,6 +396,60 @@ id leaves out ids the server does not have. With no server configured a
 search returns nothing and a lookup is a 500; a server Cove cannot reach is a
 500 either way, so check `MetadataServers` before reading "no match" as an
 answer.
+
+Tags, performers and studios have the same pair, `SearchTagMetadataServer`
+and `FetchMetadataServerTags` and so on. A search with no `Term` uses the
+entry the entity is already linked to, else its name; `Strategy` is for
+videos only.
+
+### Importing from a metadata server
+
+```go
+v, err := c.ImportVideoFromMetadataServer(ctx, videoID, cove.VideoImport{
+    Endpoint: endpoint,
+    RemoteID: uuid,
+    OnlyExistingPerformers: true,
+    FieldStrategies: map[string]cove.MetadataStrategy{"title": cove.MetadataOverwrite},
+})
+p, err := c.ImportPerformerFromMetadataServer(ctx, id, cove.PerformerImport{Endpoint: endpoint, RemoteID: uuid})
+s, err := c.ImportStudioFromMetadataServer(ctx, id, cove.StudioImport{Endpoint: endpoint, RemoteID: uuid})
+t, err := c.ImportTagFromMetadataServer(ctx, id, endpoint, uuid)
+```
+
+An import fills the entity from the entry and links it (adds the remote id).
+A field is merged unless `FieldStrategies` says otherwise: `MetadataMerge`
+fills what is empty, `MetadataOverwrite` replaces, `MetadataIgnore` leaves
+it. The zero `VideoImport` does what Cove does by default, which takes the
+cover, tags, performers and studio and creates those the library lacks;
+`SkipCover`, `SkipTags`, `SkipPerformers` and `SkipStudio` turn parts off,
+the `OnlyExisting…` switches link only what exists, and the overrides decide
+one entity at a time. A cover someone chose is kept unless
+`OverwriteExplicitCover` is set.
+
+### Matching many at once
+
+```go
+jobID, err := c.StartPerformerMetadataServerBatch(ctx, cove.MetadataServerBatch{
+    Endpoint: endpoint,
+    All:      true,
+    Criteria: map[string]any{"favorite": true}, // Cove's PerformerFilter
+})
+```
+
+Also `StartTagMetadataServerBatch` and `StartStudioMetadataServerBatch`
+(which creates the parent studios it finds unless told not to). The job
+matches each entity by name, links and fills the ones found, and skips those
+already linked unless `Refresh` is set. Cove accepts a batch for an endpoint
+it does not know and fails it in the job, so wait for the job before
+trusting it ran.
+
+### Submitting
+
+`SubmitVideoDraft`, `SubmitTagDraft`, `SubmitPerformerDraft` and
+`SubmitStudioDraft` send the entity to a server as a draft and return the
+draft's id there; `SubmitVideoFingerprints` adds the video's fingerprints to
+the entry it is linked to. They publish to a shared database: check the
+endpoint before calling them.
 
 ### Scraping a page
 

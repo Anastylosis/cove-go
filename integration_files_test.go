@@ -413,7 +413,7 @@ func TestIntegrationSystem(t *testing.T) {
 			t.Errorf("search = %v, %v", got, err)
 		}
 		var he *HTTPError
-		if _, err := c.FindVideosByRemoteIDs(ctx, "https://example.invalid/graphql", []string{"x"}); !errors.As(err, &he) {
+		if _, err := c.FetchMetadataServerVideos(ctx, "https://example.invalid/graphql", []string{"x"}); !errors.As(err, &he) {
 			t.Errorf("unconfigured lookup = %v", err)
 		}
 	}

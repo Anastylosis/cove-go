@@ -293,3 +293,42 @@ func TestIntegrationBulkMergeAlias(t *testing.T) {
 		t.Errorf("merged studio = %+v", got)
 	}
 }
+
+func TestIntegrationEntityMetadataServerUnconfigured(t *testing.T) {
+	ctx := context.Background()
+	c := writeClient(t)
+	if ms := must(c.MetadataServers(ctx))(t); len(ms) > 0 {
+		t.Skip("the rig has a metadata server configured")
+	}
+	name := "cove-go-it-" + randHex(3)
+	tag := must(c.CreateTag(ctx, TagCreate{Name: name}))(t)
+	t.Cleanup(func() { _ = c.DeleteTag(context.Background(), tag.ID) })
+	perf := must(c.CreatePerformer(ctx, PerformerCreate{Name: name}))(t)
+	t.Cleanup(func() { _ = c.DeletePerformer(context.Background(), perf.ID) })
+	studio := must(c.CreateStudio(ctx, StudioCreate{Name: name}))(t)
+	t.Cleanup(func() { _ = c.DeleteStudio(context.Background(), studio.ID) })
+
+	if got, err := c.SearchTagMetadataServer(ctx, tag.ID, MetadataSearch{}); err != nil || len(got) != 0 {
+		t.Errorf("tag search = %v, %v", got, err)
+	}
+	if got, err := c.SearchPerformerMetadataServer(ctx, perf.ID, MetadataSearch{Term: "x"}); err != nil || len(got) != 0 {
+		t.Errorf("performer search = %v, %v", got, err)
+	}
+	if got, err := c.SearchStudioMetadataServer(ctx, studio.ID, MetadataSearch{}); err != nil || len(got) != 0 {
+		t.Errorf("studio search = %v, %v", got, err)
+	}
+	var he *HTTPError
+	const ep = "https://box.invalid/graphql"
+	if _, err := c.FetchMetadataServerTags(ctx, ep, []string{"x"}); !errors.As(err, &he) {
+		t.Errorf("unconfigured tag fetch = %v", err)
+	}
+	if _, err := c.ImportTagFromMetadataServer(ctx, tag.ID, ep, "x"); !errors.As(err, &he) {
+		t.Errorf("unconfigured tag import = %v", err)
+	}
+	// Cove accepts the batch and fails it in the job.
+	job := must(c.StartTagMetadataServerBatch(ctx, MetadataServerBatch{Endpoint: ep, IDs: []int{tag.ID}}))(t)
+	var je *JobError
+	if j, err := c.WaitJob(ctx, job, pollEvery); err != nil && !errors.As(err, &je) {
+		t.Errorf("batch job = %+v, %v", j, err)
+	}
+}

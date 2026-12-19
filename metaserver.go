@@ -37,8 +37,8 @@ type MetadataFingerprint struct {
 	Duration *int `json:"duration"`
 }
 
-// MetadataServerMatch is a video entry on a metadata server.
-type MetadataServerMatch struct {
+// MetadataServerVideo is a video entry on a metadata server.
+type MetadataServerVideo struct {
 	Endpoint   string  `json:"endpoint"`
 	ServerName string  `json:"metadataServerName"`
 	ID         string  `json:"id"`
@@ -57,7 +57,26 @@ type MetadataServerMatch struct {
 	URLs           []string              `json:"urls"`
 	Fingerprints   []MetadataFingerprint `json:"fingerprints"`
 	// MatchCount is how many of the video's fingerprints matched.
-	MatchCount int `json:"matchCount"`
+	MatchCount            int      `json:"matchCount"`
+	ProductionDate        *string  `json:"productionDate"`
+	FingerprintAlgorithms []string `json:"fingerprintAlgorithms"`
+	// The candidates say which of the entry's studio, performers and tags
+	// already exist in the library.
+	StudioCandidate     *MetadataServerCandidate  `json:"studioCandidate"`
+	PerformerCandidates []MetadataServerCandidate `json:"performerCandidates"`
+	TagCandidates       []MetadataServerCandidate `json:"tagCandidates"`
+}
+
+// MetadataServerCandidate is a studio, performer or tag of a metadata-server
+// entry, and the library entity it matches, if any.
+type MetadataServerCandidate struct {
+	RemoteID       string  `json:"remoteId"`
+	Name           string  `json:"name"`
+	Disambiguation *string `json:"disambiguation"`
+	Gender         *string `json:"gender"`
+	ExistsLocally  bool    `json:"existsLocally"`
+	LocalID        *int    `json:"localId"`
+	LocalName      *string `json:"localName"`
 }
 
 // MetadataSearch narrows [Client.SearchVideoMetadataServer].
@@ -75,7 +94,7 @@ type MetadataSearch struct {
 // and network access from Cove. With no server, or no Endpoint and no match,
 // it returns an empty list; an Endpoint Cove is not configured for, or a
 // server that cannot be reached, is a 500 [*HTTPError].
-func (c *Client) SearchVideoMetadataServer(ctx context.Context, videoID int, s MetadataSearch) ([]MetadataServerMatch, error) {
+func (c *Client) SearchVideoMetadataServer(ctx context.Context, videoID int, s MetadataSearch) ([]MetadataServerVideo, error) {
 	q := url.Values{}
 	if s.Term != "" {
 		q.Set("term", s.Term)
@@ -90,25 +109,26 @@ func (c *Client) SearchVideoMetadataServer(ctx context.Context, videoID int, s M
 	if len(q) > 0 {
 		path += "?" + q.Encode()
 	}
-	var out []MetadataServerMatch
+	var out []MetadataServerVideo
 	if err := c.do(ctx, http.MethodGet, path, nil, &out); err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-// FindVideosByRemoteIDs fetches entries from one configured server by their
-// ids, as in [Video.RemoteIDs]. An id the server does not have is left out of
-// the result. An endpoint Cove is not configured for, or a server that cannot
-// be reached, is a 500 [*HTTPError].
-func (c *Client) FindVideosByRemoteIDs(ctx context.Context, endpoint string, ids []string) ([]MetadataServerMatch, error) {
+// FetchMetadataServerVideos fetches entries from one configured server by
+// their ids, as in [Video.RemoteIDs]. An id the server does not have is left
+// out of the result. An endpoint Cove is not configured for, or a server that
+// cannot be reached, is a 500 [*HTTPError].
+func (c *Client) FetchMetadataServerVideos(ctx context.Context, endpoint string, ids []string) ([]MetadataServerVideo, error) {
+	var out []MetadataServerVideo
+	return out, c.fetchRemote(ctx, "videos", endpoint, ids, &out)
+}
+
+func (c *Client) fetchRemote(ctx context.Context, kind, endpoint string, ids []string, out any) error {
 	if endpoint == "" || len(ids) == 0 {
-		return nil, errors.New("cove: lookup needs an endpoint and ids")
+		return errors.New("cove: lookup needs an endpoint and ids")
 	}
-	var out []MetadataServerMatch
 	body := map[string]any{"endpoint": endpoint, "ids": ids}
-	if err := c.do(ctx, http.MethodPost, "/api/videos/metadata-server/find-by-ids", body, &out); err != nil {
-		return nil, err
-	}
-	return out, nil
+	return c.do(ctx, http.MethodPost, "/api/"+kind+"/metadata-server/find-by-ids", body, out)
 }
