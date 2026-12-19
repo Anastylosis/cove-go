@@ -496,6 +496,48 @@ s, err := c.GetStudio(ctx, id)
 Worth doing before acting on an id recorded earlier: check the name still
 matches, since entities can be renamed, merged or deleted in between.
 
+`GetTag` returns the full tag: parents, children, counts, remote ids and
+times. A tag from a list, or embedded in a video, performer or studio,
+leaves those empty.
+
+### Creating with every field
+
+`TagCreate`, `PerformerCreate` and `StudioCreate` take every field Cove's
+create does. An empty field is not sent; `favorite` (and `organized` for a
+studio) always is, because Cove requires them.
+
+```go
+p, err := c.CreatePerformer(ctx, cove.PerformerCreate{
+    Name:      "Example Performer",
+    Gender:    cove.GenderFemale,
+    Birthdate: "1990-04",          // YYYY, YYYY-MM or YYYY-MM-DD
+    HeightCm:  168,
+    TagIDs:    []int{tagID},
+})
+```
+
+### Updating and clearing
+
+`UpdateTag`, `UpdatePerformer` and `UpdateStudio` follow the rules of
+[writing videos](#writing-videos): a `nil` field is left alone, a set list
+replaces the whole list (an empty one empties it), a blank string is
+refused, and clearing is its own call:
+
+```go
+country := "XX"
+p, err := c.UpdatePerformer(ctx, id, cove.PerformerUpdate{Country: &country, URLs: []string{}})
+p, err = c.ClearPerformerFields(ctx, id, cove.PerformerFieldBirthdate, cove.PerformerFieldDetails)
+t, err := c.ClearTagFields(ctx, id, cove.TagFieldDescription, cove.TagFieldTagGroup)
+s, err := c.ClearStudioFields(ctx, id, cove.StudioFieldParent)
+```
+
+Each clear call accepts only the fields Cove can clear for that entity
+(`TagField…`, `PerformerField…`, `StudioField…` constants); anything else is
+an error before a request is sent. A name another entity already has gives
+`ErrConflict`. `Rating` (0 to 100) is the rating of the user behind the token
+or login: Cove keeps ratings per user, cannot unset one through an update,
+and does not return it with the entity.
+
 ### Deleting
 
 ```go

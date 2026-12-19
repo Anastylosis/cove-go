@@ -58,3 +58,22 @@ _, err = c.UpdateVideo(ctx, id, cove.VideoUpdate{RemoteIDs: []cove.RemoteID{}}) 
 `ClipStartSec`, `ClipEndSec`, `URLs`, `TagIDs`, `PerformerIDs`,
 `GalleryIDs`, `Groups`, `RemoteIDs` and `CustomFields`. Code that names its
 fields compiles unchanged; a positional `VideoUpdate{…}` literal does not.
+
+### `TagRef` is gone; `Video.Tags` is `[]Tag`
+
+```go
+// v0.3
+var refs []cove.TagRef = v.Tags
+// v0.4
+var tags []cove.Tag = v.Tags
+```
+
+Cove embeds the same tag in a video as it lists, so the one `Tag` type
+serves both. `ID`, `Name` and `Aliases` are where they were.
+
+### **Behaviour:** `Tag`, `Performer` and `Studio` read every field
+
+They gained the fields Cove returns (`Tag.Description`, `Performer.Gender`,
+`Studio.Details`, counts, times, …), and the create types gained every
+field Cove's create takes. Code naming its fields compiles unchanged; a
+positional literal of any of these types does not.

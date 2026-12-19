@@ -66,6 +66,12 @@ func TestInputTypesCoverTheSpec(t *testing.T) {
 		skip   []string // set through another call, named in the reason
 	}{
 		{"VideoUpdateDto", sentKeys[VideoUpdate](t), []string{"clearFields"}}, // ClearVideoFields
+		{"TagCreateDto", sentKeys[TagCreate](t), nil},
+		{"TagUpdateDto", sentKeys[TagUpdate](t), []string{"clearFields"}}, // ClearTagFields
+		{"PerformerCreateDto", sentKeys[PerformerCreate](t), nil},
+		{"PerformerUpdateDto", sentKeys[PerformerUpdate](t), []string{"clearFields"}}, // ClearPerformerFields
+		{"StudioCreateDto", sentKeys[StudioCreate](t), nil},
+		{"StudioUpdateDto", sentKeys[StudioUpdate](t), []string{"clearFields"}}, // ClearStudioFields
 	} {
 		s, ok := schemas[c.schema].(map[string]any)
 		if !ok {

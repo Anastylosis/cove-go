@@ -192,3 +192,38 @@ func TestTagLookup(t *testing.T) {
 	}
 	wantReq(t, *got, 0, "GET", "/api/tags/lookup", "")
 }
+
+func TestEntityUpdatesAndClears(t *testing.T) {
+	ctx := context.Background()
+	c, got := replier(t, 200, `{"id":3,"name":"N","imagePath":"/api/performers/3/image?access_token=tok-secret"}`)
+	name, fav, h := "New", true, 170
+	_, _ = c.UpdateTag(ctx, 3, TagUpdate{Name: &name, Aliases: []string{}, ParentIDs: []int{1}})
+	_, _ = c.ClearTagFields(ctx, 3, TagFieldDescription, TagFieldTagGroup)
+	p, err := c.UpdatePerformer(ctx, 3, PerformerUpdate{Favorite: &fav, HeightCm: &h, TagIDs: []int{}})
+	if err != nil || p.ImagePath == nil || strings.Contains(*p.ImagePath, "tok-secret") {
+		t.Errorf("UpdatePerformer = %+v, %v", p, err)
+	}
+	_, _ = c.ClearPerformerFields(ctx, 3, PerformerFieldBirthdate, PerformerFieldDetails)
+	_, _ = c.UpdateStudio(ctx, 3, StudioUpdate{Name: &name, URLs: []string{"https://studio.test/"}})
+	_, _ = c.ClearStudioFields(ctx, 3, StudioFieldParent)
+	wantReq(t, *got, 0, "PUT", "/api/tags/3", `{"name":"New","aliases":[],"parentIds":[1]}`)
+	wantReq(t, *got, 1, "PUT", "/api/tags/3", `{"clearFields":["description","tagGroupId"]}`)
+	wantReq(t, *got, 2, "PUT", "/api/performers/3", `{"heightCm":170,"favorite":true,"tagIds":[]}`)
+	wantReq(t, *got, 3, "PUT", "/api/performers/3", `{"clearFields":["birthdate","details"]}`)
+	wantReq(t, *got, 4, "PUT", "/api/studios/3", `{"name":"New","urls":["https://studio.test/"]}`)
+	wantReq(t, *got, 5, "PUT", "/api/studios/3", `{"clearFields":["parentId"]}`)
+
+	blank := " "
+	if _, err := c.UpdateTag(ctx, 3, TagUpdate{Description: &blank}); err == nil || !strings.Contains(err.Error(), "ClearTagFields") {
+		t.Errorf("blank tag description = %v", err)
+	}
+	if _, err := c.UpdatePerformer(ctx, 3, PerformerUpdate{Country: &blank}); err == nil {
+		t.Error("blank performer country accepted")
+	}
+	if _, err := c.ClearStudioFields(ctx, 3, StudioField("name")); err == nil {
+		t.Error("clearing a studio's name accepted")
+	}
+	if len(*got) != 6 {
+		t.Errorf("%d requests, want the refused ones unsent", len(*got))
+	}
+}

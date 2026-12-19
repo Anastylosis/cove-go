@@ -8,15 +8,18 @@ POST /api/videos/bulk
 POST /api/videos/{id}/image
 DELETE /api/videos/{id}/image
 GET /api/tags/{id}
+PUT /api/tags/{id}
 GET /api/tags/lookup
 POST /api/tags
 POST /api/tags/find
 DELETE /api/tags/{id}
 GET /api/performers/{id}
+PUT /api/performers/{id}
 POST /api/performers
 POST /api/performers/find
 DELETE /api/performers/{id}
 GET /api/studios/{id}
+PUT /api/studios/{id}
 POST /api/studios
 POST /api/studios/find
 DELETE /api/studios/{id}
@@ -86,5 +89,9 @@ schema CaptionDto
 schema JobInfo
 schema JobStatus
 schema TimestampCriterion
+schema TagUpdateDto
+schema PerformerUpdateDto
+schema StudioUpdateDto
+schema TagDetailDto
 # Called only by the integration tests, to clean up.
 DELETE /api/texts/{id}

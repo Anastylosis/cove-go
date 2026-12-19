@@ -201,7 +201,7 @@ func TestVideoHelpers(t *testing.T) {
 	if v.HasRemoteID() {
 		t.Error("HasRemoteID on empty")
 	}
-	v.Tags = []TagRef{{ID: 1, Name: "full"}}
+	v.Tags = []Tag{{ID: 1, Name: "full"}}
 	if got := v.TagNames(nil); got[0] != "full" {
 		t.Errorf("TagNames prefers Tags: %v", got)
 	}

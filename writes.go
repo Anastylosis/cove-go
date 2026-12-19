@@ -25,8 +25,9 @@ type VideoUpdate struct {
 	Date           *string `json:"date,omitempty"`           // YYYY, YYYY-MM or YYYY-MM-DD
 	ProductionDate *string `json:"productionDate,omitempty"` // as Date
 	Captions       *string `json:"captions,omitempty"`
-	// Rating is 0 to 100. Cove has no way to unset it here, and does not
-	// return it with the video.
+	// Rating is 0 to 100, the rating of the user behind the token or login.
+	// Cove has no way to unset it here, and does not return it with the
+	// video.
 	Rating    *int  `json:"rating,omitempty"`
 	Organized *bool `json:"organized,omitempty"`
 	StudioID  *int  `json:"studioId,omitempty"`
@@ -247,33 +248,6 @@ func (c *Client) SetVideoCover(ctx context.Context, id int, image io.Reader, con
 // video and for a video with no uploaded cover.
 func (c *Client) DeleteVideoCover(ctx context.Context, id int) error {
 	return c.do(ctx, http.MethodDelete, fmt.Sprintf("/api/videos/%d/image", id), nil, nil)
-}
-
-// TagCreate is a new tag.
-type TagCreate struct {
-	Name    string   `json:"name"`
-	Aliases []string `json:"aliases,omitempty"`
-	// Favorite is always sent: Cove's create request requires it.
-	Favorite bool `json:"favorite"`
-}
-
-// PerformerCreate is a new performer.
-type PerformerCreate struct {
-	Name           string   `json:"name"`
-	Disambiguation string   `json:"disambiguation,omitempty"`
-	Aliases        []string `json:"aliases,omitempty"`
-	// Favorite is always sent: Cove's create request requires it.
-	Favorite bool `json:"favorite"`
-}
-
-// StudioCreate is a new studio.
-type StudioCreate struct {
-	Name    string   `json:"name"`
-	Aliases []string `json:"aliases,omitempty"`
-	// Favorite and Organized are always sent: Cove's create request
-	// requires them.
-	Favorite  bool `json:"favorite"`
-	Organized bool `json:"organized"`
 }
 
 // CreateTag creates a tag. A name or alias already taken by any tag, in any

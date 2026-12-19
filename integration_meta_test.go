@@ -144,3 +144,79 @@ func TestIntegrationBrowseShowsTheDisk(t *testing.T) {
 		t.Errorf("Cove forgot the file at once (%v); the docs say it keeps it until a clean", err)
 	}
 }
+
+func TestIntegrationEntityUpdates(t *testing.T) {
+	c := writeClient(t)
+	name := "cove-go-it-" + randHex(3)
+	tagID := itTagUpdates(t, c, name)
+	itPerformerUpdates(t, c, name, tagID)
+	itStudioUpdates(t, c, name, tagID)
+}
+
+func itTagUpdates(t *testing.T, c *Client, name string) int {
+	ctx := context.Background()
+	parent := must(c.CreateTag(ctx, TagCreate{Name: name + " parent"}))(t)
+	t.Cleanup(func() { _ = c.DeleteTag(context.Background(), parent.ID) })
+	tag := must(c.CreateTag(ctx, TagCreate{Name: name, Description: "d", SortName: "s", Color: "#336699",
+		ParentIDs: []int{parent.ID}, Aliases: []string{name + "-a"}, Organized: true}))(t)
+	t.Cleanup(func() { _ = c.DeleteTag(context.Background(), tag.ID) })
+	full := must(c.GetTag(ctx, tag.ID))(t)
+	if !full.Organized || full.Color == nil || len(full.Parents) != 1 || full.Parents[0].ID != parent.ID || full.CreatedAt.IsZero() {
+		t.Errorf("created tag = %+v", full)
+	}
+	desc := "cove-go-it description"
+	got := must(c.UpdateTag(ctx, tag.ID, TagUpdate{Description: &desc, ParentIDs: []int{}}))(t)
+	if got.Description == nil || *got.Description != desc || len(got.Parents) != 0 || len(got.Aliases) != 1 {
+		t.Errorf("updated tag = %+v", got)
+	}
+	got = must(c.ClearTagFields(ctx, tag.ID, TagFieldDescription, TagFieldSortName, TagFieldColor))(t)
+	if got.Description != nil || got.SortName != nil || got.Color != nil {
+		t.Errorf("cleared tag = %+v", got)
+	}
+	return tag.ID
+}
+
+func itPerformerUpdates(t *testing.T, c *Client, name string, tagID int) {
+	ctx := context.Background()
+	perf := must(c.CreatePerformer(ctx, PerformerCreate{Name: name, Gender: GenderFemale, Birthdate: "1990-04",
+		HeightCm: 168, Country: "XX", Details: "d", TagIDs: []int{tagID}, URLs: []string{"https://performer.test/a"}}))(t)
+	t.Cleanup(func() { _ = c.DeletePerformer(context.Background(), perf.ID) })
+	if perf.Gender == nil || *perf.Gender != GenderFemale || perf.HeightCm == nil || *perf.HeightCm != 168 ||
+		perf.Birthdate == nil || len(perf.Tags) != 1 {
+		t.Errorf("created performer = %+v", perf)
+	}
+	w, fav := 55, true
+	gp := must(c.UpdatePerformer(ctx, perf.ID, PerformerUpdate{Weight: &w, Favorite: &fav, URLs: []string{}}))(t)
+	if gp.Weight == nil || *gp.Weight != 55 || !gp.Favorite || len(gp.URLs) != 0 || len(gp.Tags) != 1 {
+		t.Errorf("updated performer = %+v", gp)
+	}
+	gp = must(c.ClearPerformerFields(ctx, perf.ID, PerformerFieldBirthdate, PerformerFieldHeightCm, PerformerFieldDetails, PerformerFieldGender))(t)
+	if gp.Birthdate != nil || gp.HeightCm != nil || gp.Details != nil || gp.Gender != nil || gp.Weight == nil {
+		t.Errorf("cleared performer = %+v", gp)
+	}
+}
+
+func itStudioUpdates(t *testing.T, c *Client, name string, tagID int) {
+	ctx := context.Background()
+	fav := true
+	ps := must(c.CreateStudio(ctx, StudioCreate{Name: name + " parent"}))(t)
+	t.Cleanup(func() { _ = c.DeleteStudio(context.Background(), ps.ID) })
+	st := must(c.CreateStudio(ctx, StudioCreate{Name: name, ParentID: ps.ID, Details: "d", TagIDs: []int{tagID}}))(t)
+	t.Cleanup(func() { _ = c.DeleteStudio(context.Background(), st.ID) })
+	if st.ParentID == nil || *st.ParentID != ps.ID || len(st.Tags) != 1 {
+		t.Errorf("created studio = %+v", st)
+	}
+	gs := must(c.UpdateStudio(ctx, st.ID, StudioUpdate{Organized: &fav, Aliases: []string{name + "-s"}}))(t)
+	if !gs.Organized || len(gs.Aliases) != 1 {
+		t.Errorf("updated studio = %+v", gs)
+	}
+	gs = must(c.ClearStudioFields(ctx, st.ID, StudioFieldParent, StudioFieldDetails))(t)
+	if gs.ParentID != nil || gs.Details != nil || !gs.Organized {
+		t.Errorf("cleared studio = %+v", gs)
+	}
+	other := must(c.CreateStudio(ctx, StudioCreate{Name: name + " other"}))(t)
+	t.Cleanup(func() { _ = c.DeleteStudio(context.Background(), other.ID) })
+	if _, err := c.UpdateStudio(ctx, other.ID, StudioUpdate{Name: &st.Name}); !errors.Is(err, ErrConflict) {
+		t.Errorf("rename onto a taken name = %v, want ErrConflict", err)
+	}
+}

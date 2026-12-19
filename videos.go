@@ -25,7 +25,7 @@ type Video struct {
 	StudioID      *int           `json:"studioId"`
 	StudioName    *string        `json:"studioName"`
 	URLs          []string       `json:"urls"`
-	Tags          []TagRef       `json:"tags"`
+	Tags          []Tag          `json:"tags"`
 	TagIDs        []int          `json:"tagIds"`
 	Performers    []PerformerRef `json:"performers"`
 	RemoteIDs     []RemoteID     `json:"remoteIds"`
@@ -66,13 +66,6 @@ type GalleryRef struct {
 	ID    int     `json:"id"`
 	Title *string `json:"title"`
 	Date  *string `json:"date"`
-}
-
-// TagRef is a tag as embedded in a video.
-type TagRef struct {
-	ID      int      `json:"id"`
-	Name    string   `json:"name"`
-	Aliases []string `json:"aliases"`
 }
 
 // PerformerRef is a performer as embedded in a video.

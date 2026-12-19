@@ -7,33 +7,6 @@ import (
 	"slices"
 )
 
-// Tag is a Cove tag. Tag names and aliases share one namespace.
-type Tag struct {
-	ID      int      `json:"id"`
-	Name    string   `json:"name"`
-	Aliases []string `json:"aliases"`
-}
-
-// Performer is a Cove performer. Name plus Disambiguation is unique.
-type Performer struct {
-	ID             int      `json:"id"`
-	Name           string   `json:"name"`
-	Disambiguation *string  `json:"disambiguation"`
-	Aliases        []string `json:"aliases"`
-	URLs           []string `json:"urls"`
-	ImagePath      *string  `json:"imagePath"`
-}
-
-// Studio is a Cove studio.
-type Studio struct {
-	ID        int      `json:"id"`
-	Name      string   `json:"name"`
-	Aliases   []string `json:"aliases"`
-	ParentID  *int     `json:"parentId"`
-	URLs      []string `json:"urls"`
-	ImagePath *string  `json:"imagePath"`
-}
-
 func scrubImage(p **string) {
 	if *p != nil {
 		s := stripAccessToken(**p)
