@@ -23,6 +23,17 @@ PUT /api/studios/{id}
 POST /api/studios
 POST /api/studios/find
 DELETE /api/studios/{id}
+POST /api/tags/bulk
+DELETE /api/tags/bulk
+POST /api/tags/merge
+POST /api/tags/{id}/aliases
+POST /api/performers/bulk
+DELETE /api/performers/bulk
+POST /api/performers/merge
+POST /api/studios/bulk
+DELETE /api/studios/bulk
+POST /api/studios/merge
+POST /api/studios/{id}/aliases
 GET /api/system/stats
 GET /api/system/config
 GET /api/metadata/library-folders

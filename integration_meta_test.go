@@ -220,3 +220,76 @@ func itStudioUpdates(t *testing.T, c *Client, name string, tagID int) {
 		t.Errorf("rename onto a taken name = %v, want ErrConflict", err)
 	}
 }
+
+func TestIntegrationBulkMergeAlias(t *testing.T) {
+	ctx := context.Background()
+	c := writeClient(t)
+	name := "cove-go-it-" + randHex(3)
+	var tags []int
+	for _, suffix := range []string{"a", "b", "c", "parent"} {
+		tg := must(c.CreateTag(ctx, TagCreate{Name: name + " " + suffix}))(t)
+		tags = append(tags, tg.ID)
+	}
+	t.Cleanup(func() {
+		for _, id := range tags {
+			_ = c.DeleteTag(context.Background(), id)
+		}
+	})
+	yes := true
+	noErr(t, c.BulkUpdateTags(ctx, tags[:2], TagBulkUpdate{Organized: &yes, ParentIDs: []int{tags[3]}, ParentMode: BulkAdd}))
+	for _, id := range tags[:2] {
+		if tg := must(c.GetTag(ctx, id))(t); !tg.Organized || len(tg.Parents) != 1 {
+			t.Errorf("bulk-updated tag = %+v", tg)
+		}
+	}
+	if tg := must(c.AddTagAlias(ctx, tags[0], name+"-alias"))(t); len(tg.Aliases) != 1 {
+		t.Errorf("alias = %v", tg.Aliases)
+	}
+	merged := must(c.MergeTags(ctx, tags[0], []int{tags[1]}))(t)
+	if merged.ID != tags[0] {
+		t.Errorf("merged into %d", merged.ID)
+	}
+	if _, err := c.GetTag(ctx, tags[1]); !errors.Is(err, ErrNotFound) {
+		t.Errorf("merged source = %v, want ErrNotFound", err)
+	}
+	job := must(c.DeleteTags(ctx, tags[2], tags[3]))(t)
+	if _, err := c.WaitJob(ctx, job, pollEvery); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range tags[2:] {
+		if _, err := c.GetTag(ctx, id); !errors.Is(err, ErrNotFound) {
+			t.Errorf("bulk-deleted tag %d = %v", id, err)
+		}
+	}
+
+	p1 := must(c.CreatePerformer(ctx, PerformerCreate{Name: name + " p1", Country: "XX"}))(t)
+	p2 := must(c.CreatePerformer(ctx, PerformerCreate{Name: name + " p2"}))(t)
+	t.Cleanup(func() {
+		_ = c.DeletePerformer(context.Background(), p1.ID)
+		_ = c.DeletePerformer(context.Background(), p2.ID)
+	})
+	noErr(t, c.BulkUpdatePerformers(ctx, []int{p1.ID, p2.ID}, PerformerBulkUpdate{Favorite: &yes, Clear: []PerformerField{PerformerFieldCountry}}))
+	if got := must(c.GetPerformer(ctx, p1.ID))(t); !got.Favorite || got.Country != nil {
+		t.Errorf("bulk-updated performer = %+v", got)
+	}
+	if got := must(c.MergePerformers(ctx, p1.ID, []int{p2.ID}))(t); got.ID != p1.ID {
+		t.Errorf("merged performer = %+v", got)
+	}
+
+	s1 := must(c.CreateStudio(ctx, StudioCreate{Name: name + " s1", Details: "d"}))(t)
+	s2 := must(c.CreateStudio(ctx, StudioCreate{Name: name + " s2"}))(t)
+	t.Cleanup(func() {
+		_ = c.DeleteStudio(context.Background(), s1.ID)
+		_ = c.DeleteStudio(context.Background(), s2.ID)
+	})
+	noErr(t, c.BulkUpdateStudios(ctx, []int{s1.ID}, StudioBulkUpdate{Organized: &yes, Clear: []StudioField{StudioFieldDetails}}))
+	if got := must(c.GetStudio(ctx, s1.ID))(t); !got.Organized || got.Details != nil {
+		t.Errorf("bulk-updated studio = %+v", got)
+	}
+	if got := must(c.AddStudioAlias(ctx, s1.ID, name+"-s-alias"))(t); len(got.Aliases) != 1 {
+		t.Errorf("studio alias = %v", got.Aliases)
+	}
+	if got := must(c.MergeStudios(ctx, s1.ID, []int{s2.ID}))(t); got.ID != s1.ID {
+		t.Errorf("merged studio = %+v", got)
+	}
+}

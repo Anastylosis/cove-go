@@ -1,6 +1,7 @@
 package cove
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 )
@@ -31,4 +32,24 @@ func clearBody[F ~string](kind string, allowed []F, fields []F) (map[string]any,
 		names = append(names, string(f))
 	}
 	return map[string]any{"clearFields": names}, nil
+}
+
+// mergeJSON encodes each value as a JSON object and merges their keys, later
+// ones winning.
+func mergeJSON(vs ...any) (map[string]json.RawMessage, error) {
+	out := map[string]json.RawMessage{}
+	for _, v := range vs {
+		b, err := json.Marshal(v)
+		if err != nil {
+			return nil, fmt.Errorf("cove: encode request: %w", err)
+		}
+		var m map[string]json.RawMessage
+		if err := json.Unmarshal(b, &m); err != nil {
+			return nil, fmt.Errorf("cove: encode request: %w", err)
+		}
+		for k, x := range m {
+			out[k] = x
+		}
+	}
+	return out, nil
 }

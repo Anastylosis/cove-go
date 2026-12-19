@@ -546,6 +546,49 @@ err = c.DeletePerformer(ctx, id)
 err = c.DeleteStudio(ctx, id)
 ```
 
+Deleting many runs as a background job:
+
+```go
+jobID, err := c.DeleteTags(ctx, 4, 5, 6) // also DeletePerformers, DeleteStudios
+_, err = c.WaitJob(ctx, jobID, time.Second)
+```
+
+### Bulk updates
+
+```go
+yes := true
+err := c.BulkUpdateTags(ctx, []int{4, 5}, cove.TagBulkUpdate{
+    Organized:  &yes,
+    ParentIDs:  []int{9},
+    ParentMode: cove.BulkAdd, // or BulkRemove; unset is BulkSet
+})
+err = c.BulkUpdatePerformers(ctx, ids, cove.PerformerBulkUpdate{
+    TagIDs: []int{3}, TagMode: cove.BulkAdd,
+    Clear:  []cove.PerformerField{cove.PerformerFieldCountry},
+    ClearCustomFields: []string{"eye_shape"},
+})
+err = c.BulkUpdateStudios(ctx, ids, cove.StudioBulkUpdate{Clear: []cove.StudioField{cove.StudioFieldParent}})
+```
+
+A bulk update takes fewer fields than a single one, and clears fewer: tags
+only their tag group, performers their country and custom fields, studios
+their parent and details. A clear field outside those, or a blank string,
+is an error before anything is sent. Ids that do not exist are skipped
+without a word; Cove does not say which were updated.
+
+### Merging and aliases
+
+```go
+t, err := c.MergeTags(ctx, targetID, []int{sourceID}) // also MergePerformers, MergeStudios
+t, err = c.AddTagAlias(ctx, id, "another name")      // also AddStudioAlias
+```
+
+A merge deletes the sources and moves what referred to them onto the target;
+it cannot be undone. Cove refuses a tag merge with `ErrConflict` while an
+extension still refers to a source. Adding an alias appends it on the
+server, so an alias another client adds at the same time is kept, which
+replacing the whole list through an update would not do.
+
 ## Errors
 
 | Error | Meaning |
