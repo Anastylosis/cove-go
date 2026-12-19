@@ -163,3 +163,19 @@ func TestBrowse(t *testing.T) {
 	}
 	wantReq(t, *got, 0, "GET", "/api/files/browse?path=%2Fm", "")
 }
+
+func TestVideoFilterCriteriaPassThrough(t *testing.T) {
+	c, got := replier(t, 200, `{"totalCount":0,"items":[]}`)
+	_, _, err := c.FindVideos(context.Background(), VideoFilter{
+		PathIncludes: "/media/a/",
+		Criteria: map[string]any{
+			"ratingCriterion": map[string]any{"value": 60, "modifier": "greaterThan"},
+			"pathCriterion":   map[string]any{"value": "/media/b/", "modifier": "includes"},
+		},
+	}, 1, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantReq(t, *got, 0, "POST", "/api/videos/find",
+		`{"findFilter":{"page":1,"perPage":10,"sort":"created_at","direction":"asc"},"objectFilter":{"pathCriterion":{"modifier":"includes","value":"/media/b/"},"ratingCriterion":{"modifier":"greaterThan","value":60}}}`)
+}

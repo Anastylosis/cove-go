@@ -119,6 +119,26 @@ func TestIntegrationFindByPathAndFingerprint(t *testing.T) {
 	}
 }
 
+func TestIntegrationFilterCriteria(t *testing.T) {
+	ctx := context.Background()
+	c := client(t)
+	path := rigVideos(t, c, 1)[0].PrimaryFile().Path
+	exact := map[string]any{"pathCriterion": map[string]any{"value": path, "modifier": "equals"}}
+	vs, _, err := c.FindVideos(ctx, VideoFilter{Criteria: exact}, 1, 10)
+	if err != nil || len(vs) == 0 || vs[0].PrimaryFile().Path != path {
+		t.Errorf("Criteria pathCriterion equals = %d videos, %v", len(vs), err)
+	}
+	// The passthrough replaces the typed field that sends the same criterion.
+	vs, _, err = c.FindVideos(ctx, VideoFilter{PathIncludes: "no-such-folder-cove-go", Criteria: exact}, 1, 10)
+	if err != nil || len(vs) == 0 {
+		t.Errorf("Criteria over PathIncludes = %d videos, %v", len(vs), err)
+	}
+	none := map[string]any{"durationCriterion": map[string]any{"value": 100000, "modifier": "greaterThan"}}
+	if vs, _, err := c.FindVideos(ctx, VideoFilter{Criteria: none}, 1, 10); err != nil || len(vs) != 0 {
+		t.Errorf("duration > 100000 s = %d videos, %v", len(vs), err)
+	}
+}
+
 func TestIntegrationFindAllVideos(t *testing.T) {
 	ctx := context.Background()
 	c := client(t)

@@ -152,6 +152,27 @@ should be an error, not an empty result.
 `RemoteIDs` are Cove's counterpart of Stash's stash_ids, each an endpoint
 and an id. `HasRemoteID` filters on them; `Video.HasRemoteID()` tests one.
 
+### Any criterion
+
+The typed fields cover the common filters. `Criteria` passes any of Cove's
+video criteria as they are, keyed by the name in Cove's `VideoFilter`
+(`ratingCriterion`, `tagsCriterion`, `durationCriterion`, …):
+
+```go
+vs, total, err := c.FindVideos(ctx, cove.VideoFilter{
+    PathIncludes: "/media/studio-x/",
+    Criteria: map[string]any{
+        "ratingCriterion": map[string]any{"value": 60, "modifier": "greaterThan"},
+    },
+}, 1, 100)
+```
+
+They are merged in after the typed fields, so a key here replaces the
+typed field that sends the same criterion (`PathIncludes` is
+`pathCriterion`). The client sends them unchecked. A criterion with a
+blank value is dropped by Cove, which then matches the whole library;
+build them with values.
+
 ### The whole library
 
 ```go

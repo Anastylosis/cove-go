@@ -2,6 +2,7 @@ package cove
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -162,6 +163,10 @@ type VideoFilter struct {
 	// splitting and assigning files does not count as a change, so it cannot
 	// drive a sync of the file layout.
 	UpdatedAfter time.Time
+	// Criteria passes any of Cove's video criteria as they are, keyed by
+	// Cove's name ("ratingCriterion", …), merged in last, so a key here
+	// replaces a field above. See docs/usage.md#any-criterion.
+	Criteria map[string]any
 }
 
 type stringCriterion struct {
@@ -192,10 +197,27 @@ type videoObjectFilter struct {
 	StudiosCriterion       *multiIDCriterion     `json:"studiosCriterion,omitempty"`
 	RemoteIDCountCriterion *intCriterion         `json:"remoteIdCountCriterion,omitempty"`
 	UpdatedAtCriterion     *stringCriterion      `json:"updatedAtCriterion,omitempty"`
+	extra                  map[string]any
+}
+
+func (o videoObjectFilter) MarshalJSON() ([]byte, error) {
+	type plain videoObjectFilter
+	b, err := json.Marshal(plain(o))
+	if err != nil || len(o.extra) == 0 {
+		return b, err
+	}
+	m := map[string]any{}
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil, err
+	}
+	for k, v := range o.extra {
+		m[k] = v
+	}
+	return json.Marshal(m)
 }
 
 func (f VideoFilter) object() videoObjectFilter {
-	var o videoObjectFilter
+	o := videoObjectFilter{extra: f.Criteria}
 	if f.PathIncludes != "" {
 		o.PathCriterion = &stringCriterion{Value: f.PathIncludes, Modifier: "includes"}
 	}
