@@ -497,6 +497,32 @@ applied to fewer files than asked.
 The token never appears in error text: it is scrubbed from server messages
 and transport errors alike.
 
+### Retrying
+
+The library never retries; `IsRetryable` says whether an error is worth
+retrying unchanged:
+
+```go
+for attempt := 0; ; attempt++ {
+    _, err = c.UpdateVideo(ctx, id, u)
+    if err == nil || !cove.IsRetryable(err) || ctx.Err() != nil || attempt == 4 {
+        break
+    }
+    time.Sleep(time.Duration(attempt+1) * time.Second)
+}
+```
+
+It is true for a timeout (including the HTTP client's own) and for HTTP 429,
+502, 503 and 504. It is false for a cancelled context, for any other HTTP
+status, and for the sentinels above: a conflict or a missing record does not
+change by asking again. Scrubbing a credential from a transport error keeps
+the original error underneath, so `errors.Is` and `IsRetryable` still see it.
+
+A timeout from the caller's own context is also reported retryable, because
+Go reports it the same way as the HTTP client's; check `ctx.Err()` before
+retrying, as above. A login Cove throttles with 429 is already retried by
+`WithLogin` itself, for about a minute.
+
 ## The dev rig
 
 `dev/` holds a Cove pinned to `TestedCoveVersion` on port 5074, for trying

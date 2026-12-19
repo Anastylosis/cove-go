@@ -363,10 +363,20 @@ func (c *Client) secrets() []string {
 
 func (c *Client) redactErr(err error) error {
 	if red := c.redact(err.Error()); red != err.Error() {
-		return errors.New(red)
+		return &redactedError{msg: red, err: err}
 	}
 	return err
 }
+
+// redactedError hides a credential from the text of err but keeps err in the
+// chain, so errors.Is and errors.As still see a timeout or a cancellation.
+type redactedError struct {
+	msg string
+	err error
+}
+
+func (e *redactedError) Error() string { return e.msg }
+func (e *redactedError) Unwrap() error { return e.err }
 
 // Cove appends the caller's token to image URLs it returns.
 func stripAccessToken(raw string) string {

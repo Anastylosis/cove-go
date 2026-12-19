@@ -27,7 +27,8 @@ videos, err := c.FindAllVideos(ctx, cove.VideoFilter{PathIncludes: "/media/studi
 - **Your HTTP client.** `WithHTTPClient` takes whatever retry, proxy and
   timeout behaviour your program already uses. The library imposes none.
 - **Typed errors.** `ErrNotFound`, `ErrConflict` and `ErrNoFilePaths` match
-  with `errors.Is`; `*HTTPError` carries the status and Cove's own error code.
+  with `errors.Is`; `*HTTPError` carries the status and Cove's own error code;
+  `IsRetryable` picks out the transient ones.
 - **The token stays out of your logs.** It is scrubbed from error text, and
   stripped from the image URLs Cove embeds it in.
 - **Reads that see your writes.** Cove caches `GET` responses for a second
