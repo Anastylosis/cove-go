@@ -160,3 +160,35 @@ func TestCreatesSendWhatCoveRequires(t *testing.T) {
 	wantReq(t, *got, 1, "POST", "/api/performers", `{"name":"P","favorite":false}`)
 	wantReq(t, *got, 2, "POST", "/api/studios", `{"name":"S","favorite":false,"organized":true}`)
 }
+
+func TestEntityByIDRequests(t *testing.T) {
+	ctx := context.Background()
+	c, got := replier(t, 200, `{"id":3,"name":"N"}`)
+	calls := []struct {
+		do           func() error
+		method, path string
+	}{
+		{func() error { _, err := c.GetTag(ctx, 3); return err }, "GET", "/api/tags/3"},
+		{func() error { _, err := c.GetPerformer(ctx, 3); return err }, "GET", "/api/performers/3"},
+		{func() error { _, err := c.GetStudio(ctx, 3); return err }, "GET", "/api/studios/3"},
+		{func() error { return c.DeleteTag(ctx, 3) }, "DELETE", "/api/tags/3"},
+		{func() error { return c.DeletePerformer(ctx, 3) }, "DELETE", "/api/performers/3"},
+		{func() error { return c.DeleteStudio(ctx, 3) }, "DELETE", "/api/studios/3"},
+		{func() error { return c.DeleteVideoCover(ctx, 3) }, "DELETE", "/api/videos/3/image"},
+	}
+	for i, call := range calls {
+		if err := call.do(); err != nil {
+			t.Errorf("%s %s: %v", call.method, call.path, err)
+		}
+		wantReq(t, *got, i, call.method, call.path, "")
+	}
+}
+
+func TestTagLookup(t *testing.T) {
+	c, got := replier(t, 200, `[{"id":1,"name":"a"},{"id":2,"name":"b"}]`)
+	m, err := c.TagLookup(context.Background())
+	if err != nil || len(m) != 2 || m[2] != "b" {
+		t.Errorf("TagLookup = %v, %v", m, err)
+	}
+	wantReq(t, *got, 0, "GET", "/api/tags/lookup", "")
+}

@@ -26,6 +26,11 @@ The tests run as usual; if any request failed, the run fails at the end
 listing every offending request and the reason. So any wrapper a unit test
 exercises is also shown to send what the target Cove accepts.
 
+A whole run (no `-run` filter) also fails if an operation listed in
+`openapi/used.txt` was never sent, so every call the client makes has at
+least one test that puts its request through the check. Operations under the
+list's "Called only by the integration tests" heading are exempt.
+
 The validator is a JSON Schema 2020-12 implementation
 (`github.com/santhosh-tekuri/jsonschema/v6`, test-only), the dialect OpenAPI
 3.1 schemas use. The usual OpenAPI request validators need a newer Go than

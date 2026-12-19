@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/json"
+	"flag"
 	"fmt"
 	"io"
 	"mime"
@@ -51,9 +52,10 @@ type specParam struct {
 
 var (
 	specOps      []*specOp
-	specUsed     map[string]bool
+	specUsed     map[string]bool // operation → listed as called by tests only
 	specMu       sync.Mutex
 	specFailures = map[string]string{}
+	specSent     = map[string]bool{}
 )
 
 func TestMain(m *testing.M) {
@@ -63,6 +65,20 @@ func TestMain(m *testing.M) {
 	}
 	http.DefaultTransport = specCheckingTransport{next: http.DefaultTransport}
 	code := m.Run()
+	// A whole run must send every operation the client uses at least once.
+	if code == 0 && flag.Lookup("test.run").Value.String() == "" {
+		var unsent []string
+		for k, testOnly := range specUsed {
+			if !testOnly && !specSent[k] {
+				unsent = append(unsent, k)
+			}
+		}
+		sort.Strings(unsent)
+		if len(unsent) > 0 {
+			fmt.Fprintf(os.Stderr, "\n%d operation(s) in %s that no test sends:\n  %s\n", len(unsent), usedList, strings.Join(unsent, "\n  "))
+			code = 1
+		}
+	}
 	if code == 0 && len(specFailures) > 0 {
 		keys := make([]string, 0, len(specFailures))
 		for k := range specFailures {
@@ -193,11 +209,15 @@ func loadSpec(specPath, usedPath string) error {
 	}
 	defer func() { _ = uf.Close() }()
 	specUsed = map[string]bool{}
+	testOnly := false
 	sc := bufio.NewScanner(uf)
 	for sc.Scan() {
 		line := strings.TrimSpace(sc.Text())
-		if line != "" && !strings.HasPrefix(line, "#") && strings.Contains(line, " /") {
-			specUsed[line] = true
+		switch {
+		case strings.HasPrefix(line, "# Called only by the integration tests"):
+			testOnly = true
+		case line != "" && !strings.HasPrefix(line, "#") && strings.Contains(line, " /"):
+			specUsed[line] = testOnly
 		}
 	}
 	return sc.Err()
@@ -324,17 +344,21 @@ func (t specCheckingTransport) RoundTrip(r *http.Request) (*http.Response, error
 		body = b
 		r.Body = io.NopCloser(bytes.NewReader(b))
 	}
-	if problems := checkRequest(r.Method, r.URL, r.Header.Get("Content-Type"), body); len(problems) > 0 {
-		key := r.Method + " " + r.URL.Path
-		specMu.Lock()
-		specFailures[key] = strings.Join(problems, "\n")
-		specMu.Unlock()
+	op, problems := checkRequest(r.Method, r.URL, r.Header.Get("Content-Type"), body)
+	specMu.Lock()
+	if op != "" {
+		specSent[op] = true
 	}
+	if len(problems) > 0 {
+		specFailures[r.Method+" "+r.URL.Path] = strings.Join(problems, "\n")
+	}
+	specMu.Unlock()
 	return t.next.RoundTrip(r)
 }
 
-// checkRequest returns why Cove would reject the request, or nothing.
-func checkRequest(method string, u *url.URL, contentType string, body []byte) []string {
+// checkRequest returns the operation the request matched and why Cove would
+// reject it, if it would.
+func checkRequest(method string, u *url.URL, contentType string, body []byte) (string, []string) {
 	var op *specOp
 	var match []string
 	for _, o := range specOps {
@@ -347,14 +371,14 @@ func checkRequest(method string, u *url.URL, contentType string, body []byte) []
 		}
 	}
 	if op == nil {
-		return []string{"no operation in the OpenAPI document"}
+		return "", []string{"no operation in the OpenAPI document"}
 	}
 	var problems []string
-	if !specUsed[op.key] {
+	if _, ok := specUsed[op.key]; !ok {
 		problems = append(problems, op.key+" is not listed in "+usedList)
 	}
 	problems = append(problems, checkParams(op, match[1:], u.Query())...)
-	return append(problems, checkBody(op, contentType, body)...)
+	return op.key, append(problems, checkBody(op, contentType, body)...)
 }
 
 func checkParams(op *specOp, pathVals []string, q url.Values) []string {
@@ -496,7 +520,7 @@ func TestRequestCheckRejects(t *testing.T) {
 	}
 	for _, tc := range cases {
 		u, _ := url.Parse(tc.target)
-		got := checkRequest(tc.method, u, tc.ct, []byte(tc.body))
+		_, got := checkRequest(tc.method, u, tc.ct, []byte(tc.body))
 		if (len(got) == 0) != tc.ok {
 			t.Errorf("%s: problems %q, want ok=%v", tc.name, got, tc.ok)
 		}
