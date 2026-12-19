@@ -101,6 +101,7 @@ belong to the caller.
 **It does not define a media-manager interface.** Consumers declare the few
 methods they call, and a Stash client and this one can both satisfy it.
 
-**It does not wrap the whole API.** The surface is what fss's import needs,
-grown additively when another tool needs more. An untested wrapper is worse
-than none.
+**Every wrapper is tested.** The surface grows toward Cove's whole API, one
+area at a time, and each call arrives with a unit test that puts its request
+through the OpenAPI check and a test against a real Cove where the rig can
+answer. An untested wrapper is worse than none.

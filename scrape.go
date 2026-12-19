@@ -10,8 +10,8 @@ import (
 )
 
 // ScrapedVideo is what one of Cove's scrapers read from a page. Scrapers are
-// Stash-format YAML (or Cove's own); the fields are the ones custodian-like
-// callers compare and fill.
+// Stash-format YAML (or Cove's own); the fields are the ones a tagging tool
+// compares and fills.
 type ScrapedVideo struct {
 	// ScraperID is the scraper Cove picked for the URL.
 	ScraperID      string
