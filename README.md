@@ -113,6 +113,8 @@ the server, so concurrent edits survive. URLs have no such operation:
   deliberately does not do
 - [docs/cove-api.md](docs/cove-api.md): what Cove's API does where its
   OpenAPI document is silent
+- [docs/upgrading-to-v1.md](docs/upgrading-to-v1.md): every breaking change
+  on the way to v1, with the code before and after
 - [docs/testing.md](docs/testing.md): how requests are checked against
   Cove's OpenAPI document
 - [CONTRIBUTING.md](CONTRIBUTING.md): tests, the dev rig, bumping Cove,

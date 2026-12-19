@@ -78,9 +78,6 @@ type VideoFile struct {
 	SourceUnreadableReason *string `json:"sourceUnreadableReason"`
 }
 
-// File is the former name of [VideoFile].
-type File = VideoFile
-
 // Caption is a subtitle track Cove attached to a file, from a sidecar next to
 // it. It is per file, not per video.
 type Caption struct {

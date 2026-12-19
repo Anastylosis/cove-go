@@ -189,7 +189,7 @@ func TestVideoHelpers(t *testing.T) {
 	two := 2
 	v := Video{
 		TagIDs:        []int{1, 9},
-		Files:         []File{{ID: 1, Basename: "a"}, {ID: 2, Basename: "b"}},
+		Files:         []VideoFile{{ID: 1, Basename: "a"}, {ID: 2, Basename: "b"}},
 		PrimaryFileID: &two,
 	}
 	if got := v.TagNames(map[int]string{1: "x"}); len(got) != 1 || got[0] != "x" {
