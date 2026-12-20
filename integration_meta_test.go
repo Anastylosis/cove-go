@@ -487,3 +487,79 @@ func TestIntegrationEntityImages(t *testing.T) {
 		t.Errorf("image path keeps the token: %s", *got.ImagePath)
 	}
 }
+
+func TestIntegrationTaxonomy(t *testing.T) {
+	ctx := context.Background()
+	c := writeClient(t)
+	name := "cove-go-it-" + randHex(3)
+	key := "cove_go_it_" + randHex(3)
+
+	cf := must(c.CreateCustomField(ctx, CustomFieldCreate{Key: key, Label: name, Type: "text", EntityTypes: []string{"performer"}}))(t)
+	t.Cleanup(func() { _ = c.DeleteCustomField(context.Background(), cf.ID) })
+	p := must(c.CreatePerformer(ctx, PerformerCreate{Name: name}))(t)
+	t.Cleanup(func() { _ = c.DeletePerformer(context.Background(), p.ID) })
+	got := must(c.UpdatePerformer(ctx, p.ID, PerformerUpdate{CustomFields: map[string]any{key: "blue"}}))(t)
+	if got.CustomFields[key] != "blue" {
+		t.Errorf("custom fields = %v", got.CustomFields)
+	}
+	label := name + " relabelled"
+	if u := must(c.UpdateCustomField(ctx, cf.ID, CustomFieldUpdate{Label: &label}))(t); u.Label != label {
+		t.Errorf("updated field = %+v", u)
+	}
+	if fs := must(c.CustomFields(ctx, KindPerformer))(t); !slices.ContainsFunc(fs, func(f CustomField) bool { return f.ID == cf.ID }) {
+		t.Errorf("performer fields = %+v", fs)
+	}
+	// Replace with the current set plus one; nothing is lost.
+	all := must(c.CustomFields(ctx, ""))(t)
+	var defs []CustomFieldDefinition
+	for _, f := range all {
+		defs = append(defs, CustomFieldDefinition{ID: f.ID, CustomFieldCreate: CustomFieldCreate{Key: f.Key, Label: f.Label, Type: f.Type,
+			EntityTypes: f.EntityTypes, Options: f.Options, Filterable: f.Filterable, Sortable: f.Sortable, MultiValue: f.MultiValue, JSONPaths: f.JSONPaths}})
+	}
+	defs = append(defs, CustomFieldDefinition{CustomFieldCreate: CustomFieldCreate{Key: key + "_n", Label: name + " n", Type: "number", EntityTypes: []string{"video"}}})
+	after := must(c.ReplaceCustomFields(ctx, defs))(t)
+	if len(after) != len(all)+1 {
+		t.Errorf("replaced set has %d fields, want %d", len(after), len(all)+1)
+	}
+	for _, f := range after {
+		if f.Key == key+"_n" {
+			noErr(t, c.DeleteCustomField(ctx, f.ID))
+		}
+	}
+
+	g := must(c.CreateTagGroup(ctx, TagGroupCreate{Name: name, Description: "d", Color: "#336699"}))(t)
+	t.Cleanup(func() { _ = c.DeleteTagGroup(context.Background(), g.ID) })
+	tag := must(c.CreateTag(ctx, TagCreate{Name: name, TagGroupID: g.ID}))(t)
+	t.Cleanup(func() { _ = c.DeleteTag(context.Background(), tag.ID) })
+	if gg := must(c.GetTagGroup(ctx, g.ID))(t); gg.TagCount != 1 {
+		t.Errorf("tag group = %+v", gg)
+	}
+	order := 3
+	if gg := must(c.UpdateTagGroup(ctx, g.ID, TagGroupUpdate{SortOrder: &order}))(t); gg.SortOrder != 3 || gg.Color == nil {
+		t.Errorf("updated group = %+v", gg)
+	}
+	if gg := must(c.ClearTagGroupFields(ctx, g.ID, TagGroupFieldDescription, TagGroupFieldColor))(t); gg.Description != nil || gg.Color != nil {
+		t.Errorf("cleared group = %+v", gg)
+	}
+	if gs := must(c.TagGroups(ctx))(t); !slices.ContainsFunc(gs, func(x TagGroup) bool { return x.ID == g.ID }) {
+		t.Errorf("groups = %+v", gs)
+	}
+
+	video := rigVideos(t, c, 1)[0].ID
+	conf := 0.5
+	app := must(c.CreateTagApplication(ctx, TagApplicationCreate{HostType: KindVideo, HostID: video, TagID: tag.ID, SourceKey: "user", Confidence: &conf}))(t)
+	t.Cleanup(func() { _ = c.RemoveTagFromEntity(context.Background(), KindVideo, video, tag.ID) })
+	apps := must(c.TagApplications(ctx, TagApplicationFilter{HostType: KindVideo, HostID: video}))(t)
+	if !slices.ContainsFunc(apps, func(a TagApplication) bool { return a.ID == app.ID && a.Tag.ID == tag.ID }) {
+		t.Errorf("applications = %+v", apps)
+	}
+	if v := must(c.GetVideo(ctx, video))(t); !slices.ContainsFunc(v.Tags, func(x Tag) bool { return x.ID == tag.ID }) {
+		t.Errorf("the application did not tag the video: %+v", v.Tags)
+	}
+	noErr(t, c.RemoveTagFromEntity(ctx, KindVideo, video, tag.ID))
+	if err := c.RemoveTagFromEntity(ctx, KindVideo, video, tag.ID); !errors.Is(err, ErrNotFound) {
+		t.Errorf("removing again = %v, want ErrNotFound", err)
+	}
+	app = must(c.CreateTagApplication(ctx, TagApplicationCreate{HostType: KindVideo, HostID: video, TagID: tag.ID}))(t)
+	noErr(t, c.DeleteTagApplication(ctx, app.ID))
+}

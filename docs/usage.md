@@ -750,6 +750,50 @@ extension still refers to a source. Adding an alias appends it on the
 server, so an alias another client adds at the same time is kept, which
 replacing the whole list through an update would not do.
 
+## Custom fields, tag groups and tag applications
+
+```go
+f, err := c.CreateCustomField(ctx, cove.CustomFieldCreate{
+    Label: "Eye shape", Type: "enum", Options: []string{"round", "almond"},
+    EntityTypes: []string{"performer"},
+})
+p, err := c.UpdatePerformer(ctx, id, cove.PerformerUpdate{CustomFields: map[string]any{f.Key: "round"}})
+fields, err := c.CustomFields(ctx, cove.KindPerformer) // "" for all
+```
+
+A custom field is defined once, then set on entities through their updates'
+`CustomFields`, which write the keys they name and keep the others. Types
+are `text`, `longText`, `number`, `boolean`, `date`, `timestamp`, `url`,
+`enum`, `json`, `duration`, `percent`, or an entity kind for a reference.
+`UpdateCustomField` changes a definition; Cove refuses a new type while
+values of the old one exist. `ReplaceCustomFields` sets the whole list at
+once and **deletes every field it does not name, with its values**: build
+it from `CustomFields` and change that.
+
+```go
+g, err := c.CreateTagGroup(ctx, cove.TagGroupCreate{Name: "Setting", Color: "#336699"})
+t, err := c.UpdateTag(ctx, tagID, cove.TagUpdate{TagGroupID: &g.ID})
+g, err = c.ClearTagGroupFields(ctx, g.ID, cove.TagGroupFieldColor)
+```
+
+A tag belongs to at most one group; deleting a group leaves its tags
+ungrouped.
+
+```go
+a, err := c.CreateTagApplication(ctx, cove.TagApplicationCreate{
+    HostType: cove.KindVideo, HostID: videoID, TagID: tagID,
+    SourceKey: "my-tagger", Confidence: &confidence,
+})
+apps, err := c.TagApplications(ctx, cove.TagApplicationFilter{HostType: cove.KindVideo, HostID: videoID})
+err = c.RemoveTagFromEntity(ctx, cove.KindVideo, videoID, tagID) // every source's
+```
+
+A tag application is a tag on an entity with its provenance: who put it
+there (`SourceKey`, `"user"` by default), a model and confidence, and the
+part of the media it covers. An entity's tags are its applications, so
+creating one tags the entity. `RemoveTagFromEntity` removes the tag
+whatever put it there; `DeleteTagApplication` removes one application.
+
 ## Ratings, favorites, plays and likes
 
 Cove keeps these per user, for the user behind the token or login, and
