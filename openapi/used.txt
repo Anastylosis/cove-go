@@ -34,6 +34,16 @@ POST /api/studios/bulk
 DELETE /api/studios/bulk
 POST /api/studios/merge
 POST /api/studios/{id}/aliases
+POST /api/tags/graph
+GET /api/tags/{id}/segments
+GET /api/tags/segment-titles
+GET /api/performers/countries
+GET /api/performers/{id}/appears-with
+GET /api/performers/{id}/groups
+GET /api/performers/{id}/pairings
+POST /api/performers/{id}/scrape
+POST /api/performers/{id}/scrape-preview
+POST /api/performers/{id}/apply-scraped
 GET /api/system/stats
 GET /api/system/config
 GET /api/metadata/library-folders

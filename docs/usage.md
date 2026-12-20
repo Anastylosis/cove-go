@@ -630,6 +630,42 @@ their parent and details. A clear field outside those, or a blank string,
 is an error before anything is sent. Ids that do not exist are skipped
 without a word; Cove does not say which were updated.
 
+### Around a performer or tag
+
+```go
+countries, err := c.PerformerCountries(ctx)                 // value, name, how many
+coStars, total, err := c.FindPerformersAppearingWith(ctx, id, cove.ListOptions{PerPage: 50})
+groups, total, err := c.FindPerformerGroups(ctx, id, cove.ListOptions{})
+pairings, err := c.PerformerPairings(ctx, id)               // videos, co-stars, solo years
+graph, err := c.TagGraph(ctx, nil)                          // every tag (up to 5000) and its links
+segments, err := c.TagSegments(ctx, tagID, 100)
+titles, err := c.SegmentTitles(ctx, "intro", true)          // most used first
+```
+
+`ListOptions` pages these lists (1-based; Cove's default page is small, at
+most 250 for co-stars) and passes Cove's own sort key. `TagGraph` takes
+Cove's tag filter as `criteria`, like `VideoFilter.Criteria`. Image paths in
+all of them have the token removed.
+
+### Scraping a performer
+
+```go
+scraped, err := c.PreviewPerformerScrape(ctx, id, cove.PerformerScrape{URL: page})
+// look at it, edit it, then:
+p, err := c.ApplyPerformerScrape(ctx, id, *scraped, cove.ScrapeApply{
+    ReplaceFields:   []string{"details"},
+    CollectionModes: map[string]cove.MetadataStrategy{"tags": cove.MetadataOverwrite},
+})
+// or in one step, merging:
+p, err = c.ScrapePerformer(ctx, id, cove.PerformerScrape{Name: "Example Performer"})
+```
+
+A scrape reads a page (`URL`) or searches by `Name`; with neither, it
+searches by the performer's name. Applying fills empty fields and merges
+URLs, aliases and tags, except where `ReplaceFields` and `CollectionModes`
+say otherwise. A scrape that finds nothing, including one with no scraper for
+the site, is `ErrNotFound`.
+
 ### Merging and aliases
 
 ```go

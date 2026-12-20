@@ -76,6 +76,9 @@ func TestInputTypesCoverTheSpec(t *testing.T) {
 		{"BulkPerformerUpdateDto", sentKeys[PerformerBulkUpdate](t), []string{"ids", "clearFields"}}, // the ids argument; Clear and ClearCustomFields
 		{"BulkStudioUpdateDto", sentKeys[StudioBulkUpdate](t), []string{"ids"}},                      // the ids argument
 		{"MetadataServerVideoImportRequestDto", sentKeys[VideoImport](t), nil},
+		{"PerformerScrapeRequestDto", sentKeys[PerformerScrape](t), nil},
+		{"PerformerApplyScrapedRequestDto", sentKeys[ScrapeApply](t), []string{"scraped"}}, // the scraped argument
+		{"ScrapedPerformerDto", sentKeys[ScrapedPerformer](t), nil},
 		{"MetadataServerPerformerImportRequestDto", sentKeys[PerformerImport](t), nil},
 		{"MetadataServerStudioImportRequestDto", sentKeys[StudioImport](t), nil},
 		{"MetadataServerTagBatchTagRequestDto", sentKeys[MetadataServerBatch](t), nil},

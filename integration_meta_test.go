@@ -332,3 +332,48 @@ func TestIntegrationEntityMetadataServerUnconfigured(t *testing.T) {
 		t.Errorf("batch job = %+v, %v", j, err)
 	}
 }
+
+func TestIntegrationTagAndPerformerExtras(t *testing.T) {
+	ctx := context.Background()
+	c := writeClient(t)
+	name := "cove-go-it-" + randHex(3)
+	parent := must(c.CreateTag(ctx, TagCreate{Name: name + " parent"}))(t)
+	t.Cleanup(func() { _ = c.DeleteTag(context.Background(), parent.ID) })
+	child := must(c.CreateTag(ctx, TagCreate{Name: name + " child", ParentIDs: []int{parent.ID}}))(t)
+	t.Cleanup(func() { _ = c.DeleteTag(context.Background(), child.ID) })
+
+	g := must(c.TagGraph(ctx, map[string]any{"nameCriterion": map[string]any{"value": name, "modifier": "includes"}}))(t)
+	if len(g.Nodes) != 2 || len(g.Links) != 1 || g.Links[0].Source != parent.ID || g.Links[0].Target != child.ID {
+		t.Errorf("TagGraph = %+v", g)
+	}
+	if segs, err := c.TagSegments(ctx, child.ID, 5); err != nil || len(segs) != 0 {
+		t.Errorf("TagSegments = %v, %v", segs, err)
+	}
+	if _, err := c.SegmentTitles(ctx, "", true); err != nil {
+		t.Error(err)
+	}
+
+	p := must(c.CreatePerformer(ctx, PerformerCreate{Name: name, Country: "XX"}))(t)
+	t.Cleanup(func() { _ = c.DeletePerformer(context.Background(), p.ID) })
+	cs := must(c.PerformerCountries(ctx))(t)
+	if !slices.ContainsFunc(cs, func(x PerformerCountry) bool { return x.Value == "XX" && x.PerformerCount >= 1 }) {
+		t.Errorf("countries = %+v", cs)
+	}
+	if ps, total, err := c.FindPerformersAppearingWith(ctx, p.ID, ListOptions{}); err != nil || total != 0 || len(ps) != 0 {
+		t.Errorf("appears with = %v, %d, %v", ps, total, err)
+	}
+	if gs, total, err := c.FindPerformerGroups(ctx, p.ID, ListOptions{PerPage: 5}); err != nil || total != 0 || len(gs) != 0 {
+		t.Errorf("groups = %v, %d, %v", gs, total, err)
+	}
+	if pr, err := c.PerformerPairings(ctx, p.ID); err != nil || pr.PerformerID != p.ID || pr.VideoCount != 0 {
+		t.Errorf("pairings = %+v, %v", pr, err)
+	}
+	if _, err := c.PreviewPerformerScrape(ctx, p.ID, PerformerScrape{URL: "https://performer.invalid/x"}); !errors.Is(err, ErrNotFound) {
+		t.Errorf("scrape with no scraper for the site = %v, want ErrNotFound", err)
+	}
+	details := "cove-go-it scraped"
+	got := must(c.ApplyPerformerScrape(ctx, p.ID, ScrapedPerformer{Details: &details, URLs: []string{"https://performer.test/s"}}, ScrapeApply{}))(t)
+	if got.Details == nil || *got.Details != details || len(got.URLs) != 1 {
+		t.Errorf("applied scrape = %+v", got)
+	}
+}
