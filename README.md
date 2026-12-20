@@ -42,7 +42,7 @@ videos, err := c.FindAllVideos(ctx, cove.VideoFilter{PathIncludes: "/media/studi
 
 ## What it covers
 
-It wraps 189 of the 611 operations in Cove 1.9.0's OpenAPI document, and
+It wraps 208 of the 611 operations in Cove 1.9.0's OpenAPI document, and
 lists 11 more it leaves out on purpose (duplicates of a wrapped one, and one
 Cove has retired). A test keeps this count honest.
 
@@ -55,7 +55,8 @@ Cove has retired). A test keeps this count honest.
   aliases; images; a tag graph; performer co-stars, groups, pairings and
   scraping.
 - **Metadata servers:** search, fetch, import and draft submission for
-  videos, tags, performers and studios; batch matching; identify.
+  videos, tags, performers and studios; batch matching; identify;
+  research previews, runs and their results, and rejecting candidates.
 - **Ratings, favorites, plays, likes and history**, per user.
 - **Custom fields, tag groups and tag applications.**
 - **Files and duplicates:** moves, deletes, fingerprints, sidecar texts,
@@ -68,7 +69,8 @@ Cove has retired). A test keeps this count honest.
   logs, global search, sessions, API tokens and first-owner setup.
 
 Galleries, images, audio, texts, groups, segments, AI and face recognition,
-user administration, extensions and streaming are not wrapped yet; they come
+file health, user administration, extensions and streaming are not wrapped
+yet; they come
 in the next releases, toward the whole API.
 
 ## Which Cove it works against

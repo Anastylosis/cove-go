@@ -579,6 +579,33 @@ overrides how sure Cove must be before it applies a match. Cove refuses a batch 
 it does not know with a 400 when it is started; other failures end the job,
 so wait for it before trusting it ran.
 
+### Research
+
+Research scores each candidate a metadata server offers for an entity, from
+0 to 1, with the evidence behind the score:
+
+```go
+p, err := c.ResearchPerformer(ctx, id, cove.ResearchQuery{}) // or Term, Endpoints
+for _, m := range p.Candidates {
+    fmt.Println(m.Name, *m.Confidence, m.Rejected, len(m.AlsoOn))
+}
+err = c.RejectMatch(ctx, cove.KindPerformer, id, m.Endpoint, m.ID) // RestoreMatch undoes it
+run, err := c.StartPerformerResearch(ctx, cove.MetadataServerBatch{IDs: ids, MinConfidence: &pct})
+r, err := c.GetMatchResult(ctx, cove.KindPerformer, id) // nil until researched
+```
+
+`ResearchVideo`, `ResearchTag`, `ResearchPerformer` and `ResearchStudio`
+preview what a run would find and change nothing; `Threshold` is the
+confidence a run applies at, and `SourceErrors` lists the servers that could
+not be asked. A run (`StartTagResearch`, `StartPerformerResearch`,
+`StartStudioResearch`) applies the best candidate of each entity when it
+reaches `MinConfidence` (a percentage; Cove's setting when nil), asking
+`Sources` in order, else `Endpoint`, else every configured server; Cove
+answers 400 when it names a server Cove does not know or none is configured.
+Videos are researched by `StartIdentify`. `GetMatchResult` reads what the last
+run found: its `Outcome` (`MatchApplied`, `MatchBelowThreshold`, …) and
+candidates. A rejected candidate stays out of later runs and searches.
+
 ### Submitting
 
 `SubmitVideoDraft`, `SubmitTagDraft`, `SubmitPerformerDraft` and

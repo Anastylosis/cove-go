@@ -334,6 +334,76 @@ func TestIntegrationEntityMetadataServerUnconfigured(t *testing.T) {
 	}
 }
 
+func TestIntegrationResearchUnconfigured(t *testing.T) {
+	ctx := context.Background()
+	c := writeClient(t)
+	if ms := must(c.MetadataServers(ctx))(t); len(ms) > 0 {
+		t.Skip("the rig has a metadata server configured")
+	}
+	name := "cove-go-it-" + randHex(3)
+	tag := must(c.CreateTag(ctx, TagCreate{Name: name}))(t)
+	t.Cleanup(func() { _ = c.DeleteTag(context.Background(), tag.ID) })
+	perf := must(c.CreatePerformer(ctx, PerformerCreate{Name: name}))(t)
+	t.Cleanup(func() { _ = c.DeletePerformer(context.Background(), perf.ID) })
+	studio := must(c.CreateStudio(ctx, StudioCreate{Name: name}))(t)
+	t.Cleanup(func() { _ = c.DeleteStudio(context.Background(), studio.ID) })
+	vs, _, err := c.FindVideos(ctx, VideoFilter{}, 1, 1)
+	if err != nil || len(vs) == 0 {
+		t.Fatalf("a rig video: %v, %v", vs, err)
+	}
+	video := vs[0]
+
+	if p, err := c.ResearchTag(ctx, tag.ID, ResearchQuery{}); err != nil || len(p.Candidates) != 0 || p.Threshold <= 0 {
+		t.Errorf("tag research = %+v, %v", p, err)
+	}
+	if p, err := c.ResearchPerformer(ctx, perf.ID, ResearchQuery{Term: "x"}); err != nil || len(p.Candidates) != 0 {
+		t.Errorf("performer research = %+v, %v", p, err)
+	}
+	if p, err := c.ResearchStudio(ctx, studio.ID, ResearchQuery{}); err != nil || len(p.Candidates) != 0 {
+		t.Errorf("studio research = %+v, %v", p, err)
+	}
+	if p, err := c.ResearchVideo(ctx, video.ID, ResearchQuery{}); err != nil || len(p.Candidates) != 0 {
+		t.Errorf("video research = %+v, %v", p, err)
+	}
+	var he *HTTPError
+	if _, err := c.ResearchTag(ctx, tag.ID, ResearchQuery{Endpoints: []string{"https://box.invalid/graphql"}}); !errors.As(err, &he) || he.StatusCode != 400 {
+		t.Errorf("research on an unknown server = %v", err)
+	}
+	if _, err := c.ResearchTag(ctx, 1<<30, ResearchQuery{}); !errors.Is(err, ErrNotFound) {
+		t.Errorf("research of a missing tag = %v", err)
+	}
+
+	const ep, rid = "https://box.invalid/graphql", "remote-1"
+	for _, e := range []struct {
+		kind Kind
+		id   int
+	}{{KindVideo, video.ID}, {KindTag, tag.ID}, {KindPerformer, perf.ID}, {KindStudio, studio.ID}} {
+		if r, err := c.GetMatchResult(ctx, e.kind, e.id); err != nil || r != nil {
+			t.Errorf("%s match result = %+v, %v", e.kind, r, err)
+		}
+		noErr(t, c.RejectMatch(ctx, e.kind, e.id, ep, rid))
+		noErr(t, c.RejectMatch(ctx, e.kind, e.id, ep, rid)) // again: no error
+		noErr(t, c.RestoreMatch(ctx, e.kind, e.id, ep, rid))
+	}
+	if _, err := c.GetMatchResult(ctx, KindTag, 1<<30); !errors.Is(err, ErrNotFound) {
+		t.Errorf("match result of a missing tag = %v", err)
+	}
+
+	for _, start := range []func() (*ResearchRun, error){
+		func() (*ResearchRun, error) { return c.StartTagResearch(ctx, MetadataServerBatch{IDs: []int{tag.ID}}) },
+		func() (*ResearchRun, error) {
+			return c.StartPerformerResearch(ctx, MetadataServerBatch{IDs: []int{perf.ID}})
+		},
+		func() (*ResearchRun, error) {
+			return c.StartStudioResearch(ctx, MetadataServerBatch{IDs: []int{studio.ID}}, false)
+		},
+	} {
+		if _, err := start(); !errors.As(err, &he) || he.StatusCode != 400 {
+			t.Errorf("research with no server configured = %v", err)
+		}
+	}
+}
+
 func TestIntegrationTagAndPerformerExtras(t *testing.T) {
 	ctx := context.Background()
 	c := writeClient(t)

@@ -67,6 +67,16 @@ type MetadataServerVideo struct {
 	StudioCandidate     *MetadataServerCandidate  `json:"studioCandidate"`
 	PerformerCandidates []MetadataServerCandidate `json:"performerCandidates"`
 	TagCandidates       []MetadataServerCandidate `json:"tagCandidates"`
+	// Research fields: Confidence (0 to 1, nil when not scored) and the
+	// Signals behind it; Rejected when marked not a match; AlsoOn, the same
+	// entry on other servers.
+	Confidence *float64            `json:"confidence"`
+	Signals    []MatchSignal       `json:"signals"`
+	Rejected   bool                `json:"rejected"`
+	AlsoOn     []MatchServerRecord `json:"alsoOn"`
+	// ReplacesLinks are the video's links to another entry this one would
+	// take the place of.
+	ReplacesLinks []MatchServerRecord `json:"replacesLinks"`
 }
 
 // MetadataServerCandidate is a studio, performer or tag of a metadata-server

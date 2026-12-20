@@ -17,6 +17,13 @@ type MetadataServerTag struct {
 	Name        string   `json:"name"`
 	Description *string  `json:"description"`
 	Aliases     []string `json:"aliases"`
+	// Research fields: Confidence (0 to 1, nil when not scored) and the
+	// Signals behind it; Rejected when marked not a match; AlsoOn, the same
+	// entry on other servers.
+	Confidence *float64            `json:"confidence"`
+	Signals    []MatchSignal       `json:"signals"`
+	Rejected   bool                `json:"rejected"`
+	AlsoOn     []MatchServerRecord `json:"alsoOn"`
 }
 
 // MetadataServerPerformer is a performer entry on a metadata server.
@@ -36,6 +43,13 @@ type MetadataServerPerformer struct {
 	MergedIntoID *string  `json:"mergedIntoId"`
 	Aliases      []string `json:"aliases"`
 	URLs         []string `json:"urls"`
+	// Research fields: Confidence (0 to 1, nil when not scored) and the
+	// Signals behind it; Rejected when marked not a match; AlsoOn, the same
+	// entry on other servers.
+	Confidence *float64            `json:"confidence"`
+	Signals    []MatchSignal       `json:"signals"`
+	Rejected   bool                `json:"rejected"`
+	AlsoOn     []MatchServerRecord `json:"alsoOn"`
 }
 
 // MetadataServerStudio is a studio entry on a metadata server.
@@ -48,6 +62,13 @@ type MetadataServerStudio struct {
 	ParentName *string  `json:"parentName"`
 	Aliases    []string `json:"aliases"`
 	URLs       []string `json:"urls"`
+	// Research fields: Confidence (0 to 1, nil when not scored) and the
+	// Signals behind it; Rejected when marked not a match; AlsoOn, the same
+	// entry on other servers.
+	Confidence *float64            `json:"confidence"`
+	Signals    []MatchSignal       `json:"signals"`
+	Rejected   bool                `json:"rejected"`
+	AlsoOn     []MatchServerRecord `json:"alsoOn"`
 }
 
 // MetadataStrategy says how an import treats one field.
