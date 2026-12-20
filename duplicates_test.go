@@ -27,7 +27,10 @@ func TestDuplicateWorkflowRequests(t *testing.T) {
 	wantReq(t, *got, 2, "POST", base+"/groups/4/ignore", "")
 	wantReq(t, *got, 3, "DELETE", base+"/groups/4/ignore", "")
 	wantReq(t, *got, 4, "POST", base+"/auto-select", `{"rules":[{"type":"path","values":["/keep/"]},{"type":"resolution"}],"overwriteManual":true}`)
-	wantReq(t, *got, 5, "POST", base+"/resolve", `{"groupIds":[4,5],"action":"merge","metadata":{"tagIds":[]},"fileHandling":"attach"}`)
+	wantReq(t, *got, 5, "POST", base+"/resolve", `{"action":"merge","deleteGenerated":true,"fileHandling":"attach","groupIds":[4,5],"metadata":{"tagIds":[]}}`)
+	_, _, err = c.ResolveDuplicates(ctx, sid, DuplicateResolution{GroupIDs: []int{6}, KeepGenerated: true})
+	noErr(t, err)
+	wantReq(t, *got, 6, "POST", base+"/resolve", `{"deleteGenerated":false,"groupIds":[6]}`)
 
 	l, gotL := replier(t, 200, `[{"id":"`+sid+`","matchType":"phash","distance":4,"status":"completed","groupCount":1,"videoCount":2,"unresolvedCount":1,"scoped":true,"createdAt":"2026-01-02T03:04:05Z"}]`)
 	if ss := must(l.DuplicateSearches(ctx, 5))(t); len(ss) != 1 || !ss[0].Scoped {

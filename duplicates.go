@@ -2,6 +2,7 @@ package cove
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -284,15 +285,27 @@ func (c *Client) SelectDuplicateKeepers(ctx context.Context, searchID string, se
 // default) deletes the videos not kept; "merge" merges them into the kept
 // one, with Metadata as for [Client.MergeVideos].
 type DuplicateResolution struct {
-	GroupIDs        []int          `json:"groupIds"`
-	Action          string         `json:"action,omitempty"`
-	DeleteFiles     bool           `json:"deleteFiles,omitempty"`
-	DeleteGenerated bool           `json:"deleteGenerated,omitempty"`
-	Metadata        *MergeMetadata `json:"metadata,omitempty"`
+	GroupIDs    []int          `json:"groupIds"`
+	Action      string         `json:"action,omitempty"`
+	DeleteFiles bool           `json:"deleteFiles,omitempty"`
+	Metadata    *MergeMetadata `json:"metadata,omitempty"`
 	// FileHandling "attach" moves the merged copies' files onto the kept
 	// video instead of removing them; it needs Action "merge" and no
 	// DeleteFiles. Empty or "remove" removes them.
 	FileHandling string `json:"fileHandling,omitempty"`
+	// KeepGenerated keeps what Cove generated for the videos removed
+	// (previews, sprites, …), which it deletes by default.
+	KeepGenerated bool `json:"-"`
+}
+
+// MarshalJSON sends Cove's deleteGenerated, which defaults to true there.
+func (r DuplicateResolution) MarshalJSON() ([]byte, error) {
+	type plain DuplicateResolution
+	m, err := mergeJSON(plain(r), map[string]bool{"deleteGenerated": !r.KeepGenerated})
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(m)
 }
 
 // ResolveDuplicates queues the groups for resolution in a background job and

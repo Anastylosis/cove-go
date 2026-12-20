@@ -168,3 +168,16 @@ t, err := c.ImportTagFromMetadataServer(ctx, id, endpoint, remoteID)
 // v0.5
 t, err := c.ImportTagFromMetadataServer(ctx, id, cove.TagImport{Endpoint: endpoint, RemoteID: remoteID})
 ```
+
+### `DuplicateResolution.DeleteGenerated` is now `KeepGenerated`
+
+Cove deletes the generated files of the videos a resolution removes unless
+told not to, and `DeleteGenerated: false` was never sent, so it could not
+keep them. From v0.5.0 the field is inverted:
+
+```go
+// v0.4: DeleteGenerated: true (the default either way)
+cove.DuplicateResolution{GroupIDs: ids}
+// v0.5: keep previews, sprites and the rest
+cove.DuplicateResolution{GroupIDs: ids, KeepGenerated: true}
+```

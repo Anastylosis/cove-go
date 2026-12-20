@@ -436,7 +436,8 @@ one answers `ErrConflict`. `DuplicateSearches` lists the latest searches.
 A merge can keep every file: `FileHandling: "attach"` with `Action: "merge"`
 moves the other copies' files onto the kept video, which ends up with several
 files and nothing removed. It cannot be combined with `DeleteFiles`, and the
-client refuses that before sending.
+client refuses that before sending. Cove deletes the generated files (previews, sprites,
+…) of the videos it removes unless `KeepGenerated` is set.
 
 ## Jobs
 
