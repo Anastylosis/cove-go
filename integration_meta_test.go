@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"net/http"
 	"os"
 	"path/filepath"
 	"slices"
@@ -562,4 +563,47 @@ func TestIntegrationTaxonomy(t *testing.T) {
 	}
 	app = must(c.CreateTagApplication(ctx, TagApplicationCreate{HostType: KindVideo, HostID: video, TagID: tag.ID}))(t)
 	noErr(t, c.DeleteTagApplication(ctx, app.ID))
+}
+
+func TestIntegrationTokensAndSessions(t *testing.T) {
+	ctx := context.Background()
+	c := writeClient(t)
+	name := "cove-go-it-" + randHex(3)
+	tok := must(c.CreateAPIToken(ctx, name, nil, time.Now().Add(time.Hour)))(t)
+	t.Cleanup(func() { _ = c.RevokeAPIToken(context.Background(), tok.ID) })
+	if tok.Secret == "" || tok.ExpiresAt == nil {
+		t.Errorf("new token = %+v", tok)
+	}
+	if ts := must(c.APITokens(ctx))(t); !slices.ContainsFunc(ts, func(x APIToken) bool { return x.ID == tok.ID }) {
+		t.Errorf("tokens lack %s", tok.ID)
+	}
+	other := NewClient(c.baseURL, WithAPIToken(tok.Secret))
+	if me := must(other.Me(ctx))(t); me.User.Kind != "apiToken" {
+		t.Errorf("me through the new token = %+v", me.User)
+	}
+	noErr(t, c.RevokeAPIToken(ctx, tok.ID))
+	var he *HTTPError
+	if _, err := other.Me(ctx); !errors.As(err, &he) || he.StatusCode != http.StatusUnauthorized {
+		t.Errorf("a revoked token = %v", err)
+	}
+
+	if _, err := c.BootstrapOwner(ctx, "cove-go-it", "x"+randHex(8)); !errors.Is(err, ErrConflict) {
+		t.Errorf("a second owner = %v, want ErrConflict", err)
+	}
+	user, pass := os.Getenv("COVE_USER"), os.Getenv("COVE_PASSWORD")
+	if user == "" || pass == "" {
+		t.Skip("COVE_USER and COVE_PASSWORD not set")
+	}
+	s := must(c.Login(ctx, user, pass))(t)
+	if s.Token == "" || s.RefreshToken == "" || !s.AccessExpires.After(time.Now()) {
+		t.Errorf("session = %+v", s)
+	}
+	s2 := must(c.RefreshSession(ctx, s.RefreshToken))(t)
+	if s2.RefreshToken == s.RefreshToken {
+		t.Error("the refresh token did not rotate")
+	}
+	if _, err := c.RefreshSession(ctx, s.RefreshToken); !errors.Is(err, ErrConflict) {
+		t.Errorf("reusing a refresh token = %v, want ErrConflict", err)
+	}
+	noErr(t, c.Logout(ctx, s2.RefreshToken))
 }

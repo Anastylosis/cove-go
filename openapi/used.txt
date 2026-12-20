@@ -123,6 +123,17 @@ POST /api/metadata/sync-fingerprints
 POST /api/metadata/generate/estimate
 GET /api/metadata/filesystem-policy
 POST /api/files/fingerprints
+POST /api/auth/refresh
+POST /api/auth/logout
+GET /api/auth/bootstrap-status
+POST /api/auth/bootstrap-owner
+GET /api/auth/me
+GET /api/apitokens
+POST /api/apitokens
+DELETE /api/apitokens/{id}
+GET /api/logs
+GET /health
+GET /api/search/global
 GET /api/system/stats
 GET /api/system/config
 GET /api/metadata/library-folders

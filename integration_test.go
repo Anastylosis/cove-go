@@ -402,3 +402,25 @@ func tinyJPEG(t *testing.T) []byte {
 	}
 	return b.Bytes()
 }
+
+func TestIntegrationServerReads(t *testing.T) {
+	ctx := context.Background()
+	c := client(t)
+	noErr(t, c.Health(ctx))
+	if b := must(c.BootstrapStatus(ctx))(t); !b.OwnerExists {
+		t.Errorf("bootstrap status = %+v", b)
+	}
+	me := must(c.Me(ctx))(t)
+	if me.User.Username == "" || len(me.Permissions) == 0 {
+		t.Errorf("me = %+v", me)
+	}
+	if r := must(c.Search(ctx, "x", 3))(t); len(r.Groups) != 0 {
+		t.Errorf("a one-letter search found %+v", r.Groups)
+	}
+	if _, err := c.Search(ctx, "clip", 3); err != nil {
+		t.Error(err)
+	}
+	if logs := must(c.Logs(ctx, "", 5))(t); len(logs) > 5 {
+		t.Errorf("%d log lines, asked for 5", len(logs))
+	}
+}

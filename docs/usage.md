@@ -877,6 +877,39 @@ clears the user's watching on everything (ratings, likes and favorites
 stay). `RecordInteraction` and `Interactions` write and read the finer
 events Cove's UI records (`"opendetail"`, `"searchquery"`, …).
 
+## Accounts, tokens and the server
+
+```go
+me, err := c.Me(ctx)                 // who the token or login is, and its permissions
+tok, err := c.CreateAPIToken(ctx, "nightly import", nil, time.Time{}) // tok.Secret, once
+tokens, err := c.APITokens(ctx)      // without secrets
+err = c.RevokeAPIToken(ctx, tok.ID)
+```
+
+A token belongs to the signed-in user and can do what they can, or less
+with a `scope`. Cove shows its secret once; the client remembers it only to
+keep it out of error text.
+
+```go
+s, err := c.Login(ctx, "admin", password) // s.Token for WithAPIToken
+s, err = c.RefreshSession(ctx, s.RefreshToken)
+err = c.Logout(ctx, s.RefreshToken)
+```
+
+These are for a program that keeps sessions itself; `WithLogin` already
+logs in and renews for a client. Cove rotates refresh tokens: once used, a
+refresh token answers `ErrConflict`.
+
+```go
+st, err := c.BootstrapStatus(ctx)     // no authentication needed
+if !st.OwnerExists {
+    s, err := c.BootstrapOwner(ctx, "admin", password) // a fresh server's first user
+}
+err = c.Health(ctx)                   // 503, retryable, while the database is down
+results, err := c.Search(ctx, "example", 8) // Cove's global search box, by kind
+logs, err := c.Logs(ctx, "Warning", 100)
+```
+
 ## Errors
 
 | Error | Meaning |
