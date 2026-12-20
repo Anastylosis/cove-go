@@ -3,11 +3,13 @@
 package cove
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 )
@@ -445,5 +447,43 @@ func TestIntegrationEngagement(t *testing.T) {
 	}
 	if _, err := c.ResetAllActivity(ctx); err != nil {
 		t.Error(err)
+	}
+}
+
+func TestIntegrationEntityImages(t *testing.T) {
+	ctx := context.Background()
+	c := writeClient(t)
+	name := "cove-go-it-" + randHex(3)
+	video := rigVideos(t, c, 1)[0].ID
+	if b, ct, err := c.Image(ctx, KindVideo, video, 0); err != nil || len(b) == 0 || !strings.HasPrefix(ct, "image/") {
+		t.Errorf("video cover = %d bytes, %q, %v", len(b), ct, err)
+	}
+
+	p := must(c.CreatePerformer(ctx, PerformerCreate{Name: name}))(t)
+	t.Cleanup(func() { _ = c.DeletePerformer(context.Background(), p.ID) })
+	tg := must(c.CreateTag(ctx, TagCreate{Name: name}))(t)
+	t.Cleanup(func() { _ = c.DeleteTag(context.Background(), tg.ID) })
+	st := must(c.CreateStudio(ctx, StudioCreate{Name: name}))(t)
+	t.Cleanup(func() { _ = c.DeleteStudio(context.Background(), st.ID) })
+
+	for _, e := range []struct {
+		kind Kind
+		id   int
+	}{{KindPerformer, p.ID}, {KindTag, tg.ID}, {KindStudio, st.ID}} {
+		if _, _, err := c.Image(ctx, e.kind, e.id, 0); !errors.Is(err, ErrNotFound) {
+			t.Errorf("%s with no image = %v, want ErrNotFound", e.kind, err)
+		}
+		noErr(t, c.SetImage(ctx, e.kind, e.id, bytes.NewReader(tinyJPEG(t)), "image/jpeg"))
+		if b, ct, err := c.Image(ctx, e.kind, e.id, 0); err != nil || len(b) == 0 || !strings.HasPrefix(ct, "image/") {
+			t.Errorf("%s image = %d bytes, %q, %v", e.kind, len(b), ct, err)
+		}
+		noErr(t, c.SetImageFrom(ctx, e.kind, e.id, ImageSource{VideoID: video}))
+		noErr(t, c.DeleteImage(ctx, e.kind, e.id))
+		if _, _, err := c.Image(ctx, e.kind, e.id, 0); !errors.Is(err, ErrNotFound) {
+			t.Errorf("%s after delete = %v, want ErrNotFound", e.kind, err)
+		}
+	}
+	if got := must(c.GetPerformer(ctx, p.ID))(t); got.ImagePath != nil && strings.Contains(*got.ImagePath, "access_token") {
+		t.Errorf("image path keeps the token: %s", *got.ImagePath)
 	}
 }

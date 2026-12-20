@@ -229,6 +229,10 @@ func (c *Client) send(ctx context.Context, method, path, contentType string, bod
 		*raw = b
 		return nil
 	}
+	if raw, ok := out.(*rawResponse); ok {
+		raw.body, raw.contentType = b, resp.Header.Get("Content-Type")
+		return nil
+	}
 	if err := json.Unmarshal(b, out); err != nil {
 		return fmt.Errorf("cove: decode %s %s: %w", method, path, err)
 	}
@@ -237,6 +241,12 @@ func (c *Client) send(ctx context.Context, method, path, contentType string, bod
 
 // rawBody, as do's out, takes the response body as it is.
 type rawBody []byte
+
+// rawResponse, as do's out, takes the body and its content type.
+type rawResponse struct {
+	body        []byte
+	contentType string
+}
 
 // sessionSkew is how long before a session token's expiry it is replaced.
 const sessionSkew = time.Minute

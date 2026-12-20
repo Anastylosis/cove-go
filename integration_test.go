@@ -283,7 +283,7 @@ func TestIntegrationWrites(t *testing.T) {
 	t.Cleanup(func() {
 		_, _ = c.ClearVideoFields(ctx, id, FieldTitle, FieldCode, FieldDetails, FieldDirector, FieldDate, FieldStudio, FieldProductionDate, FieldCaptions, FieldVR)
 		_, _ = c.UpdateVideo(ctx, id, VideoUpdate{Organized: new(bool), IsVR: new(bool), TagIDs: []int{}})
-		_ = c.DeleteVideoCover(ctx, id)
+		_ = c.DeleteImage(ctx, KindVideo, id)
 		_, _ = c.ClearRating(ctx, KindVideo, id, "")
 	})
 
@@ -383,12 +383,12 @@ func itLists(t *testing.T, c *Client, id, tagID, perfID, studioID int) {
 
 func itCover(t *testing.T, c *Client, id int) {
 	ctx := context.Background()
-	noErr(t, c.SetVideoCover(ctx, id, bytes.NewReader(tinyJPEG(t)), "image/jpeg"))
+	noErr(t, c.SetImage(ctx, KindVideo, id, bytes.NewReader(tinyJPEG(t)), "image/jpeg"))
 	got := must(c.GetVideo(ctx, id))(t)
 	if got.ImagePath == nil || strings.Contains(*got.ImagePath, "access_token") {
 		t.Errorf("after cover: %v", got.ImagePath)
 	}
-	if err := c.DeleteVideoCover(ctx, id); err != nil {
+	if err := c.DeleteImage(ctx, KindVideo, id); err != nil {
 		t.Error(err)
 	}
 }

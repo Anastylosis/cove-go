@@ -67,6 +67,7 @@ func TestInputTypesCoverTheSpec(t *testing.T) {
 	}{
 		{"VideoUpdateDto", sentKeys[VideoUpdate](t), []string{"clearFields"}}, // ClearVideoFields
 		{"VideoCreateDto", sentKeys[VideoCreate](t), nil},
+		{"EntityImageCoverSourceDto", sentKeys[ImageSource](t), nil},
 		{"VideoMergeDto", sentKeys[mergeRequest](t), nil},
 		{"VideoMergeFileHandlingDto", sentKeys[mergeFiles](t), nil},
 		{"VideoMergeMetadataDto", sentKeys[MergeMetadata](t), nil},

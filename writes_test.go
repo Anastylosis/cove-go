@@ -118,9 +118,9 @@ func TestURLEditsReadThenReplace(t *testing.T) {
 	}
 }
 
-func TestSetVideoCoverMultipart(t *testing.T) {
+func TestSetImageMultipart(t *testing.T) {
 	c, got := recorder(t, `{"blobId":"x"}`)
-	if err := c.SetVideoCover(context.Background(), 5, strings.NewReader("JPEGDATA"), "image/jpeg"); err != nil {
+	if err := c.SetImage(context.Background(), KindVideo, 5, strings.NewReader("JPEGDATA"), "image/jpeg"); err != nil {
 		t.Fatal(err)
 	}
 	r := (*got)[0]
@@ -174,7 +174,7 @@ func TestEntityByIDRequests(t *testing.T) {
 		{func() error { return c.DeleteTag(ctx, 3) }, "DELETE", "/api/tags/3"},
 		{func() error { return c.DeletePerformer(ctx, 3) }, "DELETE", "/api/performers/3"},
 		{func() error { return c.DeleteStudio(ctx, 3) }, "DELETE", "/api/studios/3"},
-		{func() error { return c.DeleteVideoCover(ctx, 3) }, "DELETE", "/api/videos/3/image"},
+		{func() error { return c.DeleteImage(ctx, KindVideo, 3) }, "DELETE", "/api/videos/3/image"},
 	}
 	for i, call := range calls {
 		if err := call.do(); err != nil {

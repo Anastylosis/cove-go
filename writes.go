@@ -1,13 +1,9 @@
 package cove
 
 import (
-	"bytes"
 	"context"
 	"fmt"
-	"io"
-	"mime/multipart"
 	"net/http"
-	"net/textproto"
 	"slices"
 	"strings"
 )
@@ -217,37 +213,6 @@ func (c *Client) editURLs(ctx context.Context, id int, edit func([]string) []str
 	}
 	_, err = c.putVideo(ctx, id, map[string]any{"urls": after})
 	return err
-}
-
-// SetVideoCover uploads image as the video's cover. contentType is the
-// image's MIME type, e.g. "image/jpeg". It replaces, and Cove deletes, any
-// cover uploaded before: that one cannot be restored. [Video.ImagePath] is
-// nil exactly when no cover has been uploaded, so check it first if an
-// existing cover should be kept.
-func (c *Client) SetVideoCover(ctx context.Context, id int, image io.Reader, contentType string) error {
-	var buf bytes.Buffer
-	mw := multipart.NewWriter(&buf)
-	h := textproto.MIMEHeader{}
-	h.Set("Content-Disposition", `form-data; name="file"; filename="cover"`)
-	h.Set("Content-Type", contentType)
-	part, err := mw.CreatePart(h)
-	if err != nil {
-		return fmt.Errorf("cove: cover: %w", err)
-	}
-	if _, err := io.Copy(part, image); err != nil {
-		return fmt.Errorf("cove: cover: %w", err)
-	}
-	if err := mw.Close(); err != nil {
-		return fmt.Errorf("cove: cover: %w", err)
-	}
-	return c.doBody(ctx, http.MethodPost, fmt.Sprintf("/api/videos/%d/image", id), mw.FormDataContentType(), buf.Bytes(), nil)
-}
-
-// DeleteVideoCover removes an uploaded cover; Cove falls back to its
-// generated one. Cove answers 404, so [ErrNotFound], both for a missing
-// video and for a video with no uploaded cover.
-func (c *Client) DeleteVideoCover(ctx context.Context, id int) error {
-	return c.do(ctx, http.MethodDelete, fmt.Sprintf("/api/videos/%d/image", id), nil, nil)
 }
 
 // CreateTag creates a tag. A name or alias already taken by any tag, in any

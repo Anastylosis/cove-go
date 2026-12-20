@@ -266,22 +266,32 @@ Cove has no merge operation for URLs, so these read the list and write it
 back whole. A URL another client adds in between is lost; if that matters,
 read the video afterwards and check.
 
-### Covers
+### Covers and images
 
 ```go
 if v.ImagePath == nil { // no cover uploaded yet
-    err := c.SetVideoCover(ctx, 42, bytes.NewReader(jpeg), "image/jpeg")
+    err := c.SetImage(ctx, cove.KindVideo, 42, bytes.NewReader(jpeg), "image/jpeg")
 }
-err = c.DeleteVideoCover(ctx, 42) // back to Cove's generated cover
+err = c.DeleteImage(ctx, cove.KindVideo, 42) // back to Cove's generated cover
+img, contentType, err := c.Image(ctx, cove.KindVideo, 42, 0) // the cover Cove shows
+```
+
+The same calls set, delete and download the image of a performer, studio
+or tag (`KindPerformer`, …). `SetImageFrom` uses an image already in the
+library, one of its images or a video's cover, without uploading:
+
+```go
+err = c.SetImageFrom(ctx, cove.KindPerformer, id, cove.ImageSource{VideoID: 42})
 ```
 
 **An upload deletes the previous upload for good**; nothing restores it.
-`ImagePath` is `nil` exactly when no cover has been uploaded, so check it
-before replacing one you may want back. `DeleteVideoCover` answers
-`ErrNotFound` both for a missing video and for one with no uploaded cover.
+`ImagePath` is `nil` exactly when no image has been uploaded, so check it
+before replacing one you may want back. `DeleteImage` answers `ErrNotFound`
+both for a missing entity and for one with no uploaded image. `Image` with a
+positive size asks Cove for a smaller copy.
 
-`SetVideoCover` takes a reader, not a URL: downloading a scraped image needs
-SSRF rules and a size cap, which are the caller's.
+`SetImage` takes a reader, not a URL: downloading a scraped image needs SSRF
+rules and a size cap, which are the caller's.
 
 `ImagePath` comes back with Cove's `access_token` parameter removed. Cove
 puts the caller's token in image URLs; the client strips it so it never
@@ -352,7 +362,7 @@ err = c.GenerateVideoScreenshot(ctx, id, &at) // the generated thumbnail only
 
 A comparison is `same`, `upgrade`, `differs`, or `unavailable` when Cove
 could not fetch or read an image. Setting the cover from a frame deletes an
-uploaded one for good, like `SetVideoCover`, and gives `ErrConflict` if the
+uploaded one for good, like `SetImage`, and gives `ErrConflict` if the
 cover changed meanwhile.
 
 ## Deleting, merging and splitting videos

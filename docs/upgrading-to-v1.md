@@ -106,3 +106,16 @@ err = c.DeleteVideo(ctx, id, cove.VideoDeletion{})
 
 It can now also delete what Cove generated for the video (`Generated`), and
 `DeleteVideos` takes the same options for many.
+
+### `SetVideoCover` and `DeleteVideoCover` are `SetImage` and `DeleteImage`
+
+```go
+// v0.3
+err = c.SetVideoCover(ctx, id, r, "image/jpeg")
+err = c.DeleteVideoCover(ctx, id)
+// v0.4
+err = c.SetImage(ctx, cove.KindVideo, id, r, "image/jpeg")
+err = c.DeleteImage(ctx, cove.KindVideo, id)
+```
+
+The same calls handle performers', studios' and tags' images.
