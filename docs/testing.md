@@ -71,6 +71,15 @@ sends may be unknown to Cove. A property set through another call is
 listed with that call (`clearFields`: `ClearVideoFields`). A new field in a
 Cove release fails the test until the Go type gains it.
 
+## The coverage sentence
+
+`TestREADMECoverage` counts the operations `openapi/used.txt` lists as used
+by the client, and the operations in the OpenAPI document, and checks that
+the README says "wraps N of the M operations". The list's "Not wrapped"
+section names the operations left out on purpose, each with its reason; the
+request check rejects them, and the test checks no operation is both used
+and left out.
+
 ## The OpenAPI document
 
 `openapi/v1.8.0.json` is what Cove 1.8.0 serves at `/openapi/v1.json`,

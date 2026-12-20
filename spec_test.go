@@ -54,6 +54,7 @@ var (
 	specOps      []*specOp
 	specDoc      map[string]any
 	specUsed     map[string]bool // operation → listed as called by tests only
+	specSkipped  map[string]bool // listed as not wrapped, with a reason
 	specMu       sync.Mutex
 	specFailures = map[string]string{}
 	specSent     = map[string]bool{}
@@ -205,24 +206,7 @@ func loadSpec(specPath, usedPath string) error {
 		return specOps[i].key < specOps[j].key
 	})
 
-	uf, err := os.Open(usedPath)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = uf.Close() }()
-	specUsed = map[string]bool{}
-	testOnly := false
-	sc := bufio.NewScanner(uf)
-	for sc.Scan() {
-		line := strings.TrimSpace(sc.Text())
-		switch {
-		case strings.HasPrefix(line, "# Called only by the integration tests"):
-			testOnly = true
-		case line != "" && !strings.HasPrefix(line, "#") && strings.Contains(line, " /"):
-			specUsed[line] = testOnly
-		}
-	}
-	return sc.Err()
+	return loadUsed(usedPath)
 }
 
 // adjustSchemas drops nullable properties from every required list: Cove's
@@ -527,4 +511,64 @@ func TestRequestCheckRejects(t *testing.T) {
 			t.Errorf("%s: problems %q, want ok=%v", tc.name, got, tc.ok)
 		}
 	}
+}
+
+// The README's coverage sentence is counted from openapi/used.txt and the
+// OpenAPI document; see docs/testing.md.
+func TestREADMECoverage(t *testing.T) {
+	inSpec := map[string]bool{}
+	for _, op := range specOps {
+		inSpec[op.key] = true
+	}
+	wrapped := 0
+	for op, testOnly := range specUsed {
+		if !inSpec[op] {
+			t.Errorf("%s: %s is not in the OpenAPI document", usedList, op)
+		}
+		if !testOnly {
+			wrapped++
+		}
+	}
+	for op := range specSkipped {
+		if !inSpec[op] {
+			t.Errorf("%s: skipped %s is not in the OpenAPI document", usedList, op)
+		}
+		if _, used := specUsed[op]; used {
+			t.Errorf("%s: %s is both used and skipped", usedList, op)
+		}
+	}
+	readme, err := os.ReadFile("README.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := fmt.Sprintf("wraps %d of the %d operations", wrapped, len(specOps))
+	if !strings.Contains(strings.Join(strings.Fields(string(readme)), " "), want) {
+		t.Errorf("README.md should say %q (%d more are listed as not wrapped)", want, len(specSkipped))
+	}
+}
+
+func loadUsed(usedPath string) error {
+	uf, err := os.Open(usedPath)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = uf.Close() }()
+	specUsed = map[string]bool{}
+	specSkipped = map[string]bool{}
+	testOnly, skipped := false, false
+	sc := bufio.NewScanner(uf)
+	for sc.Scan() {
+		line := strings.TrimSpace(sc.Text())
+		switch {
+		case strings.HasPrefix(line, "# Called only by the integration tests"):
+			testOnly = true
+		case strings.HasPrefix(line, "# Not wrapped"):
+			skipped = true
+		case line != "" && !strings.HasPrefix(line, "#") && strings.Contains(line, " /") && skipped:
+			specSkipped[line] = true
+		case line != "" && !strings.HasPrefix(line, "#") && strings.Contains(line, " /"):
+			specUsed[line] = testOnly
+		}
+	}
+	return sc.Err()
 }

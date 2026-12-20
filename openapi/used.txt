@@ -232,3 +232,26 @@ schema StudioUpdateDto
 schema TagDetailDto
 # Called only by the integration tests, to clean up.
 DELETE /api/texts/{id}
+# Not wrapped, each with the reason: the operation duplicates one above, or
+# Cove has retired it. The request check rejects them.
+# = POST /api/videos/find
+GET /api/videos
+# = POST /api/tags/find
+GET /api/tags
+# = POST /api/performers/find
+GET /api/performers
+# = POST /api/studios/find
+GET /api/studios
+# = POST /api/performers/{id}/scrape with a URL
+POST /api/performers/{id}/scrape-url
+# = PUT /api/engagement/{hostType}/{hostId}/rating (ClearRating for DELETE)
+POST /api/videos/{id}/rating
+DELETE /api/videos/{id}/rating
+# = GET /api/engagement/{hostType}/{hostId}/ratings
+GET /api/videos/{id}/ratings
+# = POST /api/metadata/scan over every library
+POST /api/jobs/scan
+# = POST /api/metadata/clean with no paths
+POST /api/jobs/clean
+# always 410 Gone: replaced by the duplicate searches
+GET /api/videos/duplicates

@@ -42,30 +42,34 @@ videos, err := c.FindAllVideos(ctx, cove.VideoFilter{PathIncludes: "/media/studi
 
 ## What it covers
 
-Videos: reading, filtering by path, performer, studio and metadata-server
-link, paging through the whole library, lookup by file path or fingerprint;
-updating and clearing their fields; adding and removing tags, performers and
-URLs; uploading and removing covers.
+It wraps 189 of the 562 operations in Cove 1.8.0's OpenAPI document, and
+lists 11 more it leaves out on purpose (duplicates of a wrapped one, and one
+Cove has retired). A test keeps this count honest.
 
-Files: moving into a folder and deleting, with Cove's silent "moved nothing"
-answer turned into an error; sidecar subtitles (texts) by path, and their
-content. Videos:
-deleting, merging, splitting, choosing the primary file, rescanning, setting
-metadata-server links.
+- **Videos:** reading, filtering (typed fields and any criterion Cove has),
+  paging, totals and ids; lookup by path or fingerprint; creating, updating
+  every field and clearing; tags, performers and URLs; covers and images;
+  deleting, merging, splitting, primary files, rescans.
+- **Tags, performers and studios:** lookup by name, alias or id; creating,
+  updating and clearing every field; bulk updates and deletes; merges;
+  aliases; images; a tag graph; performer co-stars, groups, pairings and
+  scraping.
+- **Metadata servers:** search, fetch, import and draft submission for
+  videos, tags, performers and studios; batch matching; identify.
+- **Ratings, favorites, plays, likes and history**, per user.
+- **Custom fields, tag groups and tag applications.**
+- **Files and duplicates:** moves, deletes, fingerprints, sidecar texts,
+  browsing the server's disk; duplicate searches with keeper rules and
+  resolution.
+- **Jobs and maintenance:** scans, generation, cleans, exports and imports,
+  backups, database optimisation; listing, cancelling, reordering and
+  retrying jobs.
+- **The server:** status, health, statistics, configuration, scrapers,
+  logs, global search, sessions, API tokens and first-owner setup.
 
-Duplicate searches by fingerprint or phash. Jobs: scan, generate, identify,
-and waiting for them. Metadata-server search and lookup, and scraping a page
-with Cove's own scrapers. Library stats and
-folders, database backup, and logging in with a user instead of a token.
-
-Tags, performers and studios: exact lookup by name or alias, by id, create
-and delete; every performer and studio at once.
-
-Server status and version.
-
-Galleries, images, groups, segments and the rest of the administration are not
-wrapped; they will be added when something needs them, each with tests against
-a real server.
+Galleries, images, audio, texts, groups, segments, AI and face recognition,
+user administration, extensions and streaming are not wrapped yet; they come
+in the next releases, toward the whole API.
 
 ## Which Cove it works against
 
@@ -75,6 +79,7 @@ each release of this module is tested against one Cove release,
 
 | cove-go | Cove |
 |---|---|
+| 0.4.x | 1.8.0 |
 | 0.3.x | 1.8.0 |
 | 0.2.x | 1.8.0 |
 | 0.1.x | 1.8.0 |
@@ -141,8 +146,10 @@ dev/test.sh         # both suites
 
 ## Status
 
-New. The surface it has is tested against a live server, writes included, and
-was reviewed before its first release. The surface it lacks is most of Cove.
+Before 1.0. Everything it has is tested against a live server, writes
+included, and every request the tests send is checked against Cove's
+OpenAPI document. The Go API is being reviewed before it freezes at 1.0;
+[docs/upgrading-to-v1.md](docs/upgrading-to-v1.md) lists each change.
 
 ## License
 
