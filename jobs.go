@@ -71,10 +71,9 @@ func (c *Client) GetJob(ctx context.Context, id string) (*Job, error) {
 	return &j, nil
 }
 
-// WaitJob polls a job every poll (one second if poll is not positive) until it
-// stops, and returns it. A job that failed or was cancelled comes back with a
-// [*JobError]. Cancelling ctx stops the wait, not the job. An empty id (Cove
-// started nothing) returns at once.
+// WaitJob polls a job every poll (one second if not positive) until it stops;
+// one that failed or was cancelled gives a [*JobError]. Ending ctx stops the
+// wait, not the job.
 func (c *Client) WaitJob(ctx context.Context, id string, poll time.Duration) (*Job, error) {
 	if id == "" {
 		return &Job{Status: "completed"}, nil

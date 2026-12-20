@@ -8,10 +8,8 @@ import (
 	"time"
 )
 
-// CustomField is the definition of a custom field: its key, which entities
-// carry it, and its type ("text", "longText", "number", "boolean", "date",
-// "timestamp", "url", "enum", "json", "duration", "percent", or an entity
-// kind such as "tag" for a reference).
+// CustomField is the definition of a custom field: its key, type and the
+// entities that carry it. See docs/usage.md for the types.
 type CustomField struct {
 	ID           int                   `json:"id"`
 	Key          string                `json:"key"`

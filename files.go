@@ -19,19 +19,9 @@ type MoveResult struct {
 	Total int `json:"total"`
 }
 
-// MoveFiles moves files into destinationDir, which must already exist, on the
-// server's filesystem (a container path). The basename is kept: Cove cannot
-// rename. A file that is a sidecar (a subtitle file scanned as a [Text]) moves
-// when given its own id, and is attached to its video by [Client.RescanVideo].
-//
-// Cove answers 200 with moved 0 when a file of the same name is already in the
-// destination, when the file is already in that folder, when the file is
-// missing on disk, and (with total 0) for an id it does not know; all return
-// the result with [ErrIncomplete], so a caller looks at both folders before
-// deciding which it was. A missing destination is a 400
-// [*HTTPError] ("Destination directory does not exist"); Cove has no call to
-// create a folder. Cove does not check that the destination is inside a
-// library path, and neither does this client.
+// MoveFiles moves files into destinationDir, an existing server folder,
+// keeping their names. A file Cove did not move comes back as [ErrIncomplete];
+// see docs/usage.md#moving-and-deleting-files for when.
 func (c *Client) MoveFiles(ctx context.Context, fileIDs []int, destinationDir string) (MoveResult, error) {
 	var r MoveResult
 	if len(fileIDs) == 0 {
@@ -50,11 +40,9 @@ func (c *Client) MoveFiles(ctx context.Context, fileIDs []int, destinationDir st
 	return r, nil
 }
 
-// DeleteFiles removes files from their videos and from disk. Deleting a
-// video's primary or only file is a 409 ([ErrConflict]): set another primary
-// ([Client.SetPrimaryFile]), or delete the video ([Client.DeleteVideo]).
-// Cove removes the bytes shortly after answering, not before. It returns how
-// many files Cove deleted, with [ErrIncomplete] if that is fewer than asked.
+// DeleteFiles removes files from their videos and from disk, and returns how
+// many went ([ErrIncomplete] if fewer than asked). A video's primary or only
+// file gives [ErrConflict].
 func (c *Client) DeleteFiles(ctx context.Context, fileIDs []int) (int, error) {
 	if len(fileIDs) == 0 {
 		return 0, errors.New("cove: delete needs at least one file id")
@@ -155,10 +143,8 @@ type DirEntry struct {
 	IsDirectory bool   `json:"isDirectory"`
 }
 
-// Browse lists a folder on the server's disk as it is now. Unlike the
-// library (videos, texts, [Client.LibraryFolders]), which keeps a file Cove
-// once scanned until a clean, it shows only what is there. Cove lists any
-// folder it can read, inside the library or not.
+// Browse lists a folder on the server's disk as it is now, inside the
+// library or not.
 func (c *Client) Browse(ctx context.Context, dir string) ([]DirEntry, error) {
 	if strings.TrimSpace(dir) == "" {
 		return nil, errors.New("cove: browse needs a folder")

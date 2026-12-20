@@ -41,11 +41,8 @@ type DuplicateSearchOptions struct {
 	KeeperRules []KeeperRule `json:"keeperRules,omitempty"`
 }
 
-// KeeperRule is one rule for choosing which duplicates to keep. Type is one
-// of "resolution", "bitrate", "framerate", "duration", "size-largest",
-// "size-smallest", "codec", "metadata", "engagement", "organized",
-// "date-oldest", "date-newest" or "path"; "codec" and "path" take Values in
-// order of preference.
+// KeeperRule is one rule for choosing which duplicates to keep ("resolution",
+// "path", …; see docs/usage.md#choosing-keepers-and-resolving).
 type KeeperRule struct {
 	Type   string   `json:"type"`
 	Values []string `json:"values,omitempty"`

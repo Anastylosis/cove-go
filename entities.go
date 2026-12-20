@@ -157,10 +157,8 @@ func (c *Client) FindPerformersByName(ctx context.Context, name string) ([]Perfo
 	return out, nil
 }
 
-// FindPerformerByName returns the performer with this name and no
-// disambiguation, case-insensitively; no such performer gives
-// [ErrNotFound]. Performers who share the name but carry a disambiguation
-// are other people and never match: see [Client.FindPerformersByName].
+// FindPerformerByName returns the performer with this name, case-insensitively,
+// and no disambiguation; none gives [ErrNotFound].
 func (c *Client) FindPerformerByName(ctx context.Context, name string) (*Performer, error) {
 	ps, err := c.FindPerformersByName(ctx, name)
 	if err != nil {

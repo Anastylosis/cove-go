@@ -8,11 +8,8 @@ import (
 	"strings"
 )
 
-// VideoUpdate changes a video. A nil field is left alone; a list that is
-// set, even empty, replaces the video's list. Strings must not be blank:
-// Cove would clear the field, so [Client.UpdateVideo] refuses one, and
-// clearing goes through [Client.ClearVideoFields]. See
-// docs/usage.md#writing-videos.
+// VideoUpdate changes a video: nil leaves a field, a set list replaces it,
+// blank strings are refused. See docs/usage.md#writing-videos.
 type VideoUpdate struct {
 	Title          *string `json:"title,omitempty"`
 	Code           *string `json:"code,omitempty"`

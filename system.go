@@ -73,11 +73,8 @@ type BackupInfo struct {
 	Timestamp string `json:"timestamp"`
 }
 
-// Backup makes Cove dump its database (a pg_dump SQL file in its backup
-// directory) and returns where. Cove answers when the dump is done, which can
-// outlast the default HTTP timeout on a large library: pass a client with a
-// longer one ([WithHTTPClient]). A caller can check the size and timestamp,
-// not the content.
+// Backup dumps the database to a file on the server and says where, once the
+// dump is done; on a large library that can outlast the default timeout.
 func (c *Client) Backup(ctx context.Context) (*BackupInfo, error) {
 	var b BackupInfo
 	if err := c.do(ctx, http.MethodPost, "/api/database/backup", nil, &b); err != nil {

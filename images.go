@@ -11,11 +11,8 @@ import (
 	"net/textproto"
 )
 
-// SetImage uploads image as the entity's image: a video's cover, a
-// performer's, studio's or tag's picture. contentType is the image's MIME
-// type, e.g. "image/jpeg". It replaces, and Cove deletes, any image uploaded
-// before: that one cannot be restored. The entity's ImagePath is nil exactly
-// when nothing was uploaded, so check it first if one should be kept.
+// SetImage uploads image (of MIME type contentType) as the entity's image. It
+// replaces, and Cove deletes for good, any image uploaded before.
 func (c *Client) SetImage(ctx context.Context, kind Kind, id int, image io.Reader, contentType string) error {
 	var buf bytes.Buffer
 	mw := multipart.NewWriter(&buf)
@@ -42,10 +39,8 @@ func (c *Client) DeleteImage(ctx context.Context, kind Kind, id int) error {
 	return c.do(ctx, http.MethodDelete, imagePath(kind, id, ""), nil, nil)
 }
 
-// Image downloads the entity's image and returns it with its content type.
-// For a video without an uploaded cover it is the generated one. maxSize, if
-// positive, asks Cove for a copy no larger than that many pixels on its long
-// side. An entity with no image gives [ErrNotFound].
+// Image downloads the entity's image with its content type, at most maxSize
+// pixels on its long side when positive. None gives [ErrNotFound].
 func (c *Client) Image(ctx context.Context, kind Kind, id, maxSize int) ([]byte, string, error) {
 	path := imagePath(kind, id, "")
 	if maxSize > 0 {

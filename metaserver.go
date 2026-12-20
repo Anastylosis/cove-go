@@ -89,11 +89,8 @@ type MetadataSearch struct {
 	Strategy string
 }
 
-// SearchVideoMetadataServer asks Cove to search its metadata servers for a
-// video, by its fingerprints when Term is empty. It needs a configured server
-// and network access from Cove. With no server, or no Endpoint and no match,
-// it returns an empty list; an Endpoint Cove is not configured for, or a
-// server that cannot be reached, is a 500 [*HTTPError].
+// SearchVideoMetadataServer has Cove search its metadata servers for a video;
+// see docs/usage.md#metadata-servers for what an empty answer means.
 func (c *Client) SearchVideoMetadataServer(ctx context.Context, videoID int, s MetadataSearch) ([]MetadataServerVideo, error) {
 	q := url.Values{}
 	if s.Term != "" {
@@ -117,9 +114,7 @@ func (c *Client) SearchVideoMetadataServer(ctx context.Context, videoID int, s M
 }
 
 // FetchMetadataServerVideos fetches entries from one configured server by
-// their ids, as in [Video.RemoteIDs]. An id the server does not have is left
-// out of the result. An endpoint Cove is not configured for, or a server that
-// cannot be reached, is a 500 [*HTTPError].
+// their ids, leaving out those it does not have.
 func (c *Client) FetchMetadataServerVideos(ctx context.Context, endpoint string, ids []string) ([]MetadataServerVideo, error) {
 	var out []MetadataServerVideo
 	return out, c.fetchRemote(ctx, "videos", endpoint, ids, &out)

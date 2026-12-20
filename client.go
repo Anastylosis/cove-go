@@ -109,14 +109,9 @@ func WithAPIToken(token string) Option {
 	return func(c *Client) { c.token = token }
 }
 
-// WithLogin authenticates as a user instead: the client logs in on first use,
-// keeps the session token, logs in again shortly before it expires and once
-// more if Cove answers 401. Prefer it to [WithAPIToken] for a busy client:
-// Cove spends about 220 ms checking an API token on every request and about
-// 1 ms on a session token. Cove allows about ten logins a minute; a login it
-// refuses with 429 is retried after growing pauses, about a minute in all.
-// The password and session token are scrubbed from errors like an API
-// token. If both options are given, the login wins.
+// WithLogin authenticates as a user: the client logs in, renews the session
+// and retries a refused login itself. It is faster than an API token for a
+// busy client; see docs/usage.md#connecting. It wins over [WithAPIToken].
 func WithLogin(username, password string) Option {
 	return func(c *Client) { c.user, c.pass = username, password }
 }

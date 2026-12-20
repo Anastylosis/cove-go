@@ -10,10 +10,8 @@ import (
 	"time"
 )
 
-// Video is the subset of Cove's VideoDto this package reads.
-//
-// A video from a list ([Client.FindVideos]) has TagIDs but an empty Tags,
-// and its files carry no fingerprints; [Client.GetVideo] fills both.
+// Video is a Cove video. One from a list has TagIDs but no Tags and no
+// fingerprints; [Client.GetVideo] fills both.
 type Video struct {
 	ID            int            `json:"id"`
 	Title         *string        `json:"title"`
@@ -311,10 +309,8 @@ func (c *Client) FindAllVideos(ctx context.Context, f VideoFilter, progress func
 	return c.findAllVideos(ctx, f.object(), progress)
 }
 
-// FindVideoByPath returns the video owning the file at path, as Cove sees it
-// (a container path, not the host's). No match gives [ErrNotFound]. Cove
-// blanks file paths for a token without file-read permission; that gives
-// [ErrNoFilePaths] rather than a false "not found".
+// FindVideoByPath returns the video owning the file at path, as Cove sees it.
+// No match gives [ErrNotFound]; a token that cannot read paths, [ErrNoFilePaths].
 func (c *Client) FindVideoByPath(ctx context.Context, path string) (*Video, error) {
 	vs, err := c.findAllVideos(ctx, videoObjectFilter{
 		PathCriterion: &stringCriterion{Value: path, Modifier: "equals"},

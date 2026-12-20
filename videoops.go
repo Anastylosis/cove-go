@@ -69,11 +69,9 @@ type MergeOptions struct {
 	Metadata *MergeMetadata
 }
 
-// MergeMetadata overrides how a merge combines metadata. Left alone, the
-// target wins every non-empty scalar and a source fills the empty ones;
-// organized is OR-ed; URLs, tags, performers, galleries and remote ids are
-// unioned. A non-nil list replaces the union, an empty one included: []int{}
-// leaves the merged video with no tags.
+// MergeMetadata overrides how a merge combines metadata; a non-nil list
+// replaces the union, an empty one included. See
+// docs/usage.md#deleting-merging-and-splitting-videos.
 type MergeMetadata struct {
 	// Fields picks, per scalar, whose value survives: "source" or "target".
 	// Names: title, code, details, director, date, studioId, organized,
@@ -102,10 +100,8 @@ type mergeRequest struct {
 	FileHandling mergeFiles     `json:"fileHandling"`
 }
 
-// MergeVideos merges the sources into the target and returns the merged
-// video. The sources are deleted; with [MergeAttach] the target keeps its
-// primary file (a merge never changes it) and gains theirs. It cannot be undone. A missing video gives
-// [ErrNotFound].
+// MergeVideos merges the sources into the target, deleting them, and returns
+// the merged video. It cannot be undone.
 func (c *Client) MergeVideos(ctx context.Context, targetID int, sourceIDs []int, o MergeOptions) (*Video, error) {
 	if len(sourceIDs) == 0 {
 		return nil, errors.New("cove: merge needs at least one source video")

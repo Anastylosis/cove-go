@@ -8,10 +8,8 @@ import (
 	"strings"
 )
 
-// VideoCreate is a new video. Empty fields are not sent; Organized always
-// is, because Cove requires it. A video made this way has no file until one
-// is assigned ([Client.AssignFile]); one with ParentVideoID is a sub-video,
-// a clip of that video between ClipStartSec and ClipEndSec.
+// VideoCreate is a new video record. Empty fields are not sent; Organized
+// always is. With ParentVideoID it is a clip of that video.
 type VideoCreate struct {
 	Title          string             `json:"title,omitempty"`
 	Code           string             `json:"code,omitempty"`

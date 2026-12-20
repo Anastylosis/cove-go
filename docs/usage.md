@@ -376,7 +376,7 @@ err = c.AssignFile(ctx, videoID, fileID)
 ```
 
 A merge deletes the sources and cannot be undone. By default the target keeps
-its primary file and gains the sources' files, and metadata combines the way
+its primary file (a merge never changes it) and gains the sources' files, and metadata combines the way
 Cove does: the target wins every non-empty scalar, a source fills the empty
 ones, `organized` is OR-ed, and URLs, tags, performers and remote ids are
 unioned. `MergeOptions.Metadata` overrides that (`Fields["title"] = "source"`,
@@ -500,7 +500,8 @@ import without `overwrite` keeps entities that already exist.
 
 `SetFingerprints` stores hashes for a file, replacing those of the same
 types; `StartFingerprintSync` copies them from another server's GraphQL
-endpoint (a Stash) onto matching files.
+endpoint (a Stash; with no URL, `http://localhost:3000/graphql` as Cove sees
+it) onto matching files. Its API key goes to Cove and that server only.
 
 ## Metadata servers
 
@@ -511,7 +512,8 @@ matches, err = c.FetchMetadataServerVideos(ctx, endpoint, []string{uuid})
 ```
 
 Cove queries its own configured servers (stash-boxes) with its own keys; the
-client never sees a key. Matches carry the entry's `Duration` and
+client never sees a key. A search with no `Term` matches the video's
+fingerprints (md5, phash). Matches carry the entry's `Duration` and
 `Fingerprints`, each with the duration of the file it came from. A lookup by
 id leaves out ids the server does not have. With no server configured a
 search returns nothing and a lookup is a 500; a server Cove cannot reach is a

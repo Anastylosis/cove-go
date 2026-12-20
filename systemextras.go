@@ -39,10 +39,8 @@ func (c *Client) configSecrets(cfg Config, err error) (Config, error) {
 	return cfg, err
 }
 
-// SaveConfig writes cfg, all of it, and returns the configuration as saved.
-// Read it with [Client.Config], change what you mean to, and save it back:
-// a field left out is reset. Update settings are not saved here; Cove keeps
-// them apart.
+// SaveConfig writes the whole configuration and returns it as saved; a field
+// left out is reset, so start from [Client.Config].
 func (c *Client) SaveConfig(ctx context.Context, cfg Config) (Config, error) {
 	if len(cfg) == 0 {
 		return nil, errors.New("cove: an empty configuration would reset everything")

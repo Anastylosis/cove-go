@@ -168,10 +168,8 @@ func (o ExportOptions) MarshalJSON() ([]byte, error) {
 	})
 }
 
-// StartExport writes the library's metadata to a JSON file on the server in
-// a background job and returns its id. The file goes to export/ in Cove's
-// generated folder, named cove-export-<UTC yyyyMMdd_HHmmss>.json; the job
-// does not say which, so look with [Client.Browse].
+// StartExport writes the library's metadata to a JSON file in export/ under
+// Cove's generated folder, in a background job, and returns its id.
 func (c *Client) StartExport(ctx context.Context, o ExportOptions) (string, error) {
 	return c.startJob(ctx, "/api/metadata/export", o)
 }
@@ -187,9 +185,8 @@ func (c *Client) StartImport(ctx context.Context, path string, overwrite bool) (
 }
 
 // StartFingerprintSync copies fingerprints from another server's GraphQL
-// endpoint (a Stash, by default http://localhost:3000/graphql from Cove's
-// side) onto matching files, in a background job, and returns its id.
-// apiKey, if set, goes to that server and is never logged here.
+// endpoint (a Stash) onto matching files, in a background job, and returns
+// its id.
 func (c *Client) StartFingerprintSync(ctx context.Context, sourceURL, apiKey string) (string, error) {
 	return c.startJob(ctx, "/api/metadata/sync-fingerprints", map[string]any{"sourceUrl": nullable(sourceURL), "apiKey": nullable(apiKey)})
 }
