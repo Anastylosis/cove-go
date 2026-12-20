@@ -324,10 +324,41 @@ jobID, err := c.RescanVideo(ctx, videoID)
 _, err = c.WaitJob(ctx, jobID, time.Second)
 ```
 
+## Creating videos, totals and covers
+
+```go
+v, err := c.CreateVideoFromFile(ctx, "/media/new/clip.mp4") // imports at once, no scan
+v, err = c.CreateVideo(ctx, cove.VideoCreate{Title: "Placeholder"})
+totals, err := c.VideoTotals(ctx, cove.VideoFilter{PathIncludes: "/media/x/"}) // count, seconds, bytes
+ids, err := c.FindVideoIDs(ctx, filter)                       // every match, one request
+jobID, err := c.DeleteVideos(ctx, ids, cove.VideoDeletion{Files: true, Generated: true})
+```
+
+`CreateVideoFromFile` takes a path as Cove sees it (inside its container)
+and answers 400 for one it cannot see. `CreateVideo` makes a record with no
+file, or, with `ParentVideoID` and clip times, a sub-video. `DeleteVideos`
+runs as a job; `VideoDeletion` also tells `DeleteVideo` whether files and
+generated images go too.
+
+```go
+cmp, err := c.CompareVideoCover(ctx, id, scrapedImageURL)
+if err == nil && cmp.Verdict == "upgrade" {
+    // the same picture, larger
+}
+at := 12.0
+err = c.SetVideoCoverFromFrame(ctx, id, &at)  // replaces an uploaded cover
+err = c.GenerateVideoScreenshot(ctx, id, &at) // the generated thumbnail only
+```
+
+A comparison is `same`, `upgrade`, `differs`, or `unavailable` when Cove
+could not fetch or read an image. Setting the cover from a frame deletes an
+uploaded one for good, like `SetVideoCover`, and gives `ErrConflict` if the
+cover changed meanwhile.
+
 ## Deleting, merging and splitting videos
 
 ```go
-err := c.DeleteVideo(ctx, id, true) // false keeps the files; a scan re-imports them
+err := c.DeleteVideo(ctx, id, cove.VideoDeletion{Files: true}) // without Files a scan re-imports them
 merged, err := c.MergeVideos(ctx, targetID, []int{sourceID}, cove.MergeOptions{})
 err = c.SetPrimaryFile(ctx, videoID, fileID, currentPrimaryFileID)
 newVideoID, err := c.SplitFile(ctx, videoID, fileID)

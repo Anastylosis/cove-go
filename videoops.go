@@ -8,16 +8,43 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
 )
 
-// DeleteVideo deletes a video. With deleteFile the files go from disk too,
-// shortly after Cove answers; without it they stay and a later scan imports
-// them again as new videos. This is the way to delete a video's last file
+// VideoDeletion says what goes with a deleted video besides the record.
+type VideoDeletion struct {
+	// Files deletes the video's files from disk, shortly after Cove answers;
+	// without it they stay and a later scan imports them again.
+	Files bool `json:"deleteFiles,omitempty"`
+	// Generated deletes what Cove generated for it (previews, sprites, …).
+	Generated bool `json:"deleteGenerated,omitempty"`
+}
+
+// DeleteVideo deletes a video. This is the way to delete a video's last file
 // ([Client.DeleteFiles] refuses a primary or only file). A missing id gives
 // [ErrNotFound].
-func (c *Client) DeleteVideo(ctx context.Context, id int, deleteFile bool) error {
-	q := url.Values{"deleteFile": {fmt.Sprint(deleteFile)}}
+func (c *Client) DeleteVideo(ctx context.Context, id int, d VideoDeletion) error {
+	q := url.Values{"deleteFile": {strconv.FormatBool(d.Files)}, "deleteGenerated": {strconv.FormatBool(d.Generated)}}
 	return c.do(ctx, http.MethodDelete, fmt.Sprintf("/api/videos/%d?%s", id, q.Encode()), nil, nil)
+}
+
+// DeleteVideos deletes videos in a background job and returns its id; wait
+// for it with [Client.WaitJob].
+func (c *Client) DeleteVideos(ctx context.Context, ids []int, d VideoDeletion) (string, error) {
+	if len(ids) == 0 {
+		return "", errors.New("cove: deleting videos needs ids")
+	}
+	body, err := mergeJSON(map[string]any{"ids": ids}, d)
+	if err != nil {
+		return "", err
+	}
+	var out struct {
+		JobID string `json:"jobId"`
+	}
+	if err := c.do(ctx, http.MethodPost, "/api/videos/destroy", body, &out); err != nil {
+		return "", err
+	}
+	return out.JobID, nil
 }
 
 // File handling modes for [MergeOptions].

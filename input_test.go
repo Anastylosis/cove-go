@@ -66,6 +66,8 @@ func TestInputTypesCoverTheSpec(t *testing.T) {
 		skip   []string // set through another call, named in the reason
 	}{
 		{"VideoUpdateDto", sentKeys[VideoUpdate](t), []string{"clearFields"}}, // ClearVideoFields
+		{"VideoCreateDto", sentKeys[VideoCreate](t), nil},
+		{"BatchDeleteDto", sentKeys[VideoDeletion](t), []string{"ids"}}, // the ids argument
 		{"TagCreateDto", sentKeys[TagCreate](t), nil},
 		{"TagUpdateDto", sentKeys[TagUpdate](t), []string{"clearFields"}}, // ClearTagFields
 		{"PerformerCreateDto", sentKeys[PerformerCreate](t), nil},

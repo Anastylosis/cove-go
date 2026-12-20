@@ -152,16 +152,16 @@ func TestFindTexts(t *testing.T) {
 func TestDeleteVideo(t *testing.T) {
 	ctx := context.Background()
 	c, got := replier(t, 204, ``)
-	if err := c.DeleteVideo(ctx, 5, true); err != nil {
+	if err := c.DeleteVideo(ctx, 5, VideoDeletion{Files: true}); err != nil {
 		t.Fatal(err)
 	}
-	if err := c.DeleteVideo(ctx, 5, false); err != nil {
+	if err := c.DeleteVideo(ctx, 5, VideoDeletion{Generated: true}); err != nil {
 		t.Fatal(err)
 	}
-	wantReq(t, *got, 0, "DELETE", "/api/videos/5?deleteFile=true", "")
-	wantReq(t, *got, 1, "DELETE", "/api/videos/5?deleteFile=false", "")
+	wantReq(t, *got, 0, "DELETE", "/api/videos/5?deleteFile=true&deleteGenerated=false", "")
+	wantReq(t, *got, 1, "DELETE", "/api/videos/5?deleteFile=false&deleteGenerated=true", "")
 	c, _ = replier(t, 404, `{"title":"Not Found"}`)
-	if err := c.DeleteVideo(ctx, 5, true); !errors.Is(err, ErrNotFound) {
+	if err := c.DeleteVideo(ctx, 5, VideoDeletion{Files: true}); !errors.Is(err, ErrNotFound) {
 		t.Errorf("missing = %v", err)
 	}
 }

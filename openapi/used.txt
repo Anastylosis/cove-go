@@ -62,6 +62,14 @@ DELETE /api/videos/{id}/like/history
 POST /api/videos/{id}/like/reset
 POST /api/videos/{id}/activity/reset
 GET /api/videos/{id}/history
+POST /api/videos
+POST /api/videos/from-file
+POST /api/videos/destroy
+POST /api/videos/aggregate
+POST /api/videos/find-ids
+POST /api/videos/{id}/cover-comparison
+POST /api/videos/{id}/cover/from-frame
+POST /api/videos/{id}/generate-screenshot
 GET /api/system/stats
 GET /api/system/config
 GET /api/metadata/library-folders

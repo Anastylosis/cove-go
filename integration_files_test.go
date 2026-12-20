@@ -67,7 +67,7 @@ func (s *scratch) forget() {
 	ctx := context.Background()
 	vs, _ := s.c.FindAllVideos(ctx, VideoFilter{PathIncludes: s.box + "/"}, nil)
 	for _, v := range vs {
-		_ = s.c.DeleteVideo(ctx, v.ID, true)
+		_ = s.c.DeleteVideo(ctx, v.ID, VideoDeletion{Files: true})
 	}
 	ts, _ := s.c.FindTextsByPath(ctx, s.box+"/")
 	for _, tx := range ts {
@@ -255,12 +255,12 @@ func itRemoteIDsAndDeletes(t *testing.T, s *scratch, host string, aID, cID int) 
 	}
 
 	// Delete a whole video, bytes included.
-	noErr(t, c.DeleteVideo(ctx, aID, true))
+	noErr(t, c.DeleteVideo(ctx, aID, VideoDeletion{Files: true}))
 	goneFromDisk(t, filepath.Join(host, "a.mp4"))
-	if err := c.DeleteVideo(ctx, aID, true); !errors.Is(err, ErrNotFound) {
+	if err := c.DeleteVideo(ctx, aID, VideoDeletion{Files: true}); !errors.Is(err, ErrNotFound) {
 		t.Errorf("deleting twice = %v, want ErrNotFound", err)
 	}
-	noErr(t, c.DeleteVideo(ctx, cID, false)) // leaves c.mp4 on disk
+	noErr(t, c.DeleteVideo(ctx, cID, VideoDeletion{})) // leaves c.mp4 on disk
 	if _, err := os.Stat(filepath.Join(host, "c.mp4")); err != nil {
 		t.Errorf("deleteFile=false removed the file: %v", err)
 	}
@@ -488,5 +488,52 @@ func itDuplicates(t *testing.T, c *Client, box string, cvID int) {
 	}
 	if _, err := c.DuplicateSearchInfo(ctx, srch.SearchID); !errors.Is(err, ErrNotFound) {
 		t.Errorf("deleted search = %v, want ErrNotFound", err)
+	}
+}
+
+func TestIntegrationVideoCreateAndCovers(t *testing.T) {
+	ctx := context.Background()
+	s := newScratch(t)
+	c := s.c
+	host, box := s.dir("create")
+	s.clip(host, "from-file.mp4")
+	v := must(c.CreateVideoFromFile(ctx, box+"/from-file.mp4"))(t)
+	if v.PrimaryFile() == nil || v.PrimaryFile().Path != box+"/from-file.mp4" {
+		t.Fatalf("imported video = %+v", v)
+	}
+	if _, err := c.CreateVideoFromFile(ctx, box+"/missing.mp4"); err == nil {
+		t.Error("importing a missing file succeeded")
+	}
+
+	tot := must(c.VideoTotals(ctx, VideoFilter{PathIncludes: box + "/"}))(t)
+	ids := must(c.FindVideoIDs(ctx, VideoFilter{PathIncludes: box + "/"}))(t)
+	if tot.Count != 1 || tot.FileSize <= 0 || tot.DurationSec <= 0 || len(ids) != 1 || ids[0] != v.ID {
+		t.Errorf("totals %+v, ids %v", tot, ids)
+	}
+
+	at := 2.0
+	noErr(t, c.GenerateVideoScreenshot(ctx, v.ID, &at))
+	noErr(t, c.SetVideoCoverFromFrame(ctx, v.ID, &at))
+	if got := must(c.GetVideo(ctx, v.ID))(t); got.ImagePath == nil {
+		t.Error("no cover after SetVideoCoverFromFrame")
+	}
+	noErr(t, c.DeleteVideoCover(ctx, v.ID))
+	cmp := must(c.CompareVideoCover(ctx, v.ID, "https://img.invalid/cover.jpg"))(t)
+	if cmp.Verdict != "unavailable" {
+		t.Errorf("comparison with an unreachable image = %+v", cmp)
+	}
+
+	bare := must(c.CreateVideo(ctx, VideoCreate{Title: "cove-go-it bare", Organized: true}))(t)
+	if bare.Title == nil || *bare.Title != "cove-go-it bare" || !bare.Organized || len(bare.Files) != 0 {
+		t.Errorf("created video = %+v", bare)
+	}
+	job := must(c.DeleteVideos(ctx, []int{bare.ID, v.ID}, VideoDeletion{Files: true, Generated: true}))(t)
+	if _, err := c.WaitJob(ctx, job, pollEvery); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []int{bare.ID, v.ID} {
+		if _, err := c.GetVideo(ctx, id); !errors.Is(err, ErrNotFound) {
+			t.Errorf("deleted video %d = %v", id, err)
+		}
 	}
 }

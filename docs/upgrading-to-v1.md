@@ -92,3 +92,17 @@ ms, err = c.FetchMetadataServerVideos(ctx, endpoint, ids)
 The old name read as a search of the library; it fetches entries from the
 metadata server. Tags, performers and studios have the same call, and their
 own entry types (`MetadataServerTag`, …).
+
+### `DeleteVideo` takes a `VideoDeletion`
+
+```go
+// v0.3
+err = c.DeleteVideo(ctx, id, true)
+err = c.DeleteVideo(ctx, id, false)
+// v0.4
+err = c.DeleteVideo(ctx, id, cove.VideoDeletion{Files: true})
+err = c.DeleteVideo(ctx, id, cove.VideoDeletion{})
+```
+
+It can now also delete what Cove generated for the video (`Generated`), and
+`DeleteVideos` takes the same options for many.
