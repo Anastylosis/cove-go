@@ -61,9 +61,9 @@ func (e *JobError) Error() string {
 	return fmt.Sprintf("cove: job %s (%s) %s: %s", e.Job.ID, e.Job.Type, e.Job.Status, msg)
 }
 
-// Job returns one job, running or finished; a job Cove has forgotten gives
+// GetJob returns one job, running or finished; a job Cove has forgotten gives
 // [ErrNotFound].
-func (c *Client) Job(ctx context.Context, id string) (*Job, error) {
+func (c *Client) GetJob(ctx context.Context, id string) (*Job, error) {
 	var j Job
 	if err := c.do(ctx, http.MethodGet, "/api/jobs/"+url.PathEscape(id), nil, &j); err != nil {
 		return nil, err
@@ -85,7 +85,7 @@ func (c *Client) WaitJob(ctx context.Context, id string, poll time.Duration) (*J
 	t := time.NewTicker(poll)
 	defer t.Stop()
 	for {
-		j, err := c.Job(ctx, id)
+		j, err := c.GetJob(ctx, id)
 		if err != nil {
 			return nil, err
 		}
@@ -191,9 +191,9 @@ func (c *Client) StartGenerate(ctx context.Context, o GenerateOptions) (string, 
 	return c.startJob(ctx, "/api/metadata/generate", o)
 }
 
-// StartMissingPhashes computes the phash of every video that has none and
+// StartMissingVideoPhashes computes the phash of every video that has none and
 // returns the job id; the job ends at once when nothing is missing.
-func (c *Client) StartMissingPhashes(ctx context.Context) (string, error) {
+func (c *Client) StartMissingVideoPhashes(ctx context.Context) (string, error) {
 	return c.startJob(ctx, "/api/jobs/generate-video-phashes", nil)
 }
 

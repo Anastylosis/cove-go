@@ -43,9 +43,9 @@ func (c *Client) GetStudio(ctx context.Context, id int) (*Studio, error) {
 	return &s, nil
 }
 
-// TagLookup returns every tag's name by id, in one request. Video lists
+// TagNames returns every tag's name by id, in one request. Video lists
 // carry only tag ids; see [Video.TagNames].
-func (c *Client) TagLookup(ctx context.Context) (map[int]string, error) {
+func (c *Client) TagNames(ctx context.Context) (map[int]string, error) {
 	var tags []Tag
 	if err := c.do(ctx, http.MethodGet, "/api/tags/lookup", nil, &tags); err != nil {
 		return nil, err

@@ -18,8 +18,8 @@ const (
 	MatchPhash = "phash"
 )
 
-// DuplicateSearch is the request for [Client.StartDuplicateSearch].
-type DuplicateSearch struct {
+// DuplicateSearchOptions is the request for [Client.StartDuplicateSearch].
+type DuplicateSearchOptions struct {
 	// MatchType is [MatchFingerprint] or [MatchPhash]. Cove treats an unknown
 	// one as fingerprint, so anything else is refused.
 	MatchType string `json:"matchType"`
@@ -62,7 +62,7 @@ type DuplicateSearchStarted struct {
 // StartDuplicateSearch starts a background search. Wait for JobID with
 // [Client.WaitJob], then read [Client.DuplicateGroups]. Cove keeps a search
 // for seven days; [Client.DeleteDuplicateSearch] drops it sooner.
-func (c *Client) StartDuplicateSearch(ctx context.Context, s DuplicateSearch) (*DuplicateSearchStarted, error) {
+func (c *Client) StartDuplicateSearch(ctx context.Context, s DuplicateSearchOptions) (*DuplicateSearchStarted, error) {
 	if s.MatchType != MatchFingerprint && s.MatchType != MatchPhash {
 		return nil, fmt.Errorf("cove: unknown duplicate match type %q", s.MatchType)
 	}
@@ -108,8 +108,8 @@ func (g DuplicateGroup) VideoIDs() []int {
 	return ids
 }
 
-// DuplicateSearchInfo is the state of a search.
-type DuplicateSearchInfo struct {
+// DuplicateSearch is the state of a search.
+type DuplicateSearch struct {
 	ID                  string               `json:"id"`
 	JobID               *string              `json:"jobId"`
 	MatchType           string               `json:"matchType"`
@@ -145,13 +145,13 @@ type DuplicateGroupCounts struct {
 	Failed     int `json:"failed"`
 }
 
-// DuplicateSearchInfo returns a search's state; an expired or unknown id gives
+// GetDuplicateSearch returns a search's state; an expired or unknown id gives
 // [ErrNotFound].
-func (c *Client) DuplicateSearchInfo(ctx context.Context, searchID string) (*DuplicateSearchInfo, error) {
+func (c *Client) GetDuplicateSearch(ctx context.Context, searchID string) (*DuplicateSearch, error) {
 	if searchID == "" {
 		return nil, errors.New("cove: empty search id")
 	}
-	var out DuplicateSearchInfo
+	var out DuplicateSearch
 	if err := c.do(ctx, http.MethodGet, "/api/videos/duplicate-searches/"+url.PathEscape(searchID), nil, &out); err != nil {
 		return nil, err
 	}

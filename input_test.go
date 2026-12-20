@@ -84,7 +84,7 @@ func TestInputTypesCoverTheSpec(t *testing.T) {
 		{"VideoMergeDto", sentKeys[mergeRequest](t), nil},
 		{"VideoMergeFileHandlingDto", sentKeys[mergeFiles](t), nil},
 		{"VideoMergeMetadataDto", sentKeys[MergeMetadata](t), nil},
-		{"DuplicateSearchStartRequest", sentKeys[DuplicateSearch](t), nil},
+		{"DuplicateSearchStartRequest", sentKeys[DuplicateSearchOptions](t), nil},
 		{"DuplicateKeeperRule", sentKeys[KeeperRule](t), nil},
 		{"DuplicateAutoSelectRequest", sentKeys[KeeperSelection](t), nil},
 		{"DuplicateResolveRequest", sentKeys[DuplicateResolution](t), nil},

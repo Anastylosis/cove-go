@@ -190,7 +190,7 @@ fingerprints, and their `Tags` is empty: only `TagIDs` is filled.
 ### Tag names on a list
 
 ```go
-names, err := c.TagLookup(ctx) // every tag, one request
+names, err := c.TagNames(ctx) // every tag, one request
 for _, v := range all {
     fmt.Println(v.TagNames(names))
 }
@@ -391,7 +391,7 @@ files without changing its `updatedAt`.
 ## Duplicate search
 
 ```go
-st, err := c.StartDuplicateSearch(ctx, cove.DuplicateSearch{MatchType: cove.MatchPhash, Distance: 4})
+st, err := c.StartDuplicateSearch(ctx, cove.DuplicateSearchOptions{MatchType: cove.MatchPhash, Distance: 4})
 _, err = c.WaitJob(ctx, st.JobID, time.Second)
 groups, err := c.DuplicateGroups(ctx, st.SearchID)
 for _, g := range groups { ids := g.VideoIDs() }
@@ -407,7 +407,7 @@ always sent: 0 means the same length. Searches expire after seven days;
 ### Choosing keepers and resolving
 
 ```go
-st, err := c.StartDuplicateSearch(ctx, cove.DuplicateSearch{
+st, err := c.StartDuplicateSearch(ctx, cove.DuplicateSearchOptions{
     MatchType:   cove.MatchPhash,
     KeeperRules: []cove.KeeperRule{{Type: "path", Values: []string{"/media/best/"}}, {Type: "resolution"}},
 })
@@ -446,7 +446,7 @@ video list, where Cove would work on the whole library. `StartIdentify`
 refuses a source (`IdentifyOptions.Sources`, metadata server endpoints) Cove
 is not configured with, which Cove itself would skip silently; a completed
 identify job may still have identified nothing, so read `Job.SubTask` or
-`Job.UnitsSucceeded`. `StartMissingPhashes`
+`Job.UnitsSucceeded`. `StartMissingVideoPhashes`
 hashes every video that has none (and returns a job that ends at once if there
 is nothing to do). `WaitJob` polls until the job stops or `ctx` ends; ending
 the context does not cancel the job. A scan defers files modified in the last

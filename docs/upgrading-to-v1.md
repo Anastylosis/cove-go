@@ -135,3 +135,24 @@ var started *time.Time = job.StartedAt
 they lacked. `ScanOptions` no longer sends switches left false, which Cove
 reads the same way. `GenerateOptions` accepts image, audio and text ids and
 paths as its scope, and still refuses none.
+
+### Renames for consistency
+
+| v0.3 | v0.4 |
+|---|---|
+| `c.TagLookup(ctx)` | `c.TagNames(ctx)` |
+| `c.Job(ctx, id)` | `c.GetJob(ctx, id)` |
+| `c.DuplicateSearchInfo(ctx, id)` | `c.GetDuplicateSearch(ctx, id)` |
+| `cove.DuplicateSearchInfo` (a search's state) | `cove.DuplicateSearch` |
+| `cove.DuplicateSearch` (the request) | `cove.DuplicateSearchOptions` |
+| `c.StartMissingPhashes(ctx)` | `c.StartMissingVideoPhashes(ctx)` |
+
+A lookup by id is `GetX`, and a call is named for what it returns. One of
+these still compiles after the bump with a different meaning: a
+`cove.DuplicateSearch{…}` literal now builds the state type, not the
+request, and fails only where it is passed to `StartDuplicateSearch`. Find
+the old names with:
+
+```sh
+grep -rnwE 'TagLookup|DuplicateSearchInfo|StartMissingPhashes|DuplicateSearch\{' --include='*.go' .
+```

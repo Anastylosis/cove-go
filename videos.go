@@ -148,7 +148,7 @@ func (v *Video) PrimaryFile() *VideoFile {
 func (v *Video) HasRemoteID() bool { return len(v.RemoteIDs) > 0 }
 
 // TagNames returns the names of the video's tags. List results carry only
-// TagIDs, so names come from lookup ([Client.TagLookup]); an ID missing from
+// TagIDs, so names come from lookup ([Client.TagNames]); an ID missing from
 // it is skipped.
 func (v *Video) TagNames(lookup map[int]string) []string {
 	if len(v.Tags) > 0 {

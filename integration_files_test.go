@@ -400,7 +400,7 @@ func TestIntegrationSystem(t *testing.T) {
 	if _, err := c.LibraryFolders(ctx, roots[0].Path); err != nil {
 		t.Error(err)
 	}
-	if _, err := c.Job(ctx, "no-such-job"); !errors.Is(err, ErrNotFound) {
+	if _, err := c.GetJob(ctx, "no-such-job"); !errors.Is(err, ErrNotFound) {
 		t.Errorf("unknown job = %v, want ErrNotFound", err)
 	}
 	if ms, err := c.MetadataServers(ctx); err != nil {
@@ -422,7 +422,7 @@ func TestIntegrationSystem(t *testing.T) {
 func TestIntegrationMissingPhashes(t *testing.T) {
 	ctx := context.Background()
 	c := writeClient(t)
-	j := must(c.StartMissingPhashes(ctx))(t)
+	j := must(c.StartMissingVideoPhashes(ctx))(t)
 	if _, err := c.WaitJob(ctx, j, pollEvery); err != nil {
 		t.Error(err)
 	}
@@ -471,7 +471,7 @@ func TestIntegrationLogin(t *testing.T) {
 func itDuplicates(t *testing.T, c *Client, box string, cvID int) {
 	ctx := context.Background()
 	// Duplicates: the clips differ in bytes but not in frames.
-	srch := must(c.StartDuplicateSearch(ctx, DuplicateSearch{MatchType: MatchPhash, IncludePaths: []string{box}}))(t)
+	srch := must(c.StartDuplicateSearch(ctx, DuplicateSearchOptions{MatchType: MatchPhash, IncludePaths: []string{box}}))(t)
 	t.Cleanup(func() { _ = c.DeleteDuplicateSearch(ctx, srch.SearchID) })
 	if _, err := c.WaitJob(ctx, srch.JobID, pollEvery); err != nil {
 		t.Fatal(err)
@@ -480,13 +480,13 @@ func itDuplicates(t *testing.T, c *Client, box string, cvID int) {
 	if len(groups) != 1 || len(groups[0].Videos) != 3 || !slices.Contains(groups[0].VideoIDs(), cvID) {
 		t.Errorf("phash groups = %+v", groups)
 	}
-	if info := must(c.DuplicateSearchInfo(ctx, srch.SearchID))(t); info.GroupCount != 1 || info.Status != "completed" {
+	if info := must(c.GetDuplicateSearch(ctx, srch.SearchID))(t); info.GroupCount != 1 || info.Status != "completed" {
 		t.Errorf("search info = %+v", info)
 	}
 	if err := c.DeleteDuplicateSearch(ctx, srch.SearchID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := c.DuplicateSearchInfo(ctx, srch.SearchID); !errors.Is(err, ErrNotFound) {
+	if _, err := c.GetDuplicateSearch(ctx, srch.SearchID); !errors.Is(err, ErrNotFound) {
 		t.Errorf("deleted search = %v, want ErrNotFound", err)
 	}
 }
@@ -548,7 +548,7 @@ func TestIntegrationDuplicateWorkflow(t *testing.T) {
 	s.scan(ctx, box)
 	keep, lose := s.video(ctx, box+"/keep.mp4"), s.video(ctx, box+"/lose.mp4")
 
-	srch := must(c.StartDuplicateSearch(ctx, DuplicateSearch{MatchType: MatchPhash, IncludePaths: []string{box},
+	srch := must(c.StartDuplicateSearch(ctx, DuplicateSearchOptions{MatchType: MatchPhash, IncludePaths: []string{box},
 		KeeperRules: []KeeperRule{{Type: "path", Values: []string{"/keep."}}}}))(t)
 	t.Cleanup(func() { _ = c.DeleteDuplicateSearch(context.Background(), srch.SearchID) })
 	if _, err := c.WaitJob(ctx, srch.JobID, pollEvery); err != nil {
@@ -576,7 +576,7 @@ func TestIntegrationDuplicateWorkflow(t *testing.T) {
 		t.Errorf("select keepers = %d, %d, %v", updated, changed, err)
 	}
 	noErr(t, c.IgnoreDuplicateGroup(ctx, srch.SearchID, g.ID))
-	if info := must(c.DuplicateSearchInfo(ctx, srch.SearchID))(t); info.Counts.Ignored != 1 {
+	if info := must(c.GetDuplicateSearch(ctx, srch.SearchID))(t); info.Counts.Ignored != 1 {
 		t.Errorf("after ignoring counts = %+v", info.Counts)
 	}
 	noErr(t, c.RestoreDuplicateGroup(ctx, srch.SearchID, g.ID))
@@ -594,7 +594,7 @@ func TestIntegrationDuplicateWorkflow(t *testing.T) {
 	if _, err := c.GetVideo(ctx, keep.ID); err != nil {
 		t.Errorf("kept video: %v", err)
 	}
-	if info := must(c.DuplicateSearchInfo(ctx, srch.SearchID))(t); info.Counts.Resolved != 1 || info.RemovedVideoCount != 1 {
+	if info := must(c.GetDuplicateSearch(ctx, srch.SearchID))(t); info.Counts.Resolved != 1 || info.RemovedVideoCount != 1 {
 		t.Errorf("after resolving = %+v", info)
 	}
 }

@@ -277,18 +277,18 @@ func TestVideoUpdateLists(t *testing.T) {
 func TestDuplicateSearch(t *testing.T) {
 	ctx := context.Background()
 	c, got := replier(t, 200, `{"searchId":"6f1c2a9e-3b4d-4e5f-8a7b-0c1d2e3f4a5b","jobId":"j-1","candidateCount":0}`)
-	st, err := c.StartDuplicateSearch(ctx, DuplicateSearch{MatchType: MatchPhash, Distance: 4, DurationDiff: 5, IncludePaths: []string{"/m"}})
+	st, err := c.StartDuplicateSearch(ctx, DuplicateSearchOptions{MatchType: MatchPhash, Distance: 4, DurationDiff: 5, IncludePaths: []string{"/m"}})
 	if err != nil || st.SearchID != "6f1c2a9e-3b4d-4e5f-8a7b-0c1d2e3f4a5b" || st.JobID != "j-1" {
 		t.Fatal(st, err)
 	}
 	wantReq(t, *got, 0, "POST", "/api/videos/duplicate-searches", `{"matchType":"phash","distance":4,"durationDiff":5,"includePaths":["/m"]}`)
 	n := len(*got)
-	if _, err := c.StartDuplicateSearch(ctx, DuplicateSearch{MatchType: "oshash"}); err == nil || len(*got) != n {
+	if _, err := c.StartDuplicateSearch(ctx, DuplicateSearchOptions{MatchType: "oshash"}); err == nil || len(*got) != n {
 		t.Error("unknown match type was sent")
 	}
 
 	c, got = replier(t, 200, `{"id":"6f1c2a9e-3b4d-4e5f-8a7b-0c1d2e3f4a5b","status":"completed","groupCount":2,"videoCount":4,"reclaimableBytes":99}`)
-	info, err := c.DuplicateSearchInfo(ctx, "6f1c2a9e-3b4d-4e5f-8a7b-0c1d2e3f4a5b")
+	info, err := c.GetDuplicateSearch(ctx, "6f1c2a9e-3b4d-4e5f-8a7b-0c1d2e3f4a5b")
 	if err != nil || info.GroupCount != 2 || info.ReclaimableBytes != 99 {
 		t.Fatal(info, err)
 	}
@@ -297,7 +297,7 @@ func TestDuplicateSearch(t *testing.T) {
 	}
 	wantReq(t, *got, 0, "GET", "/api/videos/duplicate-searches/6f1c2a9e-3b4d-4e5f-8a7b-0c1d2e3f4a5b", "")
 	wantReq(t, *got, 1, "DELETE", "/api/videos/duplicate-searches/6f1c2a9e-3b4d-4e5f-8a7b-0c1d2e3f4a5b", "")
-	if _, err := c.DuplicateSearchInfo(ctx, ""); err == nil {
+	if _, err := c.GetDuplicateSearch(ctx, ""); err == nil {
 		t.Error("empty search id accepted")
 	}
 }
@@ -386,7 +386,7 @@ func TestStartJobs(t *testing.T) {
 		func() (string, error) {
 			return c.StartGenerate(ctx, GenerateOptions{VideoIDs: []int{1, 2}, Phashes: true})
 		},
-		func() (string, error) { return c.StartMissingPhashes(ctx) },
+		func() (string, error) { return c.StartMissingVideoPhashes(ctx) },
 		func() (string, error) { return c.StartIdentify(ctx, IdentifyOptions{VideoIDs: []int{4}}) },
 	} {
 		if id, err := call(); err != nil || id != "j9" {

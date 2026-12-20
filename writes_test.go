@@ -186,9 +186,9 @@ func TestEntityByIDRequests(t *testing.T) {
 
 func TestTagLookup(t *testing.T) {
 	c, got := replier(t, 200, `[{"id":1,"name":"a"},{"id":2,"name":"b"}]`)
-	m, err := c.TagLookup(context.Background())
+	m, err := c.TagNames(context.Background())
 	if err != nil || len(m) != 2 || m[2] != "b" {
-		t.Errorf("TagLookup = %v, %v", m, err)
+		t.Errorf("TagNames = %v, %v", m, err)
 	}
 	wantReq(t, *got, 0, "GET", "/api/tags/lookup", "")
 }

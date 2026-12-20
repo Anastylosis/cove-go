@@ -55,7 +55,7 @@ func TestFindAllStudios(t *testing.T) {
 
 func TestDuplicateSearchSendsZeroDurationDiff(t *testing.T) {
 	c, got := replier(t, 200, `{"searchId":"s","jobId":"j"}`)
-	if _, err := c.StartDuplicateSearch(context.Background(), DuplicateSearch{MatchType: MatchPhash}); err != nil {
+	if _, err := c.StartDuplicateSearch(context.Background(), DuplicateSearchOptions{MatchType: MatchPhash}); err != nil {
 		t.Fatal(err)
 	}
 	wantReq(t, *got, 0, "POST", "/api/videos/duplicate-searches", `{"matchType":"phash","distance":0,"durationDiff":0}`)
@@ -89,7 +89,7 @@ func TestStartIdentifyChecksSources(t *testing.T) {
 
 func TestJobUnits(t *testing.T) {
 	c, _ := replier(t, 200, `{"id":"j","status":"completed","subTask":"Identified 1 of 2 videos, 1 unmatched.","unitsTotal":2,"unitsSucceeded":1,"unitsSkipped":1}`)
-	j, err := c.Job(context.Background(), "j")
+	j, err := c.GetJob(context.Background(), "j")
 	if err != nil || j.UnitsTotal != 2 || j.UnitsSucceeded != 1 || j.UnitsSkipped != 1 {
 		t.Fatalf("job = %+v, %v", j, err)
 	}

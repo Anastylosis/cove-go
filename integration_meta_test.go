@@ -56,7 +56,7 @@ func TestIntegrationListAll(t *testing.T) {
 func TestIntegrationStrictDurationSearch(t *testing.T) {
 	ctx := context.Background()
 	c := writeClient(t)
-	started := must(c.StartDuplicateSearch(ctx, DuplicateSearch{MatchType: MatchPhash}))(t)
+	started := must(c.StartDuplicateSearch(ctx, DuplicateSearchOptions{MatchType: MatchPhash}))(t)
 	t.Cleanup(func() { _ = c.DeleteDuplicateSearch(context.Background(), started.SearchID) })
 	wctx, cancel := context.WithTimeout(ctx, time.Minute)
 	defer cancel()

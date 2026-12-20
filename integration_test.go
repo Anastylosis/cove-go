@@ -164,7 +164,7 @@ func TestIntegrationFindAllVideos(t *testing.T) {
 			t.Errorf("PathIncludes matched %s", v.PrimaryFile().Path)
 		}
 	}
-	if _, err := c.TagLookup(ctx); err != nil {
+	if _, err := c.TagNames(ctx); err != nil {
 		t.Error(err)
 	}
 }
@@ -264,9 +264,9 @@ func TestIntegrationEntityLookups(t *testing.T) {
 	if tg, err := c.GetTag(ctx, tagID); err != nil || tg.Aliases[0] != "cove-go-it-tag-alias" {
 		t.Errorf("GetTag = %+v, %v", tg, err)
 	}
-	lookup, err := c.TagLookup(ctx)
+	lookup, err := c.TagNames(ctx)
 	if err != nil || lookup[tagID] != "cove-go-it Tag" {
-		t.Errorf("TagLookup[%d] = %q, %v", tagID, lookup[tagID], err)
+		t.Errorf("TagNames[%d] = %q, %v", tagID, lookup[tagID], err)
 	}
 	err = c.do(ctx, http.MethodPost, "/api/studios", StudioCreate{Name: "COVE-GO-IT STUDIO"}, nil)
 	var he *HTTPError
