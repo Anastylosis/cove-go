@@ -142,12 +142,20 @@ func (c *Client) FetchMetadataServerStudios(ctx context.Context, endpoint string
 	return out, c.fetchRemote(ctx, "studios", endpoint, ids, &out)
 }
 
-// ImportTagFromMetadataServer fills the tag from the entry remoteID on
-// endpoint and links it, and returns the tag as saved.
-func (c *Client) ImportTagFromMetadataServer(ctx context.Context, id int, endpoint, remoteID string) (*Tag, error) {
+// TagImport says which metadata-server entry
+// [Client.ImportTagFromMetadataServer] takes.
+type TagImport struct {
+	Endpoint string `json:"endpoint"`
+	RemoteID string `json:"tagId"`
+	// AlsoOn links the same tag's entries on other servers.
+	AlsoOn []MatchServerRecord `json:"alsoOn,omitempty"`
+}
+
+// ImportTagFromMetadataServer fills the tag from a metadata-server entry and
+// links it, and returns the tag as saved.
+func (c *Client) ImportTagFromMetadataServer(ctx context.Context, id int, imp TagImport) (*Tag, error) {
 	var t Tag
-	body := map[string]string{"endpoint": endpoint, "tagId": remoteID}
-	if err := c.importRemote(ctx, "tags", id, endpoint, remoteID, body, &t); err != nil {
+	if err := c.importRemote(ctx, "tags", id, imp.Endpoint, imp.RemoteID, imp, &t); err != nil {
 		return nil, err
 	}
 	return &t, nil

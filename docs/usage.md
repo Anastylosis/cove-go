@@ -542,7 +542,7 @@ v, err := c.ImportVideoFromMetadataServer(ctx, videoID, cove.VideoImport{
 })
 p, err := c.ImportPerformerFromMetadataServer(ctx, id, cove.PerformerImport{Endpoint: endpoint, RemoteID: uuid})
 s, err := c.ImportStudioFromMetadataServer(ctx, id, cove.StudioImport{Endpoint: endpoint, RemoteID: uuid})
-t, err := c.ImportTagFromMetadataServer(ctx, id, endpoint, uuid)
+t, err := c.ImportTagFromMetadataServer(ctx, id, cove.TagImport{Endpoint: endpoint, RemoteID: uuid})
 ```
 
 An import fills the entity from the entry and links it (adds the remote id).
@@ -555,8 +555,8 @@ the `OnlyExisting…` switches link only what exists, and the overrides decide
 one entity at a time. A cover someone chose is kept unless
 `OverwriteExplicitCover` is set.
 
-The same entry is often on several servers. `PerformerImport.AlsoOn`,
-`StudioImport.AlsoOn` and `VideoImport.SameSceneOn` link those entries too
+The same entry is often on several servers. `TagImport.AlsoOn`,
+`PerformerImport.AlsoOn`, `StudioImport.AlsoOn` and `VideoImport.SameSceneOn` link those entries too
 (`MatchServerRecord`: endpoint and remote id). `VideoImport.ReplacesLinks`
 removes links to another scene that this entry takes the place of, since a
 video is one scene.

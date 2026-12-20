@@ -15,8 +15,11 @@ func TestMetadataServerEntityRequests(t *testing.T) {
 		method, path string
 		body         string
 	}{
-		{func() error { _, err := c.ImportTagFromMetadataServer(ctx, 1, ep, "r1"); return err },
-			"POST", "/api/tags/1/metadata-server/import", `{"endpoint":"https://box.test/graphql","tagId":"r1"}`},
+		{func() error {
+			_, err := c.ImportTagFromMetadataServer(ctx, 1, TagImport{Endpoint: ep, RemoteID: "r1", AlsoOn: []MatchServerRecord{{Endpoint: "https://other.test/graphql", RemoteID: "o1"}}})
+			return err
+		},
+			"POST", "/api/tags/1/metadata-server/import", `{"endpoint":"https://box.test/graphql","tagId":"r1","alsoOn":[{"endpoint":"https://other.test/graphql","remoteId":"o1"}]}`},
 		{func() error {
 			_, err := c.ImportPerformerFromMetadataServer(ctx, 2, PerformerImport{Endpoint: ep, RemoteID: "r2", FieldStrategies: map[string]MetadataStrategy{"name": MetadataIgnore}})
 			return err
@@ -79,7 +82,7 @@ func TestMetadataServerEntityRequests(t *testing.T) {
 	n := len(*got)
 	for _, err := range []error{
 		func() error { _, err := c.SearchTagMetadataServer(ctx, 1, MetadataSearch{Strategy: "x"}); return err }(),
-		func() error { _, err := c.ImportTagFromMetadataServer(ctx, 1, ep, ""); return err }(),
+		func() error { _, err := c.ImportTagFromMetadataServer(ctx, 1, TagImport{Endpoint: ep}); return err }(),
 		func() error { _, err := c.SubmitTagDraft(ctx, 1, ""); return err }(),
 		c.SubmitVideoFingerprints(ctx, 1, ""),
 		func() error {

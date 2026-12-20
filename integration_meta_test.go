@@ -326,7 +326,7 @@ func TestIntegrationEntityMetadataServerUnconfigured(t *testing.T) {
 	if _, err := c.FetchMetadataServerTags(ctx, ep, []string{"x"}); !errors.As(err, &he) {
 		t.Errorf("unconfigured tag fetch = %v", err)
 	}
-	if _, err := c.ImportTagFromMetadataServer(ctx, tag.ID, ep, "x"); !errors.As(err, &he) {
+	if _, err := c.ImportTagFromMetadataServer(ctx, tag.ID, TagImport{Endpoint: ep, RemoteID: "x"}); !errors.As(err, &he) {
 		t.Errorf("unconfigured tag import = %v", err)
 	}
 	if _, err := c.StartTagMetadataServerBatch(ctx, MetadataServerBatch{Endpoint: ep, IDs: []int{tag.ID}}); !errors.As(err, &he) || he.StatusCode != 400 {

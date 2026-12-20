@@ -104,6 +104,7 @@ func TestInputTypesCoverTheSpec(t *testing.T) {
 		{"ScrapedPerformerDto", sentKeys[ScrapedPerformer](t), nil},
 		{"MetadataServerPerformerImportRequestDto", sentKeys[PerformerImport](t), nil},
 		{"MetadataServerStudioImportRequestDto", sentKeys[StudioImport](t), nil},
+		{"MetadataServerTagImportRequestDto", sentKeys[TagImport](t), nil},
 		{"MetadataServerTagBatchTagRequestDto", sentKeys[MetadataServerBatch](t), nil},
 		{"MetadataServerPerformerBatchTagRequestDto", sentKeys[MetadataServerBatch](t), nil},
 		{"MetadataServerStudioBatchTagRequestDto", sentKeys[MetadataServerBatch](t), []string{"createParentStudios"}}, // the skipParents argument

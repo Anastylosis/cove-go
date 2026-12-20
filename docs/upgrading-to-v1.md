@@ -156,3 +156,15 @@ the old names with:
 ```sh
 grep -rnwE 'TagLookup|DuplicateSearchInfo|StartMissingPhashes|DuplicateSearch\{' --include='*.go' .
 ```
+
+### `ImportTagFromMetadataServer` takes a `TagImport`
+
+From v0.5.0 the tag import takes a struct, like the other imports, so it can
+carry Cove 1.9.0's `AlsoOn`:
+
+```go
+// v0.4
+t, err := c.ImportTagFromMetadataServer(ctx, id, endpoint, remoteID)
+// v0.5
+t, err := c.ImportTagFromMetadataServer(ctx, id, cove.TagImport{Endpoint: endpoint, RemoteID: remoteID})
+```
