@@ -35,6 +35,8 @@ type MetadataFingerprint struct {
 	Hash      string `json:"hash"`
 	// Duration is the length of the file the hash came from, in seconds.
 	Duration *int `json:"duration"`
+	// Submissions counts the users who submitted the hash.
+	Submissions *int `json:"submissions"`
 }
 
 // MetadataServerVideo is a video entry on a metadata server.
@@ -70,13 +72,14 @@ type MetadataServerVideo struct {
 // MetadataServerCandidate is a studio, performer or tag of a metadata-server
 // entry, and the library entity it matches, if any.
 type MetadataServerCandidate struct {
-	RemoteID       string  `json:"remoteId"`
-	Name           string  `json:"name"`
-	Disambiguation *string `json:"disambiguation"`
-	Gender         *string `json:"gender"`
-	ExistsLocally  bool    `json:"existsLocally"`
-	LocalID        *int    `json:"localId"`
-	LocalName      *string `json:"localName"`
+	RemoteID       string   `json:"remoteId"`
+	Name           string   `json:"name"`
+	Disambiguation *string  `json:"disambiguation"`
+	Gender         *string  `json:"gender"`
+	ExistsLocally  bool     `json:"existsLocally"`
+	LocalID        *int     `json:"localId"`
+	LocalName      *string  `json:"localName"`
+	Aliases        []string `json:"aliases"`
 }
 
 // MetadataSearch narrows [Client.SearchVideoMetadataServer].

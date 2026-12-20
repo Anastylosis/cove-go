@@ -34,6 +34,8 @@ type Studio struct {
 	TextCount        int       `json:"textCount"`
 	CreatedAt        time.Time `json:"createdAt"`
 	UpdatedAt        time.Time `json:"updatedAt"`
+	// ImportWarnings say what the last metadata-server import could not do.
+	ImportWarnings []string `json:"importWarnings"`
 }
 
 // StudioCreate is a new studio. Empty fields are not sent.

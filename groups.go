@@ -42,6 +42,9 @@ type Group struct {
 	SegmentCount         int            `json:"segmentCount"`
 	CreatedAt            time.Time      `json:"createdAt"`
 	UpdatedAt            time.Time      `json:"updatedAt"`
+	// OrderIndexInParent is the group's place in the group listing it as a
+	// sub-group.
+	OrderIndexInParent *int `json:"orderIndexInParent"`
 }
 
 func (g *Group) scrub() {

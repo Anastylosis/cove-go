@@ -49,6 +49,8 @@ type Performer struct {
 	LikeCount    int       `json:"likeCount"`
 	CreatedAt    time.Time `json:"createdAt"`
 	UpdatedAt    time.Time `json:"updatedAt"`
+	// ImportWarnings say what the last metadata-server import could not do.
+	ImportWarnings []string `json:"importWarnings"`
 }
 
 // Gender values Cove accepts for a performer.

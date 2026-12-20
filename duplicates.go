@@ -93,7 +93,8 @@ type DuplicateGroup struct {
 	RemovedVideos    int        `json:"removedVideoCount"`
 	RemovedBytes     int64      `json:"removedBytes"`
 	// KeptElsewhereVideoIDs are kept videos another group also holds.
-	KeptElsewhereVideoIDs []int `json:"keptElsewhereVideoIds"`
+	KeptElsewhereVideoIDs []int   `json:"keptElsewhereVideoIds"`
+	FileHandling          *string `json:"fileHandling"` // remove or attach, once queued
 }
 
 // VideoIDs returns the ids of the group's videos.
@@ -126,11 +127,14 @@ type DuplicateSearch struct {
 	RemovableVideoCount int                  `json:"removableVideoCount"`
 	RemovedBytes        int64                `json:"removedBytes"`
 	RemovedVideoCount   int                  `json:"removedVideoCount"`
-	ResolutionJobID     *string              `json:"resolutionJobId"`
-	CreatedAt           time.Time            `json:"createdAt"`
-	StartedAt           *time.Time           `json:"startedAt"`
-	CompletedAt         *time.Time           `json:"completedAt"`
-	ExpiresAt           time.Time            `json:"expiresAt"`
+	// AttachedVideoCount is the part of RemovedVideoCount merged with its
+	// files attached.
+	AttachedVideoCount int        `json:"attachedVideoCount"`
+	ResolutionJobID    *string    `json:"resolutionJobId"`
+	CreatedAt          time.Time  `json:"createdAt"`
+	StartedAt          *time.Time `json:"startedAt"`
+	CompletedAt        *time.Time `json:"completedAt"`
+	ExpiresAt          time.Time  `json:"expiresAt"`
 }
 
 // DuplicateGroupCounts counts a search's groups by state.

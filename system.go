@@ -11,6 +11,8 @@ type Status struct {
 	Version           string `json:"version"`
 	AuthEnabled       bool   `json:"authEnabled"`
 	MigrationRequired bool   `json:"migrationRequired"`
+	// SFWMode hides adult performer fields in Cove's interface.
+	SFWMode bool `json:"sfwMode"`
 }
 
 // Status reports the server's version and whether authentication is on.
@@ -33,6 +35,9 @@ type Stats struct {
 	VideoFileSize int64   `json:"videoFileSize"`
 	TotalFileSize int64   `json:"totalFileSize"`
 	VideoDuration float64 `json:"videoDuration"`
+	// EstimatedCounts names the counts that are PostgreSQL's estimate
+	// rather than exact, such as "segmentCount".
+	EstimatedCounts []string `json:"estimatedCounts"`
 }
 
 // Stats returns the library totals.

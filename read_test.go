@@ -231,3 +231,36 @@ func TestFindAllVideosKeepsPagesOnError(t *testing.T) {
 		t.Errorf("got %d videos, err %v; want the first page and an error", len(vs), err)
 	}
 }
+
+// Fields Cove 1.9.0 added to responses the client already reads.
+func TestDecodeCove19Fields(t *testing.T) {
+	var v Video
+	var p Performer
+	var s Status
+	var st Stats
+	var fp MetadataFingerprint
+	var cand MetadataServerCandidate
+	var ds DuplicateSearch
+	var g DuplicateGroup
+	var gr Group
+	for _, c := range []struct {
+		js  string
+		out any
+	}{
+		{`{"openHealthIssueCount":2}`, &v},
+		{`{"importWarnings":["w"]}`, &p},
+		{`{"sfwMode":true}`, &s},
+		{`{"estimatedCounts":["segmentCount"]}`, &st},
+		{`{"submissions":3}`, &fp},
+		{`{"aliases":["a"]}`, &cand},
+		{`{"attachedVideoCount":1}`, &ds},
+		{`{"fileHandling":"attach"}`, &g},
+		{`{"orderIndexInParent":4}`, &gr},
+	} {
+		noErr(t, json.Unmarshal([]byte(c.js), c.out))
+	}
+	if v.OpenHealthIssueCount != 2 || len(p.ImportWarnings) != 1 || !s.SFWMode || len(st.EstimatedCounts) != 1 ||
+		*fp.Submissions != 3 || len(cand.Aliases) != 1 || ds.AttachedVideoCount != 1 || *g.FileHandling != "attach" || *gr.OrderIndexInParent != 4 {
+		t.Errorf("decoded %+v %+v %+v %+v %+v %+v %+v %+v %+v", v, p, s, st, fp, cand, ds, g, gr)
+	}
+}

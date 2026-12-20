@@ -50,6 +50,8 @@ type Video struct {
 	ClipEndSec       *float64 `json:"clipEndSec"`
 	ChildVideoCount  int      `json:"childVideoCount"`
 	ImportWarnings   []string `json:"importWarnings"`
+	// OpenHealthIssueCount counts the file health issues open on the video.
+	OpenHealthIssueCount int `json:"openHealthIssueCount"`
 }
 
 // GroupRef is a group as embedded in a video, with the video's place in it.
