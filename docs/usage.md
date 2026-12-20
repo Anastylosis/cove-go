@@ -679,6 +679,39 @@ extension still refers to a source. Adding an alias appends it on the
 server, so an alias another client adds at the same time is kept, which
 replacing the whole list through an update would not do.
 
+## Ratings, favorites, plays and likes
+
+Cove keeps these per user, for the user behind the token or login, and
+apart from the entity: a video read does not carry its rating.
+
+```go
+e, err := c.Engagement(ctx, cove.KindVideo, id)   // favorite, rating, plays, likes, …
+e, err = c.SetRating(ctx, cove.KindPerformer, id, "", 80) // aspect "" is "overall"
+e, err = c.ClearRating(ctx, cove.KindPerformer, id, "")
+e, err = c.SetFavorite(ctx, cove.KindStudio, id, true)
+ratings, err := c.Ratings(ctx, cove.KindVideo, id)  // by aspect
+all, err := c.Engagements(ctx, cove.KindVideo, 1, 2, 3)
+```
+
+`Kind` names the entity kind (`KindVideo`, `KindPerformer`, `KindTag`, …)
+for every call that works across kinds.
+
+```go
+err = c.RecordPlay(ctx, videoID)        // RemovePlay, ResetPlays
+n, err := c.AddLike(ctx, cove.KindVideo, videoID)
+n, err = c.AddLikeAt(ctx, cove.KindVideo, videoID, when) // a past like, for an import
+err = c.RemoveLikeAt(ctx, cove.KindVideo, videoID, when) // RemoveLike, ResetLikes
+h, err := c.History(ctx, cove.KindVideo, videoID)        // plays, likes, sessions
+err = c.ResetActivity(ctx, cove.KindVideo, videoID)      // plays and watching; likes stay
+```
+
+Plays are for videos; likes, history and activity resets for videos,
+images, audio and texts. Taking back the latest play also clears the
+last-played time, even if an earlier play remains. `ResetAllActivity`
+clears the user's watching on everything (ratings, likes and favorites
+stay). `RecordInteraction` and `Interactions` write and read the finer
+events Cove's UI records (`"opendetail"`, `"searchquery"`, …).
+
 ## Errors
 
 | Error | Meaning |

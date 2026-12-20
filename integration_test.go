@@ -301,6 +301,7 @@ func TestIntegrationWrites(t *testing.T) {
 		_, _ = c.ClearVideoFields(ctx, id, FieldTitle, FieldCode, FieldDetails, FieldDirector, FieldDate, FieldStudio, FieldProductionDate, FieldCaptions, FieldVR)
 		_, _ = c.UpdateVideo(ctx, id, VideoUpdate{Organized: new(bool), IsVR: new(bool), TagIDs: []int{}})
 		_ = c.DeleteVideoCover(ctx, id)
+		_, _ = c.ClearRating(ctx, KindVideo, id, "")
 	})
 
 	tag := must(c.CreateTag(ctx, TagCreate{Name: "cove-go-it W Tag"}))(t)

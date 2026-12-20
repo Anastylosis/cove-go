@@ -377,3 +377,73 @@ func TestIntegrationTagAndPerformerExtras(t *testing.T) {
 		t.Errorf("applied scrape = %+v", got)
 	}
 }
+
+func TestIntegrationEngagement(t *testing.T) {
+	ctx := context.Background()
+	c := writeClient(t)
+	id := rigVideos(t, c, 1)[0].ID
+	t.Cleanup(func() {
+		ctx := context.Background()
+		_, _ = c.ClearRating(ctx, KindVideo, id, "")
+		_, _ = c.SetFavorite(ctx, KindVideo, id, false)
+		_ = c.ResetLikes(ctx, KindVideo, id)
+		_ = c.ResetActivity(ctx, KindVideo, id)
+	})
+
+	e := must(c.SetRating(ctx, KindVideo, id, "", 70))(t)
+	if e.Rating == nil || *e.Rating != 70 {
+		t.Errorf("rating = %v", e.Rating)
+	}
+	if r := must(c.Ratings(ctx, KindVideo, id))(t); r["overall"] != 70 {
+		t.Errorf("ratings = %v", r)
+	}
+	if e := must(c.ClearRating(ctx, KindVideo, id, ""))(t); e.Rating != nil {
+		t.Errorf("cleared rating = %v", *e.Rating)
+	}
+	if e := must(c.SetFavorite(ctx, KindVideo, id, true))(t); !e.Favorite {
+		t.Error("favorite not set")
+	}
+
+	noErr(t, c.RecordPlay(ctx, id))
+	noErr(t, c.RecordPlay(ctx, id))
+	if e := must(c.Engagement(ctx, KindVideo, id))(t); e.PlayCount != 2 || e.LastPlayedAt == nil {
+		t.Errorf("after plays = %+v", e)
+	}
+	// Taking back the latest play clears the last-played time, even though
+	// an earlier play remains.
+	noErr(t, c.RemovePlay(ctx, id))
+	if e := must(c.Engagement(ctx, KindVideo, id))(t); e.PlayCount != 1 || e.LastPlayedAt != nil {
+		t.Errorf("after removing a play = %+v", e)
+	}
+	if n := must(c.AddLike(ctx, KindVideo, id))(t); n != 1 {
+		t.Errorf("likes = %d", n)
+	}
+	past := time.Now().Add(-48 * time.Hour).UTC().Truncate(time.Second)
+	if n := must(c.AddLikeAt(ctx, KindVideo, id, past))(t); n != 2 {
+		t.Errorf("likes after a dated one = %d", n)
+	}
+	h := must(c.History(ctx, KindVideo, id))(t)
+	if len(h.Plays) != 1 || len(h.Likes) != 2 {
+		t.Errorf("history = %d plays, %d likes", len(h.Plays), len(h.Likes))
+	}
+	noErr(t, c.RemoveLikeAt(ctx, KindVideo, id, past))
+	noErr(t, c.RemoveLike(ctx, KindVideo, id))
+	es := must(c.Engagements(ctx, KindVideo, id))(t)
+	if len(es) != 1 || es[0].LikeCount != 0 {
+		t.Errorf("engagements = %+v", es)
+	}
+
+	noErr(t, c.RecordInteraction(ctx, "video", id, "opendetail", nil))
+	is := must(c.Interactions(ctx, "video", id, 5))(t)
+	if len(is) == 0 || is[0].Kind == "" || is[0].At.IsZero() {
+		t.Errorf("interactions = %+v", is)
+	}
+	noErr(t, c.ResetPlays(ctx, id))
+	noErr(t, c.ResetActivity(ctx, KindVideo, id))
+	if e := must(c.Engagement(ctx, KindVideo, id))(t); e.PlayCount != 0 {
+		t.Errorf("after resets = %+v", e)
+	}
+	if _, err := c.ResetAllActivity(ctx); err != nil {
+		t.Error(err)
+	}
+}

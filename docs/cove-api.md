@@ -125,3 +125,30 @@ re-checks them.
   No matching scraper is a 404 `{"error":"No scraper matched this URL"}`, a
   scrape that read nothing a 404 `{"error":"Scrape returned no results"}`.
 - Business errors (400, 409, 500) are often plain text, not JSON.
+- Request DTOs are positional C# records. The OpenAPI document lists every
+  constructor parameter without a default as required, but the JSON reader
+  does not enforce it (`RespectRequiredConstructorParameters` is off): a
+  missing parameter gets its default, `null`, `false` or `0`. Unknown
+  properties are ignored, so a misspelt field is dropped without an error.
+- Tag, performer and studio updates store a blank string as given (not as
+  `null`); each clears through its own `clearFields` set: tags `sortName`,
+  `description`, `color`, `tagGroupId`, `minOccurrenceSec`,
+  `minOccurrencePercent`, `showAsSegment`, `segmentColorOverride`,
+  `segmentLaneOverride`; performers every optional scalar; studios
+  `parentId`, `details`. Bulk updates clear less: tags `tagGroupId`,
+  performers `country` and `customFields.<key>`, studios `parentId` and
+  `details`; their answer carries no ids.
+- Bulk deletes (`DELETE /api/<kind>/bulk`) answer 202 with
+  `{jobId, itemCount}` and delete in a job.
+- Ratings, favorites, plays, likes and history are per user (the user behind
+  the token or session), kept apart from the entity: `GET /api/videos/{id}`
+  has no rating, and an update's `rating` goes to the engagement service.
+  Ratings clamp to 0..100 and have aspects (`overall` by default). The
+  `/api/videos/{id}/rating` routes are the same as the generic
+  `/api/engagement/video/{id}/rating`.
+- `DELETE /api/videos/{id}/play` takes back the latest play and clears
+  `lastPlayedAt`, even when an earlier play remains.
+- Metadata-server batch matching (`POST /api/<kind>/metadata-server/batch-tag`)
+  accepts an endpoint Cove is not configured for and fails in the job.
+- A performer scrape that finds nothing, including one with no scraper for
+  the site, is a 404 `{"error":"Scrape returned no performer metadata."}`.
