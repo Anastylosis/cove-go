@@ -583,6 +583,39 @@ Cove picks the first of its video scrapers (Stash-format YAML ones in its
 scraper folder included) whose URL patterns match, and fetches the page
 itself.
 
+
+### Scrapers by hand
+
+```go
+scrapers, err := c.Scrapers(ctx)                       // ReloadScrapers rereads the folders
+matching, err := c.MatchScrapers(ctx, page, "video")
+result, err := c.ScrapeURL(ctx, matching[0].ID, "video", page)
+candidates, err := c.ScrapeName(ctx, scraperID, "performer", "Example Performer")
+full, err := c.ScrapeFragment(ctx, scraperID, "performer", fragment)
+```
+
+These return what the scraper read under its own field names
+(`ScrapeResult`, raw JSON per field). Nothing found, including a scraper
+that does not exist, is `ErrNotFound`.
+
+## Configuration
+
+```go
+cfg, err := c.Config(ctx)
+// change what you mean to, keeping the rest:
+cfg["maxParallelTasks"] = json.Number("4")
+cfg, err = c.SaveConfig(ctx, cfg)
+check, err := c.ValidateMetadataServer(ctx, endpoint, apiKey) // before adding it
+```
+
+`Config` is the whole configuration as JSON with numbers kept exact. Saving
+writes all of it: a field left out is reset, so always start from a fresh
+`Config`. It holds the metadata servers' API keys, which the client keeps
+out of errors from then on; treat the value as a secret. Downloader site
+passwords come back empty and survive a save. Saving a configuration read
+unchanged changes nothing. `ValidateMetadataServer` answers `Valid: false`
+with a reason (`Status`) for a server that refuses the key or does not
+answer.
 ## System, backups and sidecars
 
 ```go

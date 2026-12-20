@@ -5,6 +5,7 @@ package cove
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"os"
@@ -606,4 +607,33 @@ func TestIntegrationTokensAndSessions(t *testing.T) {
 		t.Errorf("reusing a refresh token = %v, want ErrConflict", err)
 	}
 	noErr(t, c.Logout(ctx, s2.RefreshToken))
+}
+
+func TestIntegrationConfigAndScrapers(t *testing.T) {
+	ctx := context.Background()
+	c := writeClient(t)
+	before := must(c.Config(ctx))(t)
+	saved := must(c.SaveConfig(ctx, before))(t)
+	after := must(c.Config(ctx))(t)
+	b1, _ := json.Marshal(before)
+	b2, _ := json.Marshal(after)
+	b3, _ := json.Marshal(saved)
+	if string(b1) != string(b2) || string(b2) != string(b3) {
+		t.Errorf("saving the configuration unchanged changed it:\n%s\n%s", b1, b2)
+	}
+
+	ss := must(c.Scrapers(ctx))(t)
+	rs := must(c.ReloadScrapers(ctx))(t)
+	if len(rs) != len(ss) {
+		t.Errorf("reload loaded %d scrapers, list had %d", len(rs), len(ss))
+	}
+	if m := must(c.MatchScrapers(ctx, "https://site.invalid/v/1", "video"))(t); len(m) != 0 {
+		t.Errorf("scrapers for an unknown site = %+v", m)
+	}
+	if _, err := c.ScrapeURL(ctx, "no-such-scraper", "video", "https://site.invalid/v/1"); !errors.Is(err, ErrNotFound) {
+		t.Errorf("a scrape with no such scraper = %v, want ErrNotFound", err)
+	}
+	if check := must(c.ValidateMetadataServer(ctx, "https://box.invalid/graphql", "not-a-key"))(t); check.Valid || check.Status == "" {
+		t.Errorf("an unreachable server = %+v", check)
+	}
 }

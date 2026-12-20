@@ -134,6 +134,14 @@ DELETE /api/apitokens/{id}
 GET /api/logs
 GET /health
 GET /api/search/global
+PUT /api/system/config
+POST /api/system/metadata-servers/validate
+GET /api/system/scrapers
+POST /api/system/scrapers/reload
+POST /api/system/scrapers/match-url
+POST /api/system/scrapers/scrape-url
+POST /api/system/scrapers/scrape-name
+POST /api/system/scrapers/scrape-fragment
 GET /api/system/stats
 GET /api/system/config
 GET /api/metadata/library-folders
