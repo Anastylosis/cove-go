@@ -452,6 +452,56 @@ is nothing to do). `WaitJob` polls until the job stops or `ctx` ends; ending
 the context does not cancel the job. A scan defers files modified in the last
 few seconds.
 
+`GenerateOptions` sends every switch, so an unset one is off (Cove's own
+default turns thumbnails on); its scope is ids of any kind or server paths.
+`IdentifyOptions` uses pointers, so `nil` keeps Cove's default, and takes the
+same `FieldStrategies` and `PerformerGenders` as a video import.
+
+### Managing jobs
+
+```go
+jobs, err := c.Jobs(ctx)          // queued, running, recently done
+history, err := c.JobHistory(ctx) // what Cove kept a record of
+err = c.CancelJob(ctx, id)        // ErrNotFound once it has finished
+err = c.MoveJob(ctx, id, beforeID) // reorder the queue; "" for the end
+newID, err := c.RetryJob(ctx, id)  // send the request that started it again
+```
+
+`JobRequest` returns that request without sending it.
+
+### Maintenance
+
+```go
+id, err := c.StartClean(ctx, cove.CleanOptions{DryRun: true}) // files gone from disk
+id, err = c.StartCleanGenerated(ctx)
+id, err = c.StartGenerateThumbnails(ctx)  // missing thumbnails, whole library
+id, err = c.StartMissingImagePhashes(ctx)
+id, err = c.StartOptimize(ctx)            // vacuum and analyse the database
+est, err := c.EstimateGenerate(ctx, cove.GenerateOptions{Paths: []string{"/media"}})
+caseSensitive, err := c.PathsCaseSensitive(ctx)
+```
+
+`EstimateGenerate` counts what is missing for every kind of output over the
+media its scope reaches; the switches do not narrow it.
+
+```go
+id, err = c.StartBackup(ctx)      // in a job; Backup does it while you wait
+path, err := c.LatestBackup(ctx)
+cfg, err := c.BackupConfig(ctx)   // Cove's configuration, to a file
+path, err = c.LatestConfigBackup(ctx)
+id, err = c.StartExport(ctx, cove.ExportOptions{SkipGroups: true})
+id, err = c.StartImport(ctx, "/generated/export/cove-export-20260102_030405.json", false)
+```
+
+Backups, exports and imports work with files on the server; nothing is
+downloaded. An export goes to `export/` in Cove's generated folder, and the
+job does not say under which name, so find the newest with `Browse`. An
+import without `overwrite` keeps entities that already exist.
+
+`SetFingerprints` stores hashes for a file, replacing those of the same
+types; `StartFingerprintSync` copies them from another server's GraphQL
+endpoint (a Stash) onto matching files.
+
 ## Metadata servers
 
 ```go

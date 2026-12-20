@@ -598,3 +598,83 @@ func TestIntegrationDuplicateWorkflow(t *testing.T) {
 		t.Errorf("after resolving = %+v", info)
 	}
 }
+
+func TestIntegrationMaintenance(t *testing.T) {
+	ctx := context.Background()
+	s := newScratch(t)
+	c := s.c
+	wait := func(id string, err error) *Job {
+		t.Helper()
+		noErr(t, err)
+		j, err := c.WaitJob(ctx, id, pollEvery)
+		noErr(t, err)
+		return j
+	}
+	backup := wait(c.StartBackup(ctx))
+	if p := must(c.LatestBackup(ctx))(t); !strings.HasSuffix(p, ".sql") {
+		t.Errorf("latest backup = %q", p)
+	}
+	if b := must(c.BackupConfig(ctx))(t); b.Path == "" || b.SizeBytes <= 0 {
+		t.Errorf("config backup = %+v", b)
+	}
+	if p := must(c.LatestConfigBackup(ctx))(t); p == "" {
+		t.Error("no latest config backup")
+	}
+	wait(c.StartOptimize(ctx))
+	wait(c.StartGenerateThumbnails(ctx))
+	wait(c.StartMissingImagePhashes(ctx))
+	wait(c.StartClean(ctx, CleanOptions{Paths: []string{s.box}, DryRun: true}))
+	wait(c.StartCleanGenerated(ctx))
+	wait(c.StartExport(ctx, ExportOptions{SkipGalleries: true, SkipGroups: true}))
+	var newest string
+	for _, e := range must(c.Browse(ctx, "/generated/export"))(t) {
+		if name := filepath.Base(e.Path); strings.HasPrefix(name, "cove-export-") && strings.HasSuffix(name, ".json") && e.Path > newest {
+			newest = e.Path
+		}
+	}
+	if newest == "" {
+		t.Fatal("no export file in /generated/export")
+	}
+	wait(c.StartImport(ctx, newest, false))
+	if _, err := c.StartImport(ctx, s.box+"/missing.json", false); err == nil {
+		t.Error("importing a missing file was accepted")
+	}
+
+	hist := must(c.JobHistory(ctx))(t)
+	if !slices.ContainsFunc(hist, func(j Job) bool { return j.ID == backup.ID }) {
+		t.Errorf("history lacks the backup job %s", backup.ID)
+	}
+	if _, err := c.Jobs(ctx); err != nil {
+		t.Error(err)
+	}
+	if r, err := c.JobRequest(ctx, backup.ID); err != nil || r.Path != "/api/jobs/backup" {
+		t.Errorf("job request = %+v, %v", r, err)
+	}
+	wait(c.RetryJob(ctx, backup.ID))
+	if err := c.CancelJob(ctx, backup.ID); !errors.Is(err, ErrNotFound) {
+		t.Errorf("cancelling a finished job = %v, want ErrNotFound", err)
+	}
+	if err := c.MoveJob(ctx, backup.ID, ""); !errors.Is(err, ErrNotFound) {
+		t.Errorf("moving a finished job = %v, want ErrNotFound", err)
+	}
+
+	est := must(c.EstimateGenerate(ctx, GenerateOptions{Paths: []string{"/media"}, Thumbnails: true, Phashes: true}))(t)
+	if est.Thumbnails == nil || est.Phashes == nil || est.Thumbnails.Total == 0 {
+		t.Errorf("estimate = %+v", est)
+	}
+	if cs, err := c.PathsCaseSensitive(ctx); err != nil || !cs {
+		t.Errorf("case sensitive = %v, %v (the rig runs on Linux)", cs, err)
+	}
+
+	host, box := s.dir("fp")
+	s.clip(host, "fp.mp4")
+	s.scan(ctx, box)
+	v := s.video(ctx, box+"/fp.mp4")
+	fileID := v.PrimaryFile().ID
+	if n := must(c.SetFingerprints(ctx, fileID, []Fingerprint{{Type: "md5", Value: "00000000000000000000000000000000"}}))(t); n != 1 {
+		t.Errorf("set fingerprints = %d", n)
+	}
+	if got := must(c.GetVideo(ctx, v.ID))(t); got.PrimaryFile().Fingerprint("md5") != "00000000000000000000000000000000" {
+		t.Errorf("md5 after set = %q", got.PrimaryFile().Fingerprint("md5"))
+	}
+}

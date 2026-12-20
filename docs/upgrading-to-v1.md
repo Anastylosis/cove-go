@@ -119,3 +119,19 @@ err = c.DeleteImage(ctx, cove.KindVideo, id)
 ```
 
 The same calls handle performers', studios' and tags' images.
+
+### `Job.StartedAt` and `Job.CompletedAt` are times
+
+```go
+// v0.3
+var started *string = job.StartedAt
+// v0.4
+var started *time.Time = job.StartedAt
+```
+
+### **Behaviour:** option types send every field Cove takes
+
+`ScanOptions`, `GenerateOptions` and `IdentifyOptions` gained the fields
+they lacked. `ScanOptions` no longer sends switches left false, which Cove
+reads the same way. `GenerateOptions` accepts image, audio and text ids and
+paths as its scope, and still refuses none.

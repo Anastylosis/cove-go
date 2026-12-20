@@ -20,15 +20,24 @@ type Job struct {
 	// Progress runs from 0 to 1.
 	Progress float64 `json:"progress"`
 	// SubTask is a human summary of the current step, or of the outcome.
-	SubTask     string  `json:"subTask"`
-	Error       *string `json:"error"`
-	StartedAt   *string `json:"startedAt"`
-	CompletedAt *string `json:"completedAt"`
+	SubTask     string     `json:"subTask"`
+	Summary     *string    `json:"summary"`
+	Error       *string    `json:"error"`
+	StartedAt   *time.Time `json:"startedAt"`
+	CompletedAt *time.Time `json:"completedAt"`
+	UpdatedAt   *time.Time `json:"updatedAt"`
+	ETASeconds  *float64   `json:"etaSeconds"`
 	// Units count what the job worked through, for jobs that report them.
 	UnitsTotal     int `json:"unitsTotal"`
+	UnitsCompleted int `json:"unitsCompleted"`
 	UnitsSucceeded int `json:"unitsSucceeded"`
 	UnitsFailed    int `json:"unitsFailed"`
 	UnitsSkipped   int `json:"unitsSkipped"`
+	// ResultURL points at what the job made, such as an export.
+	ResultURL *string `json:"resultUrl"`
+	// CanRetry, in [Client.JobHistory], says [Client.RetryJob] can run it
+	// again.
+	CanRetry bool `json:"canRetry"`
 }
 
 // Done reports whether the job has stopped, one way or another.
@@ -112,10 +121,19 @@ type ScanOptions struct {
 	Paths []string `json:"paths"`
 	// Rescan re-reads files Cove already knows.
 	Rescan bool `json:"rescan,omitempty"`
+	// Generators runs the generate step on what the scan found.
+	Generators bool `json:"scanGenerators,omitempty"`
 
-	GeneratePhashes bool `json:"scanGeneratePhashes"`
-	GenerateMD5     bool `json:"scanGenerateMd5"`
-	GenerateCovers  bool `json:"scanGenerateCovers"`
+	GeneratePhashes      bool `json:"scanGeneratePhashes,omitempty"`
+	GenerateMD5          bool `json:"scanGenerateMd5,omitempty"`
+	GenerateCovers       bool `json:"scanGenerateCovers,omitempty"`
+	GeneratePreviews     bool `json:"scanGeneratePreviews,omitempty"`
+	GenerateSprites      bool `json:"scanGenerateSprites,omitempty"`
+	GenerateVRStereo     bool `json:"scanGenerateVrStereo,omitempty"`
+	GenerateThumbnails   bool `json:"scanGenerateThumbnails,omitempty"`
+	GenerateImagePhashes bool `json:"scanGenerateImagePhashes,omitempty"`
+	GenerateAudioPhashes bool `json:"scanGenerateAudioPhashes,omitempty"`
+	GenerateTextPhashes  bool `json:"scanGenerateTextPhashes,omitempty"`
 }
 
 // StartScan starts a library scan and returns its job id. Cove defers files
@@ -127,23 +145,48 @@ func (c *Client) StartScan(ctx context.Context, o ScanOptions) (string, error) {
 	return c.startJob(ctx, "/api/metadata/scan", o)
 }
 
-// GenerateOptions picks what [Client.StartGenerate] makes for the videos.
+// GenerateOptions picks what [Client.StartGenerate] makes, and for what.
+// Every switch is sent, so an unset one is off (Cove's own default turns
+// thumbnails on).
 type GenerateOptions struct {
-	// VideoIDs are required: Cove generates for the whole library when it
-	// gets none.
-	VideoIDs   []int `json:"videoIds"`
-	Phashes    bool  `json:"phashes"`
-	MD5        bool  `json:"md5"`
-	Thumbnails bool  `json:"thumbnails"`
+	// The scope: ids of each kind and server paths. One is required: Cove
+	// generates for the whole library when it gets none.
+	VideoIDs []int    `json:"videoIds,omitempty"`
+	ImageIDs []int    `json:"imageIds,omitempty"`
+	AudioIDs []int    `json:"audioIds,omitempty"`
+	TextIDs  []int    `json:"textIds,omitempty"`
+	Paths    []string `json:"paths,omitempty"`
+
+	Thumbnails bool `json:"thumbnails"`
+	Previews   bool `json:"previews"`
+	Sprites    bool `json:"sprites"`
+	// VRStereo makes, for VR videos, the two-eye cover and preview a headset
+	// shows.
+	VRStereo bool `json:"vrStereo"`
+	// SegmentCovers makes a frame for each segment without a chosen cover,
+	// for SegmentCoverKinds ("tag", "face", "" for none; nil: all but face).
+	SegmentCovers     bool     `json:"segmentCovers"`
+	SegmentCoverKinds []string `json:"segmentCoverKinds,omitempty"`
+	Phashes           bool     `json:"phashes"`
+	MD5               bool     `json:"md5"`
+	ImageThumbnails   bool     `json:"imageThumbnails"`
+	ImagePhashes      bool     `json:"imagePhashes"`
+	GalleryThumbnails bool     `json:"galleryThumbnails"`
+	AudioPhashes      bool     `json:"audioPhashes"`
+	TextPhashes       bool     `json:"textPhashes"`
 	// Overwrite regenerates what exists.
 	Overwrite bool `json:"overwrite"`
 }
 
-// StartGenerate generates fingerprints or images for the given videos and
+func (o GenerateOptions) scoped() bool {
+	return len(o.VideoIDs)+len(o.ImageIDs)+len(o.AudioIDs)+len(o.TextIDs)+len(o.Paths) > 0
+}
+
+// StartGenerate generates fingerprints or images for the given scope and
 // returns the job id.
 func (c *Client) StartGenerate(ctx context.Context, o GenerateOptions) (string, error) {
-	if len(o.VideoIDs) == 0 {
-		return "", errors.New("cove: generate needs video ids; none would cover the whole library")
+	if !o.scoped() {
+		return "", errors.New("cove: generate needs ids or paths; none would cover the whole library")
 	}
 	return c.startJob(ctx, "/api/metadata/generate", o)
 }
@@ -169,7 +212,21 @@ type IdentifyOptions struct {
 	SetTags       *bool    `json:"setTags,omitempty"`
 	SetPerformers *bool    `json:"setPerformers,omitempty"`
 	SetStudio     *bool    `json:"setStudio,omitempty"`
-	MarkOrganized *bool    `json:"markOrganized,omitempty"`
+	// The Create… switches say whether to create what the library lacks.
+	CreateTags       *bool `json:"createTags,omitempty"`
+	CreatePerformers *bool `json:"createPerformers,omitempty"`
+	CreateStudios    *bool `json:"createStudios,omitempty"`
+	MarkOrganized    *bool `json:"markOrganized,omitempty"`
+	// SkipMultipleMatches leaves a video with several passing candidates
+	// alone (Cove's default) rather than taking the best.
+	SkipMultipleMatches      *bool `json:"skipMultipleMatches,omitempty"`
+	SkipSingleNamePerformers *bool `json:"skipSingleNamePerformers,omitempty"`
+	// FieldStrategies maps a field to how it is written; unnamed fields
+	// merge.
+	FieldStrategies map[string]MetadataStrategy `json:"fieldStrategies,omitempty"`
+	// PerformerGenders keeps only performers of these genders, as for
+	// [VideoImport].
+	PerformerGenders []string `json:"performerGenders,omitzero"`
 }
 
 // StartIdentify starts an identify job for the videos and returns its id.

@@ -393,8 +393,8 @@ func TestStartJobs(t *testing.T) {
 			t.Fatal(id, err)
 		}
 	}
-	wantReq(t, *got, 0, "POST", "/api/metadata/scan", `{"paths":["/m/a"],"rescan":true,"scanGeneratePhashes":true,"scanGenerateMd5":false,"scanGenerateCovers":false}`)
-	wantReq(t, *got, 1, "POST", "/api/metadata/generate", `{"videoIds":[1,2],"phashes":true,"md5":false,"thumbnails":false,"overwrite":false}`)
+	wantReq(t, *got, 0, "POST", "/api/metadata/scan", `{"paths":["/m/a"],"rescan":true,"scanGeneratePhashes":true}`)
+	wantReq(t, *got, 1, "POST", "/api/metadata/generate", `{"videoIds":[1,2],"thumbnails":false,"previews":false,"sprites":false,"vrStereo":false,"segmentCovers":false,"phashes":true,"md5":false,"imageThumbnails":false,"imagePhashes":false,"galleryThumbnails":false,"audioPhashes":false,"textPhashes":false,"overwrite":false}`)
 	wantReq(t, *got, 2, "POST", "/api/jobs/generate-video-phashes", "")
 	wantReq(t, *got, 3, "POST", "/api/metadata/identify", `{"videoIds":[4]}`)
 
