@@ -537,3 +537,64 @@ func TestIntegrationVideoCreateAndCovers(t *testing.T) {
 		}
 	}
 }
+
+func TestIntegrationDuplicateWorkflow(t *testing.T) {
+	ctx := context.Background()
+	s := newScratch(t)
+	c := s.c
+	host, box := s.dir("dupes")
+	s.clip(host, "keep.mp4")
+	s.clip(host, "lose.mp4")
+	s.scan(ctx, box)
+	keep, lose := s.video(ctx, box+"/keep.mp4"), s.video(ctx, box+"/lose.mp4")
+
+	srch := must(c.StartDuplicateSearch(ctx, DuplicateSearch{MatchType: MatchPhash, IncludePaths: []string{box},
+		KeeperRules: []KeeperRule{{Type: "path", Values: []string{"/keep."}}}}))(t)
+	t.Cleanup(func() { _ = c.DeleteDuplicateSearch(context.Background(), srch.SearchID) })
+	if _, err := c.WaitJob(ctx, srch.JobID, pollEvery); err != nil {
+		t.Fatal(err)
+	}
+	ss := must(c.DuplicateSearches(ctx, 20))(t)
+	if !slices.ContainsFunc(ss, func(x DuplicateSearchSummary) bool { return x.ID == srch.SearchID && x.Scoped }) {
+		t.Errorf("searches = %+v", ss)
+	}
+	groups := must(c.DuplicateGroups(ctx, srch.SearchID))(t)
+	if len(groups) != 1 || len(groups[0].Videos) != 2 {
+		t.Fatalf("groups = %+v", groups)
+	}
+	g := groups[0]
+	if !slices.Equal(g.KeepVideoIDs, []int{keep.ID}) {
+		t.Errorf("path rule kept %v, want %d", g.KeepVideoIDs, keep.ID)
+	}
+
+	noErr(t, c.SetDuplicateKeepers(ctx, srch.SearchID, g.ID, []int{lose.ID}, nil))
+	if got := must(c.DuplicateGroups(ctx, srch.SearchID))(t)[0]; !slices.Equal(got.KeepVideoIDs, []int{lose.ID}) {
+		t.Errorf("after a choice keep = %v", got.KeepVideoIDs)
+	}
+	updated, changed, err := c.SelectDuplicateKeepers(ctx, srch.SearchID, KeeperSelection{Rules: []KeeperRule{{Type: "path", Values: []string{"/keep."}}}, OverwriteManual: true})
+	if err != nil || updated != 1 || changed != 1 {
+		t.Errorf("select keepers = %d, %d, %v", updated, changed, err)
+	}
+	noErr(t, c.IgnoreDuplicateGroup(ctx, srch.SearchID, g.ID))
+	if info := must(c.DuplicateSearchInfo(ctx, srch.SearchID))(t); info.Counts.Ignored != 1 {
+		t.Errorf("after ignoring counts = %+v", info.Counts)
+	}
+	noErr(t, c.RestoreDuplicateGroup(ctx, srch.SearchID, g.ID))
+
+	queued, job, err := c.ResolveDuplicates(ctx, srch.SearchID, DuplicateResolution{GroupIDs: []int{g.ID}, DeleteFiles: true})
+	if err != nil || queued != 1 || job == "" {
+		t.Fatalf("resolve = %d, %q, %v", queued, job, err)
+	}
+	if _, err := c.WaitJob(ctx, job, pollEvery); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.GetVideo(ctx, lose.ID); !errors.Is(err, ErrNotFound) {
+		t.Errorf("resolved duplicate = %v, want ErrNotFound", err)
+	}
+	if _, err := c.GetVideo(ctx, keep.ID); err != nil {
+		t.Errorf("kept video: %v", err)
+	}
+	if info := must(c.DuplicateSearchInfo(ctx, srch.SearchID))(t); info.Counts.Resolved != 1 || info.RemovedVideoCount != 1 {
+		t.Errorf("after resolving = %+v", info)
+	}
+}

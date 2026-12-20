@@ -394,6 +394,36 @@ pick. `DurationDiff` is the duration difference allowed, in seconds, and is
 always sent: 0 means the same length. Searches expire after seven days;
 `DeleteDuplicateSearch` drops one.
 
+### Choosing keepers and resolving
+
+```go
+st, err := c.StartDuplicateSearch(ctx, cove.DuplicateSearch{
+    MatchType:   cove.MatchPhash,
+    KeeperRules: []cove.KeeperRule{{Type: "path", Values: []string{"/media/best/"}}, {Type: "resolution"}},
+})
+// after the job, per group:
+err = c.SetDuplicateKeepers(ctx, st.SearchID, groupID, []int{keepID}, nil)
+err = c.IgnoreDuplicateGroup(ctx, st.SearchID, groupID) // RestoreDuplicateGroup undoes it
+// or by rules again, over every group:
+updated, changed, err := c.SelectDuplicateKeepers(ctx, st.SearchID, cove.KeeperSelection{Rules: rules})
+// then:
+queued, jobID, err := c.ResolveDuplicates(ctx, st.SearchID, cove.DuplicateResolution{
+    GroupIDs:    groupIDs,
+    DeleteFiles: true, // or Action: "merge", with Metadata as for MergeVideos
+})
+```
+
+Keeper rules apply in order, each breaking the ties of the one before:
+`resolution`, `bitrate`, `framerate`, `duration`, `size-largest`,
+`size-smallest`, `codec` and `path` (with values in order of preference),
+`metadata`, `engagement`, `organized`, `date-oldest`, `date-newest`. Without
+any, Cove uses resolution, duration, bitrate, metadata, engagement, oldest.
+`SelectDuplicateKeepers` keeps choices made by hand unless
+`OverwriteManual` is set. Resolving deletes, or merges into the keeper,
+every video of a group not kept, in a job; the search's `Counts` follow each
+group from unresolved to resolved. Choices need a finished search; a running
+one answers `ErrConflict`. `DuplicateSearches` lists the latest searches.
+
 ## Jobs
 
 ```go

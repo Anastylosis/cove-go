@@ -1,0 +1,57 @@
+package cove
+
+import (
+	"context"
+	"testing"
+)
+
+func TestDuplicateWorkflowRequests(t *testing.T) {
+	ctx := context.Background()
+	const sid = "6f1c2a9e-3b4d-4e5f-8a7b-0c1d2e3f4a5b"
+	c, got := replier(t, 200, `{"updatedGroupCount":3,"changedGroupCount":1,"queuedGroupCount":2,"jobId":"j-5"}`)
+	noErr(t, c.SetDuplicateKeepers(ctx, sid, 4, []int{10}, nil))
+	noErr(t, c.SetDuplicateKeepers(ctx, sid, 4, []int{10}, []int{20, 21}))
+	noErr(t, c.IgnoreDuplicateGroup(ctx, sid, 4))
+	noErr(t, c.RestoreDuplicateGroup(ctx, sid, 4))
+	u, ch, err := c.SelectDuplicateKeepers(ctx, sid, KeeperSelection{Rules: []KeeperRule{{Type: "path", Values: []string{"/keep/"}}, {Type: "resolution"}}, OverwriteManual: true})
+	if err != nil || u != 3 || ch != 1 {
+		t.Errorf("SelectDuplicateKeepers = %d, %d, %v", u, ch, err)
+	}
+	q, job, err := c.ResolveDuplicates(ctx, sid, DuplicateResolution{GroupIDs: []int{4, 5}, Action: "merge", Metadata: &MergeMetadata{TagIDs: []int{}}})
+	if err != nil || q != 2 || job != "j-5" {
+		t.Errorf("ResolveDuplicates = %d, %q, %v", q, job, err)
+	}
+	base := "/api/videos/duplicate-searches/" + sid
+	wantReq(t, *got, 0, "PATCH", base+"/groups/4", `{"keepVideoIds":[10]}`)
+	wantReq(t, *got, 1, "PATCH", base+"/groups/4", `{"keepFileIds":[20,21],"keepVideoIds":[10]}`)
+	wantReq(t, *got, 2, "POST", base+"/groups/4/ignore", "")
+	wantReq(t, *got, 3, "DELETE", base+"/groups/4/ignore", "")
+	wantReq(t, *got, 4, "POST", base+"/auto-select", `{"rules":[{"type":"path","values":["/keep/"]},{"type":"resolution"}],"overwriteManual":true}`)
+	wantReq(t, *got, 5, "POST", base+"/resolve", `{"groupIds":[4,5],"action":"merge","metadata":{"tagIds":[]}}`)
+
+	l, gotL := replier(t, 200, `[{"id":"`+sid+`","matchType":"phash","distance":4,"status":"completed","groupCount":1,"videoCount":2,"unresolvedCount":1,"scoped":true,"createdAt":"2026-01-02T03:04:05Z"}]`)
+	if ss := must(l.DuplicateSearches(ctx, 5))(t); len(ss) != 1 || !ss[0].Scoped {
+		t.Errorf("DuplicateSearches = %+v", ss)
+	}
+	_, _ = l.DuplicateSearches(ctx, 0)
+	wantReq(t, *gotL, 0, "GET", "/api/videos/duplicate-searches?limit=5", "")
+	wantReq(t, *gotL, 1, "GET", "/api/videos/duplicate-searches", "")
+
+	n := len(*got)
+	for _, err := range []error{
+		c.SetDuplicateKeepers(ctx, "", 1, []int{1}, nil),
+		func() error { _, _, err := c.SelectDuplicateKeepers(ctx, sid, KeeperSelection{}); return err }(),
+		func() error {
+			_, _, err := c.ResolveDuplicates(ctx, sid, DuplicateResolution{GroupIDs: []int{1}, Action: "keep"})
+			return err
+		}(),
+		func() error { _, _, err := c.ResolveDuplicates(ctx, sid, DuplicateResolution{}); return err }(),
+	} {
+		if err == nil {
+			t.Error("refusal accepted")
+		}
+	}
+	if len(*got) != n {
+		t.Error("refused calls sent requests")
+	}
+}

@@ -2,7 +2,6 @@ package cove
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -72,44 +71,22 @@ type MergeOptions struct {
 
 // MergeMetadata overrides how a merge combines metadata. Left alone, the
 // target wins every non-empty scalar and a source fills the empty ones;
-// organized is OR-ed; URLs, tags, performers and remote ids are unioned. A
-// non-nil list replaces the union, an empty one included: []int{} leaves the
-// merged video with no tags.
+// organized is OR-ed; URLs, tags, performers, galleries and remote ids are
+// unioned. A non-nil list replaces the union, an empty one included: []int{}
+// leaves the merged video with no tags.
 type MergeMetadata struct {
 	// Fields picks, per scalar, whose value survives: "source" or "target".
 	// Names: title, code, details, director, date, studioId, organized,
 	// productionDate, isVr.
-	Fields       map[string]string
-	TagIDs       []int
-	PerformerIDs []int
-	URLs         []string
-	RemoteIDs    []RemoteID
-}
-
-// MarshalJSON sends a list that is set, even empty, and leaves out a nil
-// one, which Cove reads as "union".
-func (m MergeMetadata) MarshalJSON() ([]byte, error) {
-	var out struct {
-		Fields       map[string]string `json:"fields,omitempty"`
-		TagIDs       *[]int            `json:"tagIds,omitempty"`
-		PerformerIDs *[]int            `json:"performerIds,omitempty"`
-		URLs         *[]string         `json:"urls,omitempty"`
-		RemoteIDs    *[]RemoteID       `json:"remoteIds,omitempty"`
-	}
-	out.Fields = m.Fields
-	if m.TagIDs != nil {
-		out.TagIDs = &m.TagIDs
-	}
-	if m.PerformerIDs != nil {
-		out.PerformerIDs = &m.PerformerIDs
-	}
-	if m.URLs != nil {
-		out.URLs = &m.URLs
-	}
-	if m.RemoteIDs != nil {
-		out.RemoteIDs = &m.RemoteIDs
-	}
-	return json.Marshal(out)
+	Fields       map[string]string `json:"fields,omitempty"`
+	TagIDs       []int             `json:"tagIds,omitzero"`
+	PerformerIDs []int             `json:"performerIds,omitzero"`
+	GalleryIDs   []int             `json:"galleryIds,omitzero"`
+	URLs         []string          `json:"urls,omitzero"`
+	RemoteIDs    []RemoteID        `json:"remoteIds,omitzero"`
+	// CustomFields sets the merged video's custom fields; nil keeps Cove's
+	// combination.
+	CustomFields map[string]any `json:"customFields,omitzero"`
 }
 
 type mergeFiles struct {

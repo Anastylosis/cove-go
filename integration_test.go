@@ -276,23 +276,6 @@ func TestIntegrationEntityLookups(t *testing.T) {
 }
 
 // must(call())(t) fails the test on call's error and returns its value.
-func must[T any](v T, err error) func(*testing.T) T {
-	return func(t *testing.T) T {
-		t.Helper()
-		if err != nil {
-			t.Fatal(err)
-		}
-		return v
-	}
-}
-
-func noErr(t *testing.T, err error) {
-	t.Helper()
-	if err != nil {
-		t.Fatal(err)
-	}
-}
-
 func TestIntegrationWrites(t *testing.T) {
 	ctx := context.Background()
 	c := writeClient(t)

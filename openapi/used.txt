@@ -70,6 +70,12 @@ POST /api/videos/find-ids
 POST /api/videos/{id}/cover-comparison
 POST /api/videos/{id}/cover/from-frame
 POST /api/videos/{id}/generate-screenshot
+GET /api/videos/duplicate-searches
+PATCH /api/videos/duplicate-searches/{searchId}/groups/{groupId}
+POST /api/videos/duplicate-searches/{searchId}/groups/{groupId}/ignore
+DELETE /api/videos/duplicate-searches/{searchId}/groups/{groupId}/ignore
+POST /api/videos/duplicate-searches/{searchId}/auto-select
+POST /api/videos/duplicate-searches/{searchId}/resolve
 GET /api/system/stats
 GET /api/system/config
 GET /api/metadata/library-folders
