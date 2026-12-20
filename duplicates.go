@@ -52,7 +52,7 @@ type KeeperRule struct {
 type DuplicateSearchStarted struct {
 	SearchID string `json:"searchId"`
 	JobID    string `json:"jobId"`
-	// CandidateCount is 0 in Cove 1.8.0 whatever the library holds.
+	// CandidateCount is 0 whatever the library holds (Cove 1.9.0).
 	CandidateCount int `json:"candidateCount"`
 }
 
@@ -285,6 +285,10 @@ type DuplicateResolution struct {
 	DeleteFiles     bool           `json:"deleteFiles,omitempty"`
 	DeleteGenerated bool           `json:"deleteGenerated,omitempty"`
 	Metadata        *MergeMetadata `json:"metadata,omitempty"`
+	// FileHandling "attach" moves the merged copies' files onto the kept
+	// video instead of removing them; it needs Action "merge" and no
+	// DeleteFiles. Empty or "remove" removes them.
+	FileHandling string `json:"fileHandling,omitempty"`
 }
 
 // ResolveDuplicates queues the groups for resolution in a background job and
@@ -295,6 +299,15 @@ func (c *Client) ResolveDuplicates(ctx context.Context, searchID string, r Dupli
 	}
 	if r.Action != "" && r.Action != "remove" && r.Action != "merge" {
 		return 0, "", fmt.Errorf("cove: unknown resolution %q", r.Action)
+	}
+	switch r.FileHandling {
+	case "", "remove":
+	case "attach":
+		if r.Action != "merge" || r.DeleteFiles {
+			return 0, "", errors.New(`cove: attaching files needs Action "merge" and no DeleteFiles`)
+		}
+	default:
+		return 0, "", fmt.Errorf("cove: unknown file handling %q", r.FileHandling)
 	}
 	var out struct {
 		Queued int     `json:"queuedGroupCount"`

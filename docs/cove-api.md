@@ -1,6 +1,6 @@
 # Cove's REST API, as found
 
-What Cove 1.8.0's REST API actually does, checked against a running server
+What Cove 1.9.0's REST API actually does, checked against a running server
 and its source, where the OpenAPI document is silent or misleading. The
 client's design ([design.md](design.md)) follows from these; a Cove bump
 re-checks them.
@@ -37,8 +37,9 @@ re-checks them.
   answers `{"updated":0}` (not 404) for a missing video. URLs have no such
   mode, so URL edits are read-then-replace.
 - Scans skip truncated media ("moov atom not found") and retries next scan.
-- Auth cost: an API token is checked at about 220 ms per request, a session
-  token (`POST /api/auth/login`) at about 1 ms. Session tokens are JWTs that
+- Auth cost: an API token and a session token (`POST /api/auth/login`) both
+  cost a few milliseconds per request. (Cove 1.8.0 spent about 220 ms
+  checking an API token; 1.9.0 stores new tokens with a fast hash.) Session tokens are JWTs that
   last 15 minutes. Logins are rate-limited: about ten in a burst, then one
   every six seconds or so; past that `/api/auth/login` answers 429 with no
   `Retry-After`.

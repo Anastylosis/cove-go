@@ -42,7 +42,7 @@ videos, err := c.FindAllVideos(ctx, cove.VideoFilter{PathIncludes: "/media/studi
 
 ## What it covers
 
-It wraps 189 of the 562 operations in Cove 1.8.0's OpenAPI document, and
+It wraps 189 of the 611 operations in Cove 1.9.0's OpenAPI document, and
 lists 11 more it leaves out on purpose (duplicates of a wrapped one, and one
 Cove has retired). A test keeps this count honest.
 
@@ -73,12 +73,13 @@ in the next releases, toward the whole API.
 
 ## Which Cove it works against
 
-**Cove 1.8.0.** Cove's API is unversioned and changes between releases, so
+**Cove 1.9.0.** Cove's API is unversioned and changes between releases, so
 each release of this module is tested against one Cove release,
 `cove.TestedCoveVersion`:
 
 | cove-go | Cove |
 |---|---|
+| 0.5.x | 1.9.0 |
 | 0.4.x | 1.8.0 |
 | 0.3.x | 1.8.0 |
 | 0.2.x | 1.8.0 |
@@ -140,7 +141,7 @@ commands do it:
 
 ```sh
 dev/make-media.sh   # two generated clips
-dev/reset.sh        # Cove 1.8.0 on :5074: owner, libraries, token, scan
+dev/reset.sh        # Cove 1.9.0 on :5074: owner, libraries, token, scan
 dev/test.sh         # both suites
 ```
 

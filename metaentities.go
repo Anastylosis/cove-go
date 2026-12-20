@@ -143,6 +143,17 @@ type PerformerImport struct {
 	// ImageURL picks one of the entry's ImageURLs; anything else falls back
 	// to its first image.
 	ImageURL string `json:"imageUrl,omitempty"`
+	// AlsoOn links the same performer's entries on other servers.
+	AlsoOn []MatchServerRecord `json:"alsoOn,omitempty"`
+}
+
+// MatchServerRecord names an entry on a metadata server.
+type MatchServerRecord struct {
+	Endpoint   string `json:"endpoint"`
+	ServerName string `json:"serverName,omitempty"`
+	RemoteID   string `json:"remoteId"`
+	// Confidence is from 0 to 1, nil when not scored.
+	Confidence *float64 `json:"confidence,omitempty"`
 }
 
 // ImportPerformerFromMetadataServer fills the performer from a
@@ -162,6 +173,8 @@ type StudioImport struct {
 	Endpoint        string                      `json:"endpoint"`
 	RemoteID        string                      `json:"studioId"`
 	FieldStrategies map[string]MetadataStrategy `json:"fieldStrategies,omitempty"`
+	// AlsoOn links the same studio's entries on other servers.
+	AlsoOn []MatchServerRecord `json:"alsoOn,omitempty"`
 }
 
 // ImportStudioFromMetadataServer fills the studio from a metadata-server
@@ -224,6 +237,12 @@ type VideoImport struct {
 	RemoveTagIDs       []int `json:"removedTagIds,omitempty"`
 	AddPerformerIDs    []int `json:"addedPerformerIds,omitempty"`
 	RemovePerformerIDs []int `json:"removedPerformerIds,omitempty"`
+	// SameSceneOn links the same scene's entries on other servers after
+	// this one is applied.
+	SameSceneOn []MatchServerRecord `json:"sameSceneOn,omitempty"`
+	// ReplacesLinks are links this entry takes the place of; each is
+	// removed from the video.
+	ReplacesLinks []MatchServerRecord `json:"replacesLinks,omitempty"`
 }
 
 // MarshalJSON sends Cove's set… switches, which default to true there.
@@ -311,6 +330,12 @@ type MetadataServerBatch struct {
 	// Refresh matches again the entities already linked to the server.
 	Refresh       bool     `json:"refreshAlreadyTagged,omitempty"`
 	ExcludeFields []string `json:"excludeFields,omitempty"`
+	// MinConfidence is the percentage a candidate must reach to be applied;
+	// nil uses Cove's setting.
+	MinConfidence *int `json:"minConfidence,omitempty"`
+	// Sources are the servers a research run asks, by endpoint or name, in
+	// order of preference. A batch asks Endpoint alone and ignores them.
+	Sources []string `json:"sources,omitempty"`
 }
 
 // StartTagMetadataServerBatch matches tags against a metadata server in a

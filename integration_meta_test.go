@@ -329,11 +329,8 @@ func TestIntegrationEntityMetadataServerUnconfigured(t *testing.T) {
 	if _, err := c.ImportTagFromMetadataServer(ctx, tag.ID, ep, "x"); !errors.As(err, &he) {
 		t.Errorf("unconfigured tag import = %v", err)
 	}
-	// Cove accepts the batch and fails it in the job.
-	job := must(c.StartTagMetadataServerBatch(ctx, MetadataServerBatch{Endpoint: ep, IDs: []int{tag.ID}}))(t)
-	var je *JobError
-	if j, err := c.WaitJob(ctx, job, pollEvery); err != nil && !errors.As(err, &je) {
-		t.Errorf("batch job = %+v, %v", j, err)
+	if _, err := c.StartTagMetadataServerBatch(ctx, MetadataServerBatch{Endpoint: ep, IDs: []int{tag.ID}}); !errors.As(err, &he) || he.StatusCode != 400 {
+		t.Errorf("unconfigured batch = %v", err)
 	}
 }
 

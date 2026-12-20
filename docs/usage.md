@@ -34,14 +34,13 @@ client sends; Cove rejects `X-Api-Key` and query-string keys.
 
 The client is safe for concurrent use: build one and share it.
 
-For a client that makes many requests, log in instead:
+A client can also sign in as a user instead:
 
 ```go
 c := cove.NewClient(url, cove.WithLogin("admin", password))
 ```
 
-Cove spends about 220 ms checking an API token on every request and about
-1 ms on a session token. `WithLogin` logs in on the first request, keeps the
+`WithLogin` logs in on the first request, keeps the
 session token (it lasts 15 minutes), logs in again a minute before it expires
 and once more if Cove answers 401. Cove allows about ten logins a minute; a
 refused login (429) is retried after growing pauses, about a minute in all, so
@@ -434,6 +433,11 @@ every video of a group not kept, in a job; the search's `Counts` follow each
 group from unresolved to resolved. Choices need a finished search; a running
 one answers `ErrConflict`. `DuplicateSearches` lists the latest searches.
 
+A merge can keep every file: `FileHandling: "attach"` with `Action: "merge"`
+moves the other copies' files onto the kept video, which ends up with several
+files and nothing removed. It cannot be combined with `DeleteFiles`, and the
+client refuses that before sending.
+
 ## Jobs
 
 ```go
@@ -446,7 +450,9 @@ video list, where Cove would work on the whole library. `StartIdentify`
 refuses a source (`IdentifyOptions.Sources`, metadata server endpoints) Cove
 is not configured with, which Cove itself would skip silently; a completed
 identify job may still have identified nothing, so read `Job.SubTask` or
-`Job.UnitsSucceeded`. `StartMissingVideoPhashes`
+`Job.UnitsSucceeded`. `IdentifyOptions.MinConfidence` (a percentage) sets
+how sure Cove must be before it applies a candidate, and `DryRun` records what
+it would apply without changing a video. `StartMissingVideoPhashes`
 hashes every video that has none (and returns a job that ends at once if there
 is nothing to do). `WaitJob` polls until the job stops or `ctx` ends; ending
 the context does not cancel the job. A scan defers files modified in the last
@@ -549,6 +555,12 @@ the `OnlyExisting…` switches link only what exists, and the overrides decide
 one entity at a time. A cover someone chose is kept unless
 `OverwriteExplicitCover` is set.
 
+The same entry is often on several servers. `PerformerImport.AlsoOn`,
+`StudioImport.AlsoOn` and `VideoImport.SameSceneOn` link those entries too
+(`MatchServerRecord`: endpoint and remote id). `VideoImport.ReplacesLinks`
+removes links to another scene that this entry takes the place of, since a
+video is one scene.
+
 ### Matching many at once
 
 ```go
@@ -562,9 +574,10 @@ jobID, err := c.StartPerformerMetadataServerBatch(ctx, cove.MetadataServerBatch{
 Also `StartTagMetadataServerBatch` and `StartStudioMetadataServerBatch`
 (which creates the parent studios it finds unless told not to). The job
 matches each entity by name, links and fills the ones found, and skips those
-already linked unless `Refresh` is set. Cove accepts a batch for an endpoint
-it does not know and fails it in the job, so wait for the job before
-trusting it ran.
+already linked unless `Refresh` is set; `MinConfidence` (a percentage)
+overrides how sure Cove must be before it applies a match. Cove refuses a batch for an endpoint
+it does not know with a 400 when it is started; other failures end the job,
+so wait for it before trusting it ran.
 
 ### Submitting
 

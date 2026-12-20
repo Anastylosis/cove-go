@@ -17,7 +17,7 @@ func TestDuplicateWorkflowRequests(t *testing.T) {
 	if err != nil || u != 3 || ch != 1 {
 		t.Errorf("SelectDuplicateKeepers = %d, %d, %v", u, ch, err)
 	}
-	q, job, err := c.ResolveDuplicates(ctx, sid, DuplicateResolution{GroupIDs: []int{4, 5}, Action: "merge", Metadata: &MergeMetadata{TagIDs: []int{}}})
+	q, job, err := c.ResolveDuplicates(ctx, sid, DuplicateResolution{GroupIDs: []int{4, 5}, Action: "merge", Metadata: &MergeMetadata{TagIDs: []int{}}, FileHandling: "attach"})
 	if err != nil || q != 2 || job != "j-5" {
 		t.Errorf("ResolveDuplicates = %d, %q, %v", q, job, err)
 	}
@@ -27,7 +27,7 @@ func TestDuplicateWorkflowRequests(t *testing.T) {
 	wantReq(t, *got, 2, "POST", base+"/groups/4/ignore", "")
 	wantReq(t, *got, 3, "DELETE", base+"/groups/4/ignore", "")
 	wantReq(t, *got, 4, "POST", base+"/auto-select", `{"rules":[{"type":"path","values":["/keep/"]},{"type":"resolution"}],"overwriteManual":true}`)
-	wantReq(t, *got, 5, "POST", base+"/resolve", `{"groupIds":[4,5],"action":"merge","metadata":{"tagIds":[]}}`)
+	wantReq(t, *got, 5, "POST", base+"/resolve", `{"groupIds":[4,5],"action":"merge","metadata":{"tagIds":[]},"fileHandling":"attach"}`)
 
 	l, gotL := replier(t, 200, `[{"id":"`+sid+`","matchType":"phash","distance":4,"status":"completed","groupCount":1,"videoCount":2,"unresolvedCount":1,"scoped":true,"createdAt":"2026-01-02T03:04:05Z"}]`)
 	if ss := must(l.DuplicateSearches(ctx, 5))(t); len(ss) != 1 || !ss[0].Scoped {
@@ -46,6 +46,18 @@ func TestDuplicateWorkflowRequests(t *testing.T) {
 			return err
 		}(),
 		func() error { _, _, err := c.ResolveDuplicates(ctx, sid, DuplicateResolution{}); return err }(),
+		func() error {
+			_, _, err := c.ResolveDuplicates(ctx, sid, DuplicateResolution{GroupIDs: []int{1}, FileHandling: "attach"})
+			return err
+		}(),
+		func() error {
+			_, _, err := c.ResolveDuplicates(ctx, sid, DuplicateResolution{GroupIDs: []int{1}, Action: "merge", FileHandling: "attach", DeleteFiles: true})
+			return err
+		}(),
+		func() error {
+			_, _, err := c.ResolveDuplicates(ctx, sid, DuplicateResolution{GroupIDs: []int{1}, FileHandling: "keep"})
+			return err
+		}(),
 	} {
 		if err == nil {
 			t.Error("refusal accepted")

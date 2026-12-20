@@ -18,3 +18,5 @@ func noErr(t *testing.T, err error) {
 		t.Fatal(err)
 	}
 }
+
+func ptr[T any](v T) *T { return &v }

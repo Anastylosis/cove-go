@@ -226,6 +226,12 @@ type IdentifyOptions struct {
 	// PerformerGenders keeps only performers of these genders, as for
 	// [VideoImport].
 	PerformerGenders []string `json:"performerGenders,omitzero"`
+	// MinConfidence is the percentage a candidate must reach to be applied;
+	// nil uses Cove's setting.
+	MinConfidence *int `json:"minConfidence,omitempty"`
+	// DryRun scores and records what would be applied without changing a
+	// video.
+	DryRun bool `json:"dryRun,omitempty"`
 }
 
 // StartIdentify starts an identify job for the videos and returns its id.

@@ -22,22 +22,22 @@ func TestMetadataServerEntityRequests(t *testing.T) {
 			return err
 		}, "POST", "/api/performers/2/metadata-server/import", `{"endpoint":"https://box.test/graphql","performerId":"r2","fieldStrategies":{"name":"ignore"}}`},
 		{func() error {
-			_, err := c.ImportStudioFromMetadataServer(ctx, 3, StudioImport{Endpoint: ep, RemoteID: "r3"})
+			_, err := c.ImportStudioFromMetadataServer(ctx, 3, StudioImport{Endpoint: ep, RemoteID: "r3", AlsoOn: []MatchServerRecord{{Endpoint: "https://other.test/graphql", RemoteID: "o3", Confidence: ptr(0.9)}}})
 			return err
-		}, "POST", "/api/studios/3/metadata-server/import", `{"endpoint":"https://box.test/graphql","studioId":"r3"}`},
+		}, "POST", "/api/studios/3/metadata-server/import", `{"endpoint":"https://box.test/graphql","studioId":"r3","alsoOn":[{"endpoint":"https://other.test/graphql","remoteId":"o3","confidence":0.9}]}`},
 		{func() error {
-			_, err := c.ImportVideoFromMetadataServer(ctx, 4, VideoImport{Endpoint: ep, RemoteID: "r4", SkipTags: true, MarkOrganized: true, PerformerGenders: []string{}})
+			_, err := c.ImportVideoFromMetadataServer(ctx, 4, VideoImport{Endpoint: ep, RemoteID: "r4", SkipTags: true, MarkOrganized: true, PerformerGenders: []string{}, SameSceneOn: []MatchServerRecord{{Endpoint: "https://other.test/graphql", ServerName: "Other", RemoteID: "o4"}}, ReplacesLinks: []MatchServerRecord{{Endpoint: ep, RemoteID: "old4"}}})
 			return err
-		}, "POST", "/api/videos/4/metadata-server/import", `{"endpoint":"https://box.test/graphql","markOrganized":true,"performerGenders":[],"setCoverImage":true,"setPerformers":true,"setStudio":true,"setTags":false,"videoId":"r4"}`},
+		}, "POST", "/api/videos/4/metadata-server/import", `{"endpoint":"https://box.test/graphql","markOrganized":true,"performerGenders":[],"replacesLinks":[{"endpoint":"https://box.test/graphql","remoteId":"old4"}],"sameSceneOn":[{"endpoint":"https://other.test/graphql","serverName":"Other","remoteId":"o4"}],"setCoverImage":true,"setPerformers":true,"setStudio":true,"setTags":false,"videoId":"r4"}`},
 		{func() error { _, err := c.SubmitVideoDraft(ctx, 4, ep); return err }, "POST", "/api/videos/4/metadata-server/submit-draft", `{"endpoint":"https://box.test/graphql"}`},
 		{func() error { _, err := c.SubmitTagDraft(ctx, 1, ep); return err }, "POST", "/api/tags/1/metadata-server/submit-draft", `{"endpoint":"https://box.test/graphql"}`},
 		{func() error { _, err := c.SubmitPerformerDraft(ctx, 2, ep); return err }, "POST", "/api/performers/2/metadata-server/submit-draft", `{"endpoint":"https://box.test/graphql"}`},
 		{func() error { _, err := c.SubmitStudioDraft(ctx, 3, ep); return err }, "POST", "/api/studios/3/metadata-server/submit-draft", `{"endpoint":"https://box.test/graphql"}`},
 		{func() error { return c.SubmitVideoFingerprints(ctx, 4, ep) }, "POST", "/api/videos/4/metadata-server/submit-fingerprints", `{"endpoint":"https://box.test/graphql"}`},
 		{func() error {
-			_, err := c.StartTagMetadataServerBatch(ctx, MetadataServerBatch{Endpoint: ep, IDs: []int{1}})
+			_, err := c.StartTagMetadataServerBatch(ctx, MetadataServerBatch{Endpoint: ep, IDs: []int{1}, MinConfidence: ptr(80)})
 			return err
-		}, "POST", "/api/tags/metadata-server/batch-tag", `{"endpoint":"https://box.test/graphql","ids":[1]}`},
+		}, "POST", "/api/tags/metadata-server/batch-tag", `{"endpoint":"https://box.test/graphql","ids":[1],"minConfidence":80}`},
 		{func() error {
 			_, err := c.StartPerformerMetadataServerBatch(ctx, MetadataServerBatch{Endpoint: ep, All: true, Criteria: map[string]any{"favorite": true}, Refresh: true})
 			return err

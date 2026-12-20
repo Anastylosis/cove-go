@@ -599,6 +599,39 @@ func TestIntegrationDuplicateWorkflow(t *testing.T) {
 	}
 }
 
+func TestIntegrationDuplicateMergeAttach(t *testing.T) {
+	ctx := context.Background()
+	s := newScratch(t)
+	c := s.c
+	host, box := s.dir("attach")
+	s.clip(host, "keep.mp4")
+	s.clip(host, "lose.mp4")
+	s.scan(ctx, box)
+	keep, lose := s.video(ctx, box+"/keep.mp4"), s.video(ctx, box+"/lose.mp4")
+
+	srch := must(c.StartDuplicateSearch(ctx, DuplicateSearchOptions{MatchType: MatchPhash, IncludePaths: []string{box},
+		KeeperRules: []KeeperRule{{Type: "path", Values: []string{"/keep."}}}}))(t)
+	t.Cleanup(func() { _ = c.DeleteDuplicateSearch(context.Background(), srch.SearchID) })
+	if _, err := c.WaitJob(ctx, srch.JobID, pollEvery); err != nil {
+		t.Fatal(err)
+	}
+	groups := must(c.DuplicateGroups(ctx, srch.SearchID))(t)
+	if len(groups) != 1 {
+		t.Fatalf("groups = %+v", groups)
+	}
+	_, job, err := c.ResolveDuplicates(ctx, srch.SearchID, DuplicateResolution{GroupIDs: []int{groups[0].ID}, Action: "merge", FileHandling: "attach"})
+	noErr(t, err)
+	if _, err := c.WaitJob(ctx, job, pollEvery); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.GetVideo(ctx, lose.ID); !errors.Is(err, ErrNotFound) {
+		t.Errorf("merged copy = %v, want ErrNotFound", err)
+	}
+	if v := must(c.GetVideo(ctx, keep.ID))(t); len(v.Files) != 2 {
+		t.Errorf("kept video has %d files, want both", len(v.Files))
+	}
+}
+
 func TestIntegrationMaintenance(t *testing.T) {
 	ctx := context.Background()
 	s := newScratch(t)

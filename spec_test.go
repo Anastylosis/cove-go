@@ -26,7 +26,7 @@ import (
 // OpenAPI document of the Cove release this module targets.
 
 const (
-	targetSpec = "openapi/v1.8.0.json"
+	targetSpec = "openapi/v1.9.0.json"
 	usedList   = "openapi/used.txt"
 )
 

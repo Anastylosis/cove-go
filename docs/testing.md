@@ -8,7 +8,7 @@ unknown query parameter or a body field of the wrong type all pass.
 
 `spec_test.go` closes that gap. Its `TestMain` replaces
 `http.DefaultTransport` with one that checks each request on its way to the
-stub against `openapi/v1.8.0.json`, the document of the Cove release this
+stub against `openapi/v1.9.0.json`, the document of the Cove release this
 module targets:
 
 - the method and path match an operation (the most specific template wins,
@@ -82,7 +82,7 @@ and left out.
 
 ## The OpenAPI document
 
-`openapi/v1.8.0.json` is what Cove 1.8.0 serves at `/openapi/v1.json`,
+`openapi/v1.9.0.json` is what Cove 1.9.0 serves at `/openapi/v1.json`,
 unmodified (Cove is AGPL-3.0; see [openapi/README.md](../openapi/README.md)).
 The directory carries its own `go.mod`, which keeps it out of the module zip
 that dependents download; the tests read it from the checkout. On a new

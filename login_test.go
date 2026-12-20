@@ -179,7 +179,7 @@ func TestLoginWaitsOutARateLimit(t *testing.T) {
 			_, _ = w.Write([]byte(`{"token":"t"}`))
 			return
 		}
-		_, _ = w.Write([]byte(`{"version":"1.8.0"}`))
+		_, _ = w.Write([]byte(`{"version":"1.9.0"}`))
 	}))
 	defer srv.Close()
 	if _, err := NewClient(srv.URL, WithLogin("u", "p")).Status(context.Background()); err != nil || logins != 3 {

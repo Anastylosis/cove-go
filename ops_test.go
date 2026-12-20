@@ -387,7 +387,9 @@ func TestStartJobs(t *testing.T) {
 			return c.StartGenerate(ctx, GenerateOptions{VideoIDs: []int{1, 2}, Phashes: true})
 		},
 		func() (string, error) { return c.StartMissingVideoPhashes(ctx) },
-		func() (string, error) { return c.StartIdentify(ctx, IdentifyOptions{VideoIDs: []int{4}}) },
+		func() (string, error) {
+			return c.StartIdentify(ctx, IdentifyOptions{VideoIDs: []int{4}, MinConfidence: ptr(70), DryRun: true})
+		},
 	} {
 		if id, err := call(); err != nil || id != "j9" {
 			t.Fatal(id, err)
@@ -396,7 +398,7 @@ func TestStartJobs(t *testing.T) {
 	wantReq(t, *got, 0, "POST", "/api/metadata/scan", `{"paths":["/m/a"],"rescan":true,"scanGeneratePhashes":true}`)
 	wantReq(t, *got, 1, "POST", "/api/metadata/generate", `{"videoIds":[1,2],"thumbnails":false,"previews":false,"sprites":false,"vrStereo":false,"segmentCovers":false,"phashes":true,"md5":false,"imageThumbnails":false,"imagePhashes":false,"galleryThumbnails":false,"audioPhashes":false,"textPhashes":false,"overwrite":false}`)
 	wantReq(t, *got, 2, "POST", "/api/jobs/generate-video-phashes", "")
-	wantReq(t, *got, 3, "POST", "/api/metadata/identify", `{"videoIds":[4]}`)
+	wantReq(t, *got, 3, "POST", "/api/metadata/identify", `{"videoIds":[4],"minConfidence":70,"dryRun":true}`)
 
 	// Without ids or paths Cove would work on the whole library.
 	n := len(*got)

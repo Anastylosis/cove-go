@@ -4,7 +4,7 @@
 
 `go test ./...` must pass with **no outbound network**. Every unit test drives
 an `httptest` stub; CI enforces it with `offline-isolation`. Every request a
-test sends is validated against `openapi/v1.8.0.json`, and the run fails
+test sends is validated against `openapi/v1.9.0.json`, and the run fails
 listing the ones Cove would reject; see [docs/testing.md](docs/testing.md).
 
 The live suites run against a real Cove, the dev rig in `dev/`:

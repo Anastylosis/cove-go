@@ -30,7 +30,7 @@ import (
 )
 
 // TestedCoveVersion is the Cove release this package is tested against.
-const TestedCoveVersion = "1.8.0"
+const TestedCoveVersion = "1.9.0"
 
 // DefaultMaxResponseBytes caps how much of a response is read.
 const DefaultMaxResponseBytes = 50 << 20
@@ -110,8 +110,8 @@ func WithAPIToken(token string) Option {
 }
 
 // WithLogin authenticates as a user: the client logs in, renews the session
-// and retries a refused login itself. It is faster than an API token for a
-// busy client; see docs/usage.md#connecting. It wins over [WithAPIToken].
+// and retries a refused login itself; see docs/usage.md#connecting. It wins
+// over [WithAPIToken].
 func WithLogin(username, password string) Option {
 	return func(c *Client) { c.user, c.pass = username, password }
 }

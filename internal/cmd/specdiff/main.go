@@ -1,7 +1,7 @@
 // Command specdiff shows what changed, between two saved Cove OpenAPI
 // documents, in the paths and schemas cove-go uses (openapi/used.txt).
 //
-//	go run ./internal/cmd/specdiff openapi/v1.8.0.json new.json
+//	go run ./internal/cmd/specdiff openapi/v1.9.0.json new.json
 package main
 
 import (
