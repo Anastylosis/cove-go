@@ -131,7 +131,7 @@ func TestLoginRetryResendsBody(t *testing.T) {
 	}))
 	defer srv.Close()
 	c := NewClient(srv.URL, WithLogin("u", "p"))
-	if err := c.SetImage(context.Background(), KindVideo, 1, strings.NewReader("IMG"), "image/jpeg"); err != nil {
+	if err := c.SetEntityImage(context.Background(), KindVideo, 1, strings.NewReader("IMG"), "image/jpeg"); err != nil {
 		t.Fatal(err)
 	}
 	if len(bodies) != 2 || bodies[0] != bodies[1] || !strings.Contains(bodies[0], "IMG") {

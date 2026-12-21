@@ -8,7 +8,7 @@ The import path ends in `cove-go`; the package is `cove`.
 
 **Connecting** · [the client](#connecting) · [your HTTP client](#bring-your-own-http-client) · [checking the server](#checking-the-server)
 
-**Videos** · [reading](#reading-videos) · [files and fingerprints](#files-and-fingerprints) · [filtering](#filtering) · [the whole library](#the-whole-library) · [tags on a list](#tag-names-on-a-list) · [writing](#writing-videos) · [clearing](#clearing-fields) · [tags and performers](#adding-and-removing-tags-and-performers) · [URLs](#urls) · [covers](#covers)
+**Videos** · [reading](#reading-videos) · [files and fingerprints](#files-and-fingerprints) · [filtering](#filtering) · [the whole library](#the-whole-library) · [tags on a list](#tag-names-on-a-list) · [writing](#writing-videos) · [clearing](#clearing-fields) · [tags and performers](#adding-and-removing-tags-and-performers) · [URLs](#urls) · [covers](#covers-and-images)
 
 **Files and library** · [files](#moving-and-deleting-files) · [videos](#deleting-merging-and-splitting-videos) · [duplicates](#duplicate-search) · [jobs](#jobs) · [metadata servers](#metadata-servers) · [system](#system-backups-and-sidecars)
 
@@ -269,27 +269,32 @@ read the video afterwards and check.
 
 ```go
 if v.ImagePath == nil { // no cover uploaded yet
-    err := c.SetImage(ctx, cove.KindVideo, 42, bytes.NewReader(jpeg), "image/jpeg")
+    err := c.SetEntityImage(ctx, cove.KindVideo, 42, bytes.NewReader(jpeg), "image/jpeg")
 }
-err = c.DeleteImage(ctx, cove.KindVideo, 42) // back to Cove's generated cover
-img, contentType, err := c.Image(ctx, cove.KindVideo, 42, 0) // the cover Cove shows
+err = c.DeleteEntityImage(ctx, cove.KindVideo, 42) // back to Cove's generated cover
+img, contentType, err := c.EntityImage(ctx, cove.KindVideo, 42, 0) // the cover Cove shows
 ```
 
-The same calls set, delete and download the image of a performer, studio
-or tag (`KindPerformer`, …). `SetImageFrom` uses an image already in the
+The same calls set, delete and download the image of a performer, studio,
+tag, group, gallery, audio, text or segment (`KindPerformer`, …).
+`SetEntityImageFrom` (performers, studios, tags, groups and galleries) uses an image already in the
 library, one of its images or a video's cover, without uploading:
 
 ```go
-err = c.SetImageFrom(ctx, cove.KindPerformer, id, cove.ImageSource{VideoID: 42})
+err = c.SetEntityImageFrom(ctx, cove.KindPerformer, id, cove.ImageSource{VideoID: 42})
 ```
 
 **An upload deletes the previous upload for good**; nothing restores it.
 `ImagePath` is `nil` exactly when no image has been uploaded, so check it
-before replacing one you may want back. `DeleteImage` answers `ErrNotFound`
-both for a missing entity and for one with no uploaded image. `Image` with a
-positive size asks Cove for a smaller copy.
+before replacing one you may want back. `DeleteEntityImage` answers `ErrNotFound`
+for a missing entity and, for most kinds, for one with no uploaded image.
+`EntityImage` with a positive size asks Cove for a smaller copy.
 
-`SetImage` takes a reader, not a URL: downloading a scraped image needs SSRF
+Groups and galleries also have a back image: `SetBackImage`, `BackImage`,
+`DeleteBackImage` and, for galleries, `SetGalleryBackImageFrom`.
+`SetSegmentImageFromFrame` takes a segment's image from its video.
+
+`SetEntityImage` takes a reader, not a URL: downloading a scraped image needs SSRF
 rules and a size cap, which are the caller's.
 
 `ImagePath` comes back with Cove's `access_token` parameter removed. Cove
@@ -361,7 +366,7 @@ err = c.GenerateVideoScreenshot(ctx, id, &at) // the generated thumbnail only
 
 A comparison is `same`, `upgrade`, `differs`, or `unavailable` when Cove
 could not fetch or read an image. Setting the cover from a frame deletes an
-uploaded one for good, like `SetImage`, and gives `ErrConflict` if the
+uploaded one for good, like `SetEntityImage`, and gives `ErrConflict` if the
 cover changed meanwhile.
 
 ## Deleting, merging and splitting videos

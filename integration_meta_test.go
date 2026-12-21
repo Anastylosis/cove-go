@@ -524,7 +524,7 @@ func TestIntegrationEntityImages(t *testing.T) {
 	c := writeClient(t)
 	name := "cove-go-it-" + randHex(3)
 	video := rigVideos(t, c, 1)[0].ID
-	if b, ct, err := c.Image(ctx, KindVideo, video, 0); err != nil || len(b) == 0 || !strings.HasPrefix(ct, "image/") {
+	if b, ct, err := c.EntityImage(ctx, KindVideo, video, 0); err != nil || len(b) == 0 || !strings.HasPrefix(ct, "image/") {
 		t.Errorf("video cover = %d bytes, %q, %v", len(b), ct, err)
 	}
 
@@ -535,20 +535,34 @@ func TestIntegrationEntityImages(t *testing.T) {
 	st := must(c.CreateStudio(ctx, StudioCreate{Name: name}))(t)
 	t.Cleanup(func() { _ = c.DeleteStudio(context.Background(), st.ID) })
 
+	g := must(c.CreateGroup(ctx, GroupCreate{Name: name}))(t)
+	t.Cleanup(func() { _ = c.DeleteGroup(context.Background(), g.ID) })
+	noErr(t, c.SetBackImage(ctx, KindGroup, g.ID, bytes.NewReader(tinyJPEG(t)), "image/jpeg"))
+	if b, ct, err := c.BackImage(ctx, KindGroup, g.ID, 0); err != nil || len(b) == 0 || !strings.HasPrefix(ct, "image/") {
+		t.Errorf("group back image = %d bytes, %q, %v", len(b), ct, err)
+	}
+	if got := must(c.GetGroup(ctx, g.ID))(t); got.BackImagePath == nil || strings.Contains(*got.BackImagePath, "access_token") {
+		t.Errorf("group back image path = %v", got.BackImagePath)
+	}
+	noErr(t, c.DeleteBackImage(ctx, KindGroup, g.ID))
+	if _, _, err := c.BackImage(ctx, KindGroup, g.ID, 0); !errors.Is(err, ErrNotFound) {
+		t.Errorf("group back image after delete = %v, want ErrNotFound", err)
+	}
+
 	for _, e := range []struct {
 		kind Kind
 		id   int
-	}{{KindPerformer, p.ID}, {KindTag, tg.ID}, {KindStudio, st.ID}} {
-		if _, _, err := c.Image(ctx, e.kind, e.id, 0); !errors.Is(err, ErrNotFound) {
+	}{{KindPerformer, p.ID}, {KindTag, tg.ID}, {KindStudio, st.ID}, {KindGroup, g.ID}} {
+		if _, _, err := c.EntityImage(ctx, e.kind, e.id, 0); !errors.Is(err, ErrNotFound) {
 			t.Errorf("%s with no image = %v, want ErrNotFound", e.kind, err)
 		}
-		noErr(t, c.SetImage(ctx, e.kind, e.id, bytes.NewReader(tinyJPEG(t)), "image/jpeg"))
-		if b, ct, err := c.Image(ctx, e.kind, e.id, 0); err != nil || len(b) == 0 || !strings.HasPrefix(ct, "image/") {
+		noErr(t, c.SetEntityImage(ctx, e.kind, e.id, bytes.NewReader(tinyJPEG(t)), "image/jpeg"))
+		if b, ct, err := c.EntityImage(ctx, e.kind, e.id, 0); err != nil || len(b) == 0 || !strings.HasPrefix(ct, "image/") {
 			t.Errorf("%s image = %d bytes, %q, %v", e.kind, len(b), ct, err)
 		}
-		noErr(t, c.SetImageFrom(ctx, e.kind, e.id, ImageSource{VideoID: video}))
-		noErr(t, c.DeleteImage(ctx, e.kind, e.id))
-		if _, _, err := c.Image(ctx, e.kind, e.id, 0); !errors.Is(err, ErrNotFound) {
+		noErr(t, c.SetEntityImageFrom(ctx, e.kind, e.id, ImageSource{VideoID: video}))
+		noErr(t, c.DeleteEntityImage(ctx, e.kind, e.id))
+		if _, _, err := c.EntityImage(ctx, e.kind, e.id, 0); !errors.Is(err, ErrNotFound) {
 			t.Errorf("%s after delete = %v, want ErrNotFound", e.kind, err)
 		}
 	}

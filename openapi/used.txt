@@ -350,6 +350,31 @@ schema ResolveScrapeRelationsResultDto
 schema ScrapeRelationMatchDto
 schema ApplyVideoScrapeAttemptDto
 schema ScrapeCollectionItemSelectionDto
+POST /api/segments/{id}/image
+GET /api/segments/{id}/image
+DELETE /api/segments/{id}/image
+POST /api/segments/{id}/image/from-frame
+POST /api/audios/{id}/image
+GET /api/audios/{id}/image
+DELETE /api/audios/{id}/image
+POST /api/texts/{id}/image
+GET /api/texts/{id}/image
+DELETE /api/texts/{id}/image
+POST /api/groups/{id}/image/front
+GET /api/groups/{id}/image/front
+DELETE /api/groups/{id}/image/front
+PUT /api/groups/{id}/image/front/source
+POST /api/groups/{id}/image/back
+GET /api/groups/{id}/image/back
+DELETE /api/groups/{id}/image/back
+POST /api/galleries/{id}/image
+GET /api/galleries/{id}/image
+DELETE /api/galleries/{id}/image
+PUT /api/galleries/{id}/image/source
+POST /api/galleries/{id}/image/back
+GET /api/galleries/{id}/image/back
+DELETE /api/galleries/{id}/image/back
+PUT /api/galleries/{id}/image/back/source
 # Called only by the integration tests, to clean up.
 DELETE /api/texts/{id}
 # Not wrapped, each with the reason: the operation duplicates one above, or

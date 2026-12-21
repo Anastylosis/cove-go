@@ -89,14 +89,14 @@ lost.
 Uploading a cover makes Cove delete the previously uploaded one. Nothing can
 bring it back, so a caller that may need to undo should check
 `Video.ImagePath` (nil when nothing was uploaded) before replacing it.
-`DeleteImage` answers `ErrNotFound` both for a missing video and for one
+`DeleteEntityImage` answers `ErrNotFound` both for a missing video and for one
 with no uploaded cover.
 
 ## What it does not do
 
-**It does not fetch images from elsewhere.** `SetImage` takes a reader.
+**It does not fetch images from elsewhere.** `SetEntityImage` takes a reader.
 Downloading a scraped URL needs SSRF rules, a size cap and an expiry policy,
-all of which belong to the caller. (`Image` downloads what Cove itself
+all of which belong to the caller. (`EntityImage` downloads what Cove itself
 holds.)
 
 **It does not define a media-manager interface.** Consumers declare the few

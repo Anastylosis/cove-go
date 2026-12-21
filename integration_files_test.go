@@ -517,7 +517,7 @@ func TestIntegrationVideoCreateAndCovers(t *testing.T) {
 	if got := must(c.GetVideo(ctx, v.ID))(t); got.ImagePath == nil {
 		t.Error("no cover after SetVideoCoverFromFrame")
 	}
-	noErr(t, c.DeleteImage(ctx, KindVideo, v.ID))
+	noErr(t, c.DeleteEntityImage(ctx, KindVideo, v.ID))
 	cmp := must(c.CompareVideoCover(ctx, v.ID, "https://img.invalid/cover.jpg"))(t)
 	if cmp.Verdict != "unavailable" {
 		t.Errorf("comparison with an unreachable image = %+v", cmp)

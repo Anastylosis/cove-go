@@ -107,7 +107,7 @@ err = c.DeleteVideo(ctx, id, cove.VideoDeletion{})
 It can now also delete what Cove generated for the video (`Generated`), and
 `DeleteVideos` takes the same options for many.
 
-### `SetVideoCover` and `DeleteVideoCover` are `SetImage` and `DeleteImage`
+### `SetVideoCover` and `DeleteVideoCover` are `SetEntityImage` and `DeleteEntityImage`
 
 ```go
 // v0.3
@@ -116,9 +116,16 @@ err = c.DeleteVideoCover(ctx, id)
 // v0.4
 err = c.SetImage(ctx, cove.KindVideo, id, r, "image/jpeg")
 err = c.DeleteImage(ctx, cove.KindVideo, id)
+// v0.6
+err = c.SetEntityImage(ctx, cove.KindVideo, id, r, "image/jpeg")
+err = c.DeleteEntityImage(ctx, cove.KindVideo, id)
 ```
 
-The same calls handle performers', studios' and tags' images.
+The same calls handle the images of every other kind. v0.4 and v0.5 named
+them `SetImage`, `SetImageFrom`, `DeleteImage` and `Image`; from v0.6.0 they are
+`SetEntityImage`, `SetEntityImageFrom`, `DeleteEntityImage` and `EntityImage`,
+because `Image` is now an item of the library and `DeleteImage` deletes one.
+The arguments differ, so the compiler finds every old call.
 
 ### `Job.StartedAt` and `Job.CompletedAt` are times
 
