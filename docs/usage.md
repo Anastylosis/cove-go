@@ -14,6 +14,8 @@ The import path ends in `cove-go`; the package is `cove`.
 
 **Tags, performers and studios** · [finding by name](#finding-by-name) · [find or create](#find-or-create) · [by id](#by-id) · [deleting](#deleting)
 
+**Other items** · [images, galleries, audios and texts](#images-galleries-audios-and-texts) · [segments and spans](#segments-and-spans) · [groups](#groups)
+
 **The rest** · [errors](#errors) · [the dev rig](#the-dev-rig)
 
 ---
@@ -949,6 +951,84 @@ extension still refers to a source. Adding an alias appends it on the
 server, so an alias another client adds at the same time is kept, which
 replacing the whole list through an update would not do.
 
+## Images, galleries, audios and texts
+
+These four work like videos and share one set of calls, shown here for images;
+read `Gallery`, `Audio` or `Text` for `Image` in the names.
+
+```go
+im, err := c.CreateImageFromFile(ctx, "/media/a.jpg") // at once, without a scan
+im, err = c.UpdateImage(ctx, im.ID, cove.ImageUpdate{Title: &title, TagIDs: []int{tagID}})
+im, err = c.ClearImageFields(ctx, im.ID, cove.ImageFieldDate, cove.ImageFieldStudio)
+ims, total, err := c.FindImages(ctx, cove.ImageFilter{TagIDs: []int{tagID}}, 1, 50)
+all, err := c.FindAllImages(ctx, cove.ImageFilter{PathIncludes: "/media/trip/"})
+tot, err := c.ImageTotals(ctx, cove.ImageFilter{}) // how many, how big
+err = c.BulkUpdateImages(ctx, ids, cove.ImageBulkUpdate{TagIDs: []int{tagID}, TagMode: cove.BulkAdd})
+err = c.DeleteImage(ctx, im.ID, cove.MediaDeletion{Files: true}) // the file too
+```
+
+`GetImage`, `CreateImage` (a record without a file), `DeleteImages` and
+`RescanImage` (both start a job) complete the set. Updates follow the rules of
+[writing videos](#writing-videos): nil leaves a field, a set list replaces it, a
+blank string is refused. Filters take any other criterion Cove has through
+`Criteria`, as for [videos](#any-criterion). An item from a list has only
+`TagIDs` (a gallery has its `Tags`), and an audio or text from a list also lacks
+its groups and custom fields; the `Get` calls fill them.
+
+- **Images:** `FindImageIDs` returns every matching id in one request.
+- **Audios:** `AudioTotals` adds up the length too.
+- **Texts:** `ReadText` returns the file as it is, `TextContent` what Cove shows
+  for it, `FindTextByPath` the text owning a file.
+- **Galleries** cannot be created from a file: a scan makes them from folders
+  and archives, `CreateGallery` makes an empty one. `DeleteGallery` keeps the
+  images and files.
+
+```go
+n, err := c.AddGalleryImages(ctx, g.ID, im1.ID, im2.ID) // how many were new
+err = c.SetGalleryCover(ctx, g.ID, im2.ID)              // one of its images; ResetGalleryCover undoes it
+ch, err := c.CreateGalleryChapter(ctx, g.ID, "Day two", 40)
+```
+
+`GalleryCover` downloads the cover Cove shows, whatever it comes from;
+`EntityImage` only an uploaded one. **Choosing or resetting the cover deletes an
+uploaded one for good.**
+
+## Segments and spans
+
+A segment marks a stretch of a video, or an instant when it has no end: where a
+tag, a performer or a face is, or anything a source of yours records.
+
+```go
+s, err := c.CreateSegment(ctx, videoID, cove.SegmentCreate{StartSec: 12, EndSec: &end, Kind: "tag", TagID: tagID})
+s, err = c.UpdateSegment(ctx, videoID, s.ID, cove.SegmentUpdate{EndSec: &later})
+ss, err := c.VideoSegments(ctx, videoID)
+found, total, err := c.FindSegments(ctx, cove.SegmentFilter{TagIDs: []int{tagID}}, 1, 50) // across videos
+```
+
+Cove replaces a segment whole when it is changed, so `UpdateSegment` and
+`ClearSegmentFields` read it first and send it back with your changes; a change
+by someone else in between is lost. `RemoveSegmentTag` takes a tag off many
+segments and **deletes those of kind `"tag"`**, which mark nothing without it.
+`SegmentKinds` and `SegmentSources` list the values in use.
+
+Cove shows segments as spans: a display profile hides some and joins
+neighbours. **The built-in default profile hides spans under 10 seconds and joins
+gaps of up to 8**, so a short segment has no span there.
+
+```go
+set, err := c.VideoSpans(ctx, videoID, 0)                // 0: the default profile
+d, err := c.GetSpan(ctx, videoID, set.Spans[0].Key, set.ProfileID)
+both, err := c.QueryVideoSpans(ctx, videoID, 0, cove.SpanQuery{
+    Operator: cove.SpanIntersection, // or SpanUnion, SpanDifference
+    Operands: []cove.SpanOperand{{TagIDs: []int{tagID}}, {Kind: "face"}},
+})
+page, err := c.FindSpans(ctx, cove.SpanSearch{TagIDs: []int{tagID}}, 1, 50) // across videos; CountSpans counts
+```
+
+`SpanPage.TotalCount` is -1 when Cove stopped before counting; `CountSpans`
+always counts. A span can be added to a group with
+[`AddGroupSpans`](#groups).
+
 ## Groups
 
 A group is an ordered set of items: whole videos, ranges of a video, and
@@ -1069,8 +1149,9 @@ h, err := c.History(ctx, cove.KindVideo, videoID)        // plays, likes, sessio
 err = c.ResetActivity(ctx, cove.KindVideo, videoID)      // plays and watching; likes stay
 ```
 
-Plays are for videos; likes, history and activity resets for videos,
-images, audio and texts. Taking back the latest play also clears the
+Plays are for videos, activity resets for videos and audios; likes and
+history for videos, images, audios and texts. A gallery's likes are its images'
+(`GalleryLikes`). Taking back the latest play also clears the
 last-played time, even if an earlier play remains. `ResetAllActivity`
 clears the user's watching on everything (ratings, likes and favorites
 stay). `RecordInteraction` and `Interactions` write and read the finer

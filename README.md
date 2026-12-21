@@ -61,6 +61,11 @@ Cove has retired). A test keeps this count honest.
 - **Groups:** creating, updating, clearing, bulk updates and deletes,
   finding; items (videos, ranges of a video and any other kind), sub-groups
   and their order; dynamic groups' queries and snapshots; playback manifests.
+- **Images, galleries, audios and texts:** creating (from a file, too),
+  updating and clearing every field, bulk updates and deletes, finding and
+  totals; gallery images, covers and chapters; a text's file and content.
+- **Segments and spans:** marking stretches of a video, finding them across
+  videos, and the spans Cove or a query of yours makes of them.
 - **Ratings, favorites, plays, likes and history**, per user.
 - **Custom fields, tag groups and tag applications;** saved filters.
 - **Scrape attempts:** scraping a video, audio, text, image, gallery or group
@@ -74,10 +79,9 @@ Cove has retired). A test keeps this count honest.
 - **The server:** status, health, statistics, configuration, scrapers,
   logs, global search, sessions, API tokens and first-owner setup.
 
-Galleries, images, audio, texts, segments, AI and face recognition,
-file health, user administration, extensions and streaming are not wrapped
-yet; they come
-in the next releases, toward the whole API.
+Faces and other AI results, file health, user administration, segment display
+profiles, extensions and streaming are not wrapped yet; they come in the next
+releases, toward the whole API.
 
 ## Which Cove it works against
 
@@ -87,6 +91,7 @@ each release of this module is tested against one Cove release,
 
 | cove-go | Cove |
 |---|---|
+| 0.6.x | 1.9.0 |
 | 0.5.x | 1.9.0 |
 | 0.4.x | 1.8.0 |
 | 0.3.x | 1.8.0 |

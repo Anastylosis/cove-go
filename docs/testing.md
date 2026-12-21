@@ -28,8 +28,9 @@ exercises is also shown to send what the target Cove accepts.
 
 A whole run (no `-run` filter) also fails if an operation listed in
 `openapi/used.txt` was never sent, so every call the client makes has at
-least one test that puts its request through the check. Operations under the
-list's "Called only by the integration tests" heading are exempt.
+least one test that puts its request through the check. Operations under a
+"Called only by the integration tests" heading in the list, when there is one,
+are exempt.
 
 The validator is a JSON Schema 2020-12 implementation
 (`github.com/santhosh-tekuri/jsonschema/v6`, test-only), the dialect OpenAPI
@@ -51,6 +52,8 @@ Notes:
   without a word. Every object schema without its own
   `additionalProperties` is closed; dictionaries such as `customFields`
   stay open.
+- A redirect Cove answers with is followed unchecked: the client did not write
+  that URL.
 - Only clients using the default transport are checked. A test that passes
   its own `http.Client` with a custom `Transport` bypasses the check.
 - The cache nonce `_cg` (see [cove-api.md](cove-api.md)) is the one query
@@ -101,8 +104,9 @@ has the whole procedure.
   delete. They run only when `COVE_RIG=1` **and** the server's library roots
   are exactly `/media` and `/scratch`, the rig's; anywhere else the first
   writing test fails before anything is sent. Each test removes what it
-  made: `cove-go-it-*` tags, performers and studios, edits to the rig's
-  first two videos, which it undoes, and clips of its own in `/scratch`.
+  made: `cove-go-it-*` records and segments, edits to the rig's first two
+  videos, which it undoes, and clips, images, audio and texts of its own in
+  `/scratch`.
 
 ```sh
 dev/test.sh -race   # both, against the rig; extra flags go to go test

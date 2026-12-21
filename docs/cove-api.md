@@ -173,3 +173,17 @@ re-checks them.
   (`POST /api/<kind>/research`) read.
 - A performer scrape that finds nothing, including one with no scraper for
   the site, is a 404 `{"error":"Scrape returned no performer metadata."}`.
+- Images, galleries, audios and texts: `PUT` is partial as for videos. Strings
+  and the date clear with `""`; `clearFields` clears the studio, and the date of
+  images and galleries only. Bulk updates clear all but the title through
+  `clearFields`. Groups are sent as `groupIds`, a list of `{groupId, videoIndex}`.
+- `GET /api/galleries/{id}/cover` redirects to the uploaded cover, or to the
+  thumbnail of the chosen or first image. Setting or resetting the cover deletes
+  an uploaded one.
+- `PUT /api/videos/{id}/segments/{id}` replaces the segment whole: a field left
+  out becomes null. A segment of kind `tag` needs a tag (400), and
+  `bulk/remove-tag` deletes such segments. Times past the video's end are
+  accepted.
+- The built-in default segment display profile drops spans under 10 s and joins
+  gaps of up to 8 s; the built-in "Raw" one does neither. `spans/search` takes at
+  most 100 a page.
