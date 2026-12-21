@@ -1252,10 +1252,20 @@ why. `FixRemoveRecord` deletes records from the library;
   `RevertUpdate` handle Cove's own updates. A container cannot update itself.
 
 **These cannot be taken back:** `RestoreDatabase` and `RestoreConfig` replace what is
-there, `WipeDatabase` deletes the whole library and the configuration, and
-`WipeEngagement` the user's ratings, likes and history. Cove backs the database
-up first, on the server, except for `WipeEngagement`. `Shutdown` stops the server, and
-`MigrateDatabase` upgrades the database when `Status.MigrationRequired`.
+there, and `WipeDatabase` deletes the whole library and the configuration. Cove
+backs up first, on the server. `WipeEngagement` deletes, with no backup, what
+Cove collected about the user (plays, watch time, visits); ratings, likes and
+favorites stay. `Shutdown` stops the server, and `MigrateDatabase` upgrades the
+database when `Status.MigrationRequired`.
+
+**`RestoreDatabase` breaks a Cove 1.9.0 run from its own Docker image.** Cove deletes
+the tables first and then fails, because its database user may not create the
+`vector` extension: the call answers 500 and the library is gone until someone
+restores it by hand. Allow it before you need it:
+
+```sh
+docker exec -u postgres <container> psql -c 'ALTER ROLE cove SUPERUSER'
+```
 
 ## Errors
 

@@ -76,3 +76,20 @@ func TestFindVideosPages(t *testing.T) {
 		t.Errorf("got %d videos in %d calls", len(vs), calls)
 	}
 }
+
+func TestHTTPErrorShapes(t *testing.T) {
+	for body, want := range map[string]string{
+		`{"code":"X","message":"m"}`:                              "m",
+		`{"error":"e"}`:                                           "e",
+		`{"title":"Bad Request","status":400,"detail":"d"}`:       "d",
+		`{"title":"T","status":400}`:                              "T",
+		`{"title":"T","errors":{"a":["b"]},"error":{"nested":1}}`: "T",
+		`plain`: "plain",
+	} {
+		c, _ := replier(t, 400, body)
+		err := c.Health(context.Background())
+		if err == nil || err.Error() != "cove: 400 Bad Request: "+want {
+			t.Errorf("%s = %v, want %q", body, err, want)
+		}
+	}
+}

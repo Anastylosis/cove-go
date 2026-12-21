@@ -49,8 +49,9 @@ var (
 	ErrNoFilePaths = errors.New("cove: token cannot read file paths")
 )
 
-// HTTPError is a non-2xx response. Cove answers in three shapes:
-// {"code","message"}, {"message"} and RFC 9457 problem details (Title).
+// HTTPError is a non-2xx response. Cove answers in several shapes:
+// {"code","message"}, {"message"}, {"error"} and RFC 9457 problem details
+// (Title, with the detail, if any, in Message).
 type HTTPError struct {
 	StatusCode int
 	Status     string
@@ -335,15 +336,19 @@ func (c *Client) httpError(resp *http.Response) error {
 		Status:     resp.Status,
 		Body:       c.redact(strings.TrimSpace(string(b))),
 	}
-	var parsed struct {
-		Code    string `json:"code"`
-		Message string `json:"message"`
-		Title   string `json:"title"`
-	}
+	var parsed map[string]any
 	if json.Unmarshal(b, &parsed) == nil {
-		e.Code = parsed.Code
-		e.Message = c.redact(parsed.Message)
-		e.Title = c.redact(parsed.Title)
+		text := func(keys ...string) string {
+			for _, k := range keys {
+				if s, _ := parsed[k].(string); s != "" {
+					return s
+				}
+			}
+			return ""
+		}
+		e.Code = text("code")
+		e.Message = c.redact(text("message", "error", "detail"))
+		e.Title = c.redact(text("title"))
 	}
 	return e
 }

@@ -304,7 +304,8 @@ func (c *Client) HTTPSAuthority(ctx context.Context) ([]byte, error) {
 }
 
 // RevealFile opens the server's own file manager at a file; it only makes
-// sense for a Cove on the user's desktop.
+// sense for a Cove on the user's desktop, and is a 500 [*HTTPError] in a
+// container.
 func (c *Client) RevealFile(ctx context.Context, fileID int) error {
 	return c.do(ctx, http.MethodPost, fmt.Sprintf("/api/files/%d/reveal", fileID), nil, nil)
 }
@@ -325,7 +326,9 @@ type RestoredDatabase struct {
 
 // RestoreDatabase replaces the whole database with a backup at path, a
 // server path from [Client.Backup]. Everything since is lost, but for the
-// backup Cove makes first. It runs inside the request.
+// backup Cove makes first. It runs inside the request. With Cove 1.9.0's own
+// Docker image it fails halfway and leaves the database empty: see
+// docs/usage.md#running-the-server before using it.
 func (c *Client) RestoreDatabase(ctx context.Context, path string) (*RestoredDatabase, error) {
 	if strings.TrimSpace(path) == "" {
 		return nil, errors.New("cove: a restore needs a backup's path")
@@ -375,9 +378,10 @@ func (c *Client) WipeDatabase(ctx context.Context) (*WipedDatabase, error) {
 	return itemCall[WipedDatabase](ctx, c, http.MethodPost, "/api/database/wipe", nil)
 }
 
-// WipeEngagement deletes all the user's ratings, favorites, likes, plays and
-// history, on every entity, and returns how many records went. There is no
-// undo; [Client.ResetAllActivity] removes only the watching.
+// WipeEngagement deletes what Cove collected about the user on its own: plays,
+// sessions, watch time, visits and the likes derived from them, on every
+// entity. Ratings, likes and favorites stay. It returns how many entities it
+// reset; [Client.ResetAllActivity] leaves the visits and other interactions.
 func (c *Client) WipeEngagement(ctx context.Context) (int, error) {
 	var out struct {
 		Wiped int `json:"wiped"`
