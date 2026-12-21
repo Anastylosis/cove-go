@@ -77,10 +77,14 @@ Cove has retired). A test keeps this count honest.
   backups, database optimisation; listing, cancelling, reordering and
   retrying jobs.
 - **The server:** status, health, statistics, configuration, scrapers,
-  logs, global search, sessions, API tokens and first-owner setup.
+  downloaders, logs, global search, updates, restoring and wiping, and importing
+  a Stash library.
+- **Accounts:** sessions, API tokens, first-owner setup, users, invitations,
+  roles, content rules, share links and the audit log.
+- **File health:** running the checks, their issues and fixes.
 
-Faces and other AI results, file health, user administration, segment display
-profiles, extensions and streaming are not wrapped yet; they come in the next
+Faces and other AI results, dashboards and segment display profiles,
+extensions and streaming are not wrapped yet; they come in the next
 releases, toward the whole API.
 
 ## Which Cove it works against

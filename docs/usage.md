@@ -1190,6 +1190,73 @@ results, err := c.Search(ctx, "example", 8) // Cove's global search box, by kind
 logs, err := c.Logs(ctx, "Warning", 100)
 ```
 
+### Users, roles and sharing
+
+```go
+u, err := c.CreateUser(ctx, cove.UserCreate{Username: "ann", Password: pw, Roles: []string{"Member"}})
+u, err = c.SetUserRoles(ctx, u.ID, "Member", "Reviewer") // replaces the roles
+inv, err := c.CreateInvite(ctx, cove.InviteCreate{Roles: []string{"Guest"}}) // pass on inv.URL
+role, err := c.CreateRole(ctx, "Reviewer", "", "videos.read", "tags.read")  // keys from Permissions
+```
+
+`Users`, `GetUser`, `UpdateUser`, `SetUserPassword`, `UnlockUser` and
+`DeleteUser` manage accounts; `Roles`, `UpdateRole` and `DeleteRole` roles. Cove
+refuses to disable or delete the owner and to delete a built-in role. Someone
+invited uses `InviteInfo` and `RedeemInvite`.
+
+A content rule narrows what a role reaches (`CreateContentRule`, with the
+`Effect…`, `Scope…` and `AppliesTo…` constants), and an access override allows or
+denies it one entity (`CreateAccessOverride`). Both take effect at once.
+
+```go
+s, err := c.CreateShareLink(ctx, cove.ShareLinkCreate{EntityKind: cove.KindVideo, EntityIDs: []int{42}})
+```
+
+`s.Token` opens those entities to anyone, and Cove shows it only once. It goes in
+the `X-Share-Token` header; `RevokeShareLink` ends it. `AuditEvents` reads who
+did what.
+
+For the signed-in user, `ChangePassword` and `RevokeSessions` end every session,
+and `SetUIPreferences` replaces the web UI's preferences. `LoginMethods`,
+`RedeemLoginCode` and the `…ExternalLink` calls serve sign-in through an
+extension; their codes belong to the browser that began.
+
+### File health
+
+Cove checks for missing files, media it cannot read and failed previews.
+
+```go
+run, job, err := c.StartFileHealth(ctx, cove.FileHealthOptions{}) // wait with WaitJob
+sum, err := c.FileHealthSummary(ctx)
+issues, total, err := c.FileHealthIssues(ctx, cove.FileHealthFilter{CheckID: "missing-files"}, "", 1, 50)
+res, err := c.FixFileHealthIssues(ctx, cove.FixReprobe, issues[0].ID)
+```
+
+`RelinkFileHealthIssue` points a record at its moved file, which must have the
+same content; `IgnoreFileHealthIssue` sets an issue aside. **A fix that fails is not
+an error:** the issue is in neither `Applied` nor `Skipped`, and its `LastFix` says
+why. `FixRemoveRecord` deletes records from the library;
+`FixAllFileHealthIssues` refuses it without a filter.
+
+### Running the server
+
+- `LogLevel`, `SetLogLevel`, `FFmpegCapabilities`, `HTTPSStatus` and
+  `HTTPSAuthority`; `RecomputeDerivedCounts` when counts look wrong.
+- `UpdateUIConfig` and `SetUIConfig` change web UI settings for everyone;
+  `UploadUIAsset` stores a logo, favicon or background.
+- `Downloaders`, `MatchDownloaders`, `CheckDownload`, `StartDownload` and
+  `StartDownloads` fetch media from the web into the library.
+- `PreviewStashImport` and `StartStashImport` bring in a Stash library;
+  `StashImportResult` counts what came.
+- `UpdateStatus`, `CheckForUpdate`, `SaveUpdateSettings`, `ApplyUpdate` and
+  `RevertUpdate` handle Cove's own updates. A container cannot update itself.
+
+**These cannot be taken back:** `RestoreDatabase` and `RestoreConfig` replace what is
+there, `WipeDatabase` deletes the whole library and the configuration, and
+`WipeEngagement` the user's ratings, likes and history. Cove backs the database
+up first, on the server, except for `WipeEngagement`. `Shutdown` stops the server, and
+`MigrateDatabase` upgrades the database when `Status.MigrationRequired`.
+
 ## Errors
 
 | Error | Meaning |

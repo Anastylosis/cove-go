@@ -20,7 +20,9 @@ module targets:
 - a JSON body validates against the operation's request schema, with formats
   asserted (`uuid`, `date-time`, …) and no property the schema does not
   declare;
-- a multipart body names only fields the form declares.
+- a multipart body names only fields the form declares. Cove documents three
+  uploads as URL-encoded forms; the check takes them as multipart, which is what
+  the server reads.
 
 The tests run as usual; if any request failed, the run fails at the end
 listing every offending request and the reason. So any wrapper a unit test
@@ -107,6 +109,12 @@ has the whole procedure.
   made: `cove-go-it-*` records and segments, edits to the rig's first two
   videos, which it undoes, and clips, images, audio and texts of its own in
   `/scratch`.
+
+Some calls have no live test, because they would undo or stop the rig, or
+reach outside it: restoring, wiping and migrating the database, wiping
+engagement, shutting down, updating Cove, changing the UI's configuration,
+recounting, opening a file manager, downloading, importing a Stash library, and
+signing in through an extension. Their requests are checked offline only.
 
 ```sh
 dev/test.sh -race   # both, against the rig; extra flags go to go test

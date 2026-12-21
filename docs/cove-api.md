@@ -187,3 +187,12 @@ re-checks them.
 - The built-in default segment display profile drops spans under 10 s and joins
   gaps of up to 8 s; the built-in "Raw" one does neither. `spans/search` takes at
   most 100 a page.
+- File health: a fix that fails answers 200 with the issue in neither `applied`
+  nor `skipped`; the reason is in the issue's `lastFix`. Relinking wants a file of
+  the same size and content inside the library.
+- Unknown ids in `DELETE /api/content-rules/{id}`, `/overrides/{id}` and
+  `/api/share-links/{id}` answer 204. A used or expired invitation is a 410.
+- Changing or resetting a password through `/api/auth/change-password` ends the
+  user's sessions; an administrator's `/api/users/{id}/password` does not.
+- The logo, favicon and background uploads are documented as URL-encoded forms but
+  take a multipart `file`.
