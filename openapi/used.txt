@@ -402,6 +402,38 @@ schema ImageIdsDto
 schema ImageAggregate
 schema VideoGroupInputDto
 schema FileBackedCreateDto
+PUT /api/galleries/{id}/cover
+DELETE /api/galleries/{id}/cover
+GET /api/galleries/{id}/cover
+POST /api/galleries
+POST /api/galleries/find
+POST /api/galleries/aggregate
+GET /api/galleries/{id}
+PUT /api/galleries/{id}
+DELETE /api/galleries/{id}
+GET /api/galleries/{id}/like-count
+POST /api/galleries/{id}/rescan
+POST /api/galleries/{id}/images
+DELETE /api/galleries/{id}/images
+GET /api/galleries/{id}/chapters
+POST /api/galleries/{id}/chapters
+PUT /api/galleries/{galleryId}/chapters/{chapterId}
+DELETE /api/galleries/{galleryId}/chapters/{chapterId}
+POST /api/galleries/bulk
+DELETE /api/galleries/bulk
+schema GalleryDto
+schema GalleryFileInfoDto
+schema GalleryCreateDto
+schema GalleryUpdateDto
+schema BulkGalleryUpdateDto
+schema GalleryFilter
+schema GalleryAggregate
+schema GalleryAddImagesDto
+schema GalleryRemoveImagesDto
+schema GallerySetCoverDto
+schema GalleryChapterDto
+schema GalleryChapterCreateDto
+schema GalleryChapterUpdateDto
 # Called only by the integration tests, to clean up.
 DELETE /api/texts/{id}
 # Not wrapped, each with the reason: the operation duplicates one above, or
@@ -431,3 +463,5 @@ POST /api/jobs/clean
 GET /api/videos/duplicates
 # = POST /api/images/find
 GET /api/images
+# = POST /api/galleries/find
+GET /api/galleries

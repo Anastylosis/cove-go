@@ -118,8 +118,12 @@ func TestInputTypesCoverTheSpec(t *testing.T) {
 		{"GroupQueryUpdateDto", sentKeys[GroupQuery](t), nil},
 		{"AddSubGroupDto", sentKeys[SubGroupOptions](t), []string{"subGroupId"}}, // the subID argument
 		{"ImageCreateDto", sentKeys[ImageCreate](t), nil},
-		{"ImageUpdateDto", sentKeys[ImageUpdate](t), []string{"clearFields"}},  // ClearImageFields
-		{"BulkImageUpdateDto", sentKeys[ImageBulkUpdate](t), []string{"ids"}},  // the ids argument
+		{"ImageUpdateDto", sentKeys[ImageUpdate](t), []string{"clearFields"}}, // ClearImageFields
+		{"BulkImageUpdateDto", sentKeys[ImageBulkUpdate](t), []string{"ids"}}, // the ids argument
+		{"GalleryCreateDto", sentKeys[GalleryCreate](t), nil},
+		{"GalleryUpdateDto", sentKeys[GalleryUpdate](t), []string{"clearFields"}}, // ClearGalleryFields
+		{"BulkGalleryUpdateDto", sentKeys[GalleryBulkUpdate](t), []string{"ids"}}, // the ids argument
+		{"GalleryChapterUpdateDto", sentKeys[GalleryChapterUpdate](t), nil},
 		{"VideoCutRequestDto", sentKeys[EncodeOptions](t), []string{"videos"}}, // the cuts argument
 		{"VideoCutItemDto", sentKeys[VideoCut](t), nil},
 		{"VideoConversionRequestDto", sentKeys[ConversionOptions](t), []string{"videoIds"}}, // the videoIDs argument

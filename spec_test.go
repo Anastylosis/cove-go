@@ -320,6 +320,9 @@ func schemaIsArray(doc map[string]any, s map[string]any) bool {
 type specCheckingTransport struct{ next http.RoundTripper }
 
 func (t specCheckingTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	if r.Response != nil { // following a redirect: Cove wrote this URL
+		return t.next.RoundTrip(r)
+	}
 	var body []byte
 	if r.Body != nil {
 		b, err := io.ReadAll(r.Body)
@@ -493,7 +496,7 @@ func TestRequestCheckRejects(t *testing.T) {
 		{"nonce allowed", "GET", "/api/videos/1?_cg=ab", "", "", true},
 		{"unknown path", "GET", "/api/nowhere", "", "", false},
 		{"wrong method", "PATCH", "/api/videos/1", "", "", false},
-		{"not in used.txt", "GET", "/api/galleries/1", "", "", false},
+		{"not in used.txt", "GET", "/api/faces/1", "", "", false},
 		{"bad path value", "GET", "/api/videos/x1", "", "", false},
 		{"unknown query", "GET", "/api/videos/1?bogus=1", "", "", false},
 		{"wrong body type", "POST", "/api/videos/find", "application/json", `{"findFilter":{"page":"one"}}`, false},
