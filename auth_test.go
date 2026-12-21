@@ -25,11 +25,11 @@ func TestAuthRequests(t *testing.T) {
 		t.Errorf("Me = %+v", me)
 	}
 	exp := time.Date(2027, 1, 2, 3, 4, 5, 0, time.UTC)
-	tok := must(c.CreateAPIToken(ctx, "ci", []string{"videos.read"}, exp))(t)
+	tok := must(c.CreateAPIToken(ctx, APITokenCreate{Name: "ci", Scope: []string{"videos.read"}, ExpiresAt: exp}))(t)
 	if tok.Secret != "cove_secret_1" || tok.ID == "" {
 		t.Errorf("CreateAPIToken = %+v", tok)
 	}
-	_, _ = c.CreateAPIToken(ctx, "all", nil, time.Time{})
+	_, _ = c.CreateAPIToken(ctx, APITokenCreate{Name: "all"})
 	noErr(t, c.RevokeAPIToken(ctx, tok.ID))
 	noErr(t, c.Health(ctx))
 	wantReq(t, *got, 0, "POST", "/api/auth/login", `{"password":"pw-1","username":"u"}`)

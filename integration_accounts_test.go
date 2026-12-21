@@ -45,7 +45,7 @@ func TestIntegrationUsersAndRoles(t *testing.T) {
 	if !slices.ContainsFunc(perms, func(p Permission) bool { return p.Key == "videos.read" }) {
 		t.Errorf("no videos.read among %d permissions", len(perms))
 	}
-	role := must(c.CreateRole(ctx, name, "for a test", "videos.read"))(t)
+	role := must(c.CreateRole(ctx, RoleCreate{Name: name, Description: "for a test", Permissions: []string{"videos.read"}}))(t)
 	t.Cleanup(func() { _ = c.DeleteRole(context.Background(), role.ID) })
 	if r := must(c.UpdateRole(ctx, role.ID, RoleUpdate{Permissions: []string{"videos.read", "tags.read"}}))(t); len(r.Permissions) != 2 || *r.Description != "for a test" {
 		t.Errorf("updated role = %+v", r)
@@ -63,6 +63,9 @@ func TestIntegrationUsersAndRoles(t *testing.T) {
 	if us := must(c.Users(ctx))(t); !slices.ContainsFunc(us, func(x User) bool { return x.ID == u.ID }) {
 		t.Error("the user is not listed")
 	}
+	if rs := must(c.Roles(ctx))(t); !slices.ContainsFunc(rs, func(r Role) bool { return r.ID == role.ID }) {
+		t.Error("the role is not listed")
+	}
 	if got := must(c.GetRole(ctx, role.ID))(t); got.UserCount != 1 {
 		t.Errorf("role = %+v, want one user", got)
 	}
@@ -74,6 +77,12 @@ func TestIntegrationUsersAndRoles(t *testing.T) {
 	itContentRules(t, c, role.ID)
 	itOwnAccount(t, c, u, pw)
 
+	if got := must(c.SetUserRoles(ctx, u.ID, "Guest", name))(t); len(got.Roles) != 2 {
+		t.Errorf("roles after setting two = %v", got.Roles)
+	}
+	if _, err := c.ClearUserRoles(ctx, 1<<30); !errors.Is(err, ErrNotFound) {
+		t.Errorf("roles of a missing user = %v", err)
+	}
 	if got := must(c.ClearUserRoles(ctx, u.ID))(t); len(got.Roles) != 0 {
 		t.Errorf("roles after emptying = %v", got.Roles)
 	}
@@ -104,7 +113,7 @@ func itContentRules(t *testing.T, c *Client, roleID int) {
 		t.Errorf("rules = %+v", rs)
 	}
 	noErr(t, c.DeleteContentRule(ctx, r.ID))
-	o := must(c.CreateAccessOverride(ctx, roleID, KindVideo, video, EffectAllow, AppliesToRead))(t)
+	o := must(c.CreateAccessOverride(ctx, AccessOverrideCreate{RoleID: roleID, EntityKind: KindVideo, EntityID: video, Effect: EffectAllow, AppliesTo: AppliesToRead}))(t)
 	if os := must(c.AccessOverrides(ctx, roleID, KindVideo))(t); len(os) != 1 || os[0].ID != o.ID {
 		t.Errorf("overrides = %+v", os)
 	}

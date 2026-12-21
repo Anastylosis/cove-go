@@ -17,22 +17,25 @@ type FileHealthCheck struct {
 	DisplayName    string   `json:"displayName"`
 	Description    string   `json:"description"`
 	EntityKinds    []string `json:"entityKinds"`
-	SupportedFixes []string `json:"supportedFixes"` // ids of [FileHealthFix]
+	SupportedFixes []FixID  `json:"supportedFixes"`
 }
 
 // Fixes Cove 1.9.0 has, for [Client.FixFileHealthIssues].
 const (
-	FixReprobe          = "re-probe"        // read the file again
-	FixRescan           = "rescan-library"  // look for the file in the library
-	FixRelink           = "relink-manually" // needs a path; see [Client.RelinkFileHealthIssue]
-	FixRemoveRecord     = "remove-record"   // delete the record from the library
-	FixRegenerateAssets = "regenerate-assets"
-	FixIgnore           = "ignore"
+	FixReprobe          FixID = "re-probe"        // read the file again
+	FixRescan           FixID = "rescan-library"  // look for the file in the library
+	FixRelink           FixID = "relink-manually" // needs a path; see [Client.RelinkFileHealthIssue]
+	FixRemoveRecord     FixID = "remove-record"   // delete the record from the library
+	FixRegenerateAssets FixID = "regenerate-assets"
+	FixIgnore           FixID = "ignore"
 )
+
+// FixID names a [FileHealthFix].
+type FixID string
 
 // FileHealthFix is something File Health can do about an issue.
 type FileHealthFix struct {
-	ID                 string `json:"id"`
+	ID                 FixID  `json:"id"`
 	DisplayName        string `json:"displayName"`
 	Description        string `json:"description"`
 	Destructive        bool   `json:"destructive"`
@@ -176,59 +179,65 @@ func (c *Client) DeleteFileHealthRun(ctx context.Context, runID string) error {
 
 // FileHealthIssue is a problem with a file or record.
 type FileHealthIssue struct {
-	ID          int64      `json:"id"`
-	CheckID     string     `json:"checkId"`
-	EntityKind  string     `json:"entityKind"` // a [Kind], "file", "library-path" or "unimported"
-	EntityID    int        `json:"entityId"`
-	FileID      *int       `json:"fileId"`
-	EntityTitle *string    `json:"entityTitle"`
-	Code        string     `json:"code"`
-	Path        *string    `json:"path"`
-	Detail      *string    `json:"detail"`
-	Data        *string    `json:"data"` // the check's own JSON
-	Fixes       []string   `json:"applicableFixes"`
-	Status      string     `json:"status"` // open, ignored or resolved
-	Resolution  *string    `json:"resolvedReason"`
-	FirstSeenAt time.Time  `json:"firstSeenAt"`
-	LastSeenAt  time.Time  `json:"lastSeenAt"`
-	ResolvedAt  *time.Time `json:"resolvedAt"`
-	IgnoredAt   *time.Time `json:"ignoredAt"`
-	LastFix     *struct {
-		FixID  string     `json:"fixId"`
-		Status string     `json:"status"` // queued, processing, succeeded or failed
-		Error  *string    `json:"error"`
-		At     *time.Time `json:"at"`
-		JobID  *string    `json:"jobId"`
-	} `json:"lastFix"`
-	Stale bool `json:"stale"`
+	ID          int64              `json:"id"`
+	CheckID     string             `json:"checkId"`
+	EntityKind  string             `json:"entityKind"` // a [Kind], "file", "library-path" or "unimported"
+	EntityID    int                `json:"entityId"`
+	FileID      *int               `json:"fileId"`
+	EntityTitle *string            `json:"entityTitle"`
+	Code        string             `json:"code"`
+	Path        *string            `json:"path"`
+	Detail      *string            `json:"detail"`
+	Data        *string            `json:"data"` // the check's own JSON
+	Fixes       []FixID            `json:"applicableFixes"`
+	Status      IssueStatus        `json:"status"` // open, ignored or resolved
+	Resolution  *string            `json:"resolvedReason"`
+	FirstSeenAt time.Time          `json:"firstSeenAt"`
+	LastSeenAt  time.Time          `json:"lastSeenAt"`
+	ResolvedAt  *time.Time         `json:"resolvedAt"`
+	IgnoredAt   *time.Time         `json:"ignoredAt"`
+	LastFix     *FileHealthLastFix `json:"lastFix"`
+	Stale       bool               `json:"stale"`
+}
+
+// FileHealthLastFix is how the last fix of an issue went.
+type FileHealthLastFix struct {
+	FixID  FixID      `json:"fixId"`
+	Status string     `json:"status"` // queued, processing, succeeded or failed
+	Error  *string    `json:"error"`
+	At     *time.Time `json:"at"`
+	JobID  *string    `json:"jobId"`
 }
 
 // Issue statuses, for [FileHealthFilter].
 const (
-	IssueOpen     = "open"
-	IssueIgnored  = "ignored"
-	IssueResolved = "resolved"
+	IssueOpen     IssueStatus = "open"
+	IssueIgnored  IssueStatus = "ignored"
+	IssueResolved IssueStatus = "resolved"
 )
+
+// IssueStatus is where a [FileHealthIssue] stands.
+type IssueStatus string
 
 // FileHealthFilter picks issues. The zero value matches the open issues of
 // enabled checks.
 type FileHealthFilter struct {
-	CheckID    string `json:"checkId,omitempty"`
-	Status     string `json:"status,omitempty"`
-	Code       string `json:"code,omitempty"`
-	EntityKind string `json:"entityKind,omitempty"`
-	EntityID   int    `json:"entityId,omitempty"`
-	Query      string `json:"query,omitempty"` // in the path and other text
-	Fixable    *bool  `json:"fixable,omitempty"`
-	FixID      string `json:"fixId,omitempty"` // that this fix applies to
-	FixFailed  *bool  `json:"fixFailed,omitempty"`
+	CheckID    string      `json:"checkId,omitempty"`
+	Status     IssueStatus `json:"status,omitempty"`
+	Code       string      `json:"code,omitempty"`
+	EntityKind string      `json:"entityKind,omitempty"`
+	EntityID   int         `json:"entityId,omitempty"`
+	Query      string      `json:"query,omitempty"` // in the path and other text
+	Fixable    *bool       `json:"fixable,omitempty"`
+	FixID      FixID       `json:"fixId,omitempty"` // that this fix applies to
+	FixFailed  *bool       `json:"fixFailed,omitempty"`
 	// IncludeDisabled adds the issues of checks that are off.
 	IncludeDisabled bool `json:"includeDisabledChecks,omitempty"`
 }
 
 func (f FileHealthFilter) query() url.Values {
 	v := url.Values{}
-	for k, s := range map[string]string{"checkId": f.CheckID, "status": f.Status, "code": f.Code, "entityKind": f.EntityKind, "q": f.Query, "fixId": f.FixID} {
+	for k, s := range map[string]string{"checkId": f.CheckID, "status": string(f.Status), "code": f.Code, "entityKind": f.EntityKind, "q": f.Query, "fixId": string(f.FixID)} {
 		if s != "" {
 			v.Set(k, s)
 		}
@@ -247,17 +256,17 @@ func (f FileHealthFilter) query() url.Values {
 	return v
 }
 
-// FileHealthIssues returns one page (1-based, at most 200, Cove's default 50
-// when perPage is not positive) of the issues matching f, last seen first,
-// and the total. sort may be "firstSeen", "path" or "code" instead.
-func (c *Client) FileHealthIssues(ctx context.Context, f FileHealthFilter, sort string, pageNum, perPage int) ([]FileHealthIssue, int, error) {
+// FileHealthIssues returns one page (at most 200, 50 unless PerPage is set) of
+// the issues matching f, last seen first, and the total. Sort may be
+// "firstSeen", "path" or "code" instead; Cove takes no Desc here, and Query
+// belongs in f.
+func (c *Client) FileHealthIssues(ctx context.Context, f FileHealthFilter, o ListOptions) ([]FileHealthIssue, int, error) {
 	v := f.query()
-	v.Set("page", strconv.Itoa(max(pageNum, 1)))
-	if perPage > 0 {
-		v.Set("perPage", strconv.Itoa(perPage))
+	if o.Query != "" || o.Desc {
+		return nil, 0, errors.New("cove: file health issues take no ListOptions.Query or Desc")
 	}
-	if sort != "" {
-		v.Set("sort", sort)
+	for k, x := range o.values() {
+		v[k] = x
 	}
 	var p page[FileHealthIssue]
 	if err := c.do(ctx, http.MethodGet, withQuery("/api/file-health/issues", v), nil, &p); err != nil {
@@ -285,20 +294,23 @@ type FileHealthSummary struct {
 
 // FileHealthCheckSummary counts one check's issues.
 type FileHealthCheckSummary struct {
-	CheckID       string         `json:"checkId"`
-	Open          int            `json:"open"`
-	Ignored       int            `json:"ignored"`
-	FixFailed     int            `json:"fixFailed"`
-	OpenByCode    map[string]int `json:"openByCode"`
-	Enabled       bool           `json:"enabled"`
-	ShowOnVideos  bool           `json:"showOnVideos"`
-	LastCheckedAt *time.Time     `json:"lastCheckedAt"` // over the whole library
-	Coverage      *struct {
-		Checked   int                  `json:"checked"`
-		Total     int                  `json:"total"`
-		CountedAt *time.Time           `json:"countedAt"`
-		Kinds     []FileHealthCoverage `json:"kinds"`
-	} `json:"coverage"`
+	CheckID       string                   `json:"checkId"`
+	Open          int                      `json:"open"`
+	Ignored       int                      `json:"ignored"`
+	FixFailed     int                      `json:"fixFailed"`
+	OpenByCode    map[string]int           `json:"openByCode"`
+	Enabled       bool                     `json:"enabled"`
+	ShowOnVideos  bool                     `json:"showOnVideos"`
+	LastCheckedAt *time.Time               `json:"lastCheckedAt"` // over the whole library
+	Coverage      *FileHealthCheckCoverage `json:"coverage"`
+}
+
+// FileHealthCheckCoverage is how much of the library a check has read.
+type FileHealthCheckCoverage struct {
+	Checked   int                  `json:"checked"`
+	Total     int                  `json:"total"`
+	CountedAt *time.Time           `json:"countedAt"`
+	Kinds     []FileHealthCoverage `json:"kinds"`
 }
 
 // FileHealthCoverage is how much of one kind of file a check has read.
@@ -358,13 +370,16 @@ func issuePath(id int64, rest string) string {
 // FileHealthFixResult is what a fix did, or queued in JobID. An issue it
 // failed on is in neither Applied nor Skipped: its LastFix says why.
 type FileHealthFixResult struct {
-	Queued  int `json:"queued"`
-	Applied int `json:"applied"`
-	Skipped []struct {
-		IssueID int64  `json:"issueId"`
-		Reason  string `json:"reason"`
-	} `json:"skipped"`
-	JobID *string `json:"jobId"`
+	Queued  int              `json:"queued"`
+	Applied int              `json:"applied"`
+	Skipped []FileHealthSkip `json:"skipped"`
+	JobID   *string          `json:"jobId"`
+}
+
+// FileHealthSkip is an issue a fix left alone.
+type FileHealthSkip struct {
+	IssueID int64  `json:"issueId"`
+	Reason  string `json:"reason"`
 }
 
 // RelinkFileHealthIssue points the record of a missing file at newPath, a
@@ -379,7 +394,7 @@ func (c *Client) RelinkFileHealthIssue(ctx context.Context, issueID int64, newPa
 // FixFileHealthIssues applies a fix, such as [FixReprobe], to the listed
 // issues. [FixRemoveRecord] deletes their records from the library, those of
 // ignored issues too.
-func (c *Client) FixFileHealthIssues(ctx context.Context, fixID string, issueIDs ...int64) (*FileHealthFixResult, error) {
+func (c *Client) FixFileHealthIssues(ctx context.Context, fixID FixID, issueIDs ...int64) (*FileHealthFixResult, error) {
 	if len(issueIDs) == 0 {
 		return nil, errors.New("cove: a fix needs issues")
 	}
@@ -391,17 +406,17 @@ func (c *Client) FixFileHealthIssues(ctx context.Context, fixID string, issueIDs
 // record with a problem, f must name a check, a code, a kind, an entity or a
 // text to look for. One call takes at most 50,000 issues: repeat it until nothing
 // is applied or queued.
-func (c *Client) FixAllFileHealthIssues(ctx context.Context, fixID string, f FileHealthFilter) (*FileHealthFixResult, error) {
+func (c *Client) FixAllFileHealthIssues(ctx context.Context, fixID FixID, f FileHealthFilter) (*FileHealthFixResult, error) {
 	// Cove drops blank criteria.
-	if strings.EqualFold(strings.TrimSpace(fixID), FixRemoveRecord) && f.EntityID <= 0 && strings.TrimSpace(f.CheckID+f.Code+f.EntityKind+f.Query) == "" {
+	if strings.EqualFold(strings.TrimSpace(string(fixID)), string(FixRemoveRecord)) && f.EntityID <= 0 && strings.TrimSpace(f.CheckID+f.Code+f.EntityKind+f.Query) == "" {
 		return nil, errors.New("cove: removing every record with an issue needs a filter")
 	}
 	return c.fixFileHealth(ctx, fixID, map[string]any{"all": true, "filter": f})
 }
 
-func (c *Client) fixFileHealth(ctx context.Context, fixID string, body map[string]any) (*FileHealthFixResult, error) {
-	if strings.TrimSpace(fixID) == "" {
+func (c *Client) fixFileHealth(ctx context.Context, fixID FixID, body map[string]any) (*FileHealthFixResult, error) {
+	if strings.TrimSpace(string(fixID)) == "" {
 		return nil, errors.New("cove: no fix named")
 	}
-	return itemCall[FileHealthFixResult](ctx, c, http.MethodPost, "/api/file-health/fixes/"+url.PathEscape(fixID), body)
+	return itemCall[FileHealthFixResult](ctx, c, http.MethodPost, "/api/file-health/fixes/"+url.PathEscape(string(fixID)), body)
 }

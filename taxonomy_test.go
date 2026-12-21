@@ -2,6 +2,7 @@ package cove
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
 )
 
@@ -75,5 +76,18 @@ func TestCustomFieldTagGroupAndApplicationRequests(t *testing.T) {
 	}
 	if len(*got) != n {
 		t.Error("refused calls sent requests")
+	}
+}
+
+// A field re-sent by its definition keeps its id: without it Cove deletes the
+// field with its values and makes an empty one.
+func TestCustomFieldDefinitionKeepsTheField(t *testing.T) {
+	f := CustomField{ID: 3, Key: "k", Label: "L", Type: "enum", EntityTypes: []string{"video"}, Options: []string{"a"}, Filterable: true, Sortable: true, MultiValue: true, DisplayOrder: 2}
+	b, err := json.Marshal(f.Definition())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := `{"id":3,"key":"k","label":"L","type":"enum","entityTypes":["video"],"options":["a"],"filterable":true,"sortable":true,"isMultiValue":true,"displayOrder":2}`; string(b) != want {
+		t.Errorf("definition = %s\nwant         %s", b, want)
 	}
 }

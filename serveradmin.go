@@ -262,11 +262,14 @@ type BatchDownloads struct {
 	JobID  *string `json:"jobId"` // nil: nothing left to fetch
 	Queued int     `json:"queuedCount"`
 	// Issues are the items left out, and why.
-	Issues []struct {
-		Kind   string `json:"kind"`
-		Label  string `json:"label"`
-		Reason string `json:"reason"`
-	} `json:"issues"`
+	Issues []DownloadIssue `json:"issues"`
+}
+
+// DownloadIssue is an item [Client.StartDownloads] left out.
+type DownloadIssue struct {
+	Kind   string `json:"kind"`
+	Label  string `json:"label"`
+	Reason string `json:"reason"`
 }
 
 // MarshalJSON asks Cove to make the item for a new video, image or gallery:

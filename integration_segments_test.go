@@ -117,7 +117,7 @@ func itSpans(t *testing.T, c *Client, video, tagID, segmentID int) {
 	if n := must(c.CountSpans(ctx, s))(t); n.Count != 2 || n.DurationSec != 3 {
 		t.Errorf("CountSpans = %+v", n)
 	}
-	if n := must(c.CountSpans(ctx, SpanSearch{Query: &q}))(t); n.Count != 2 {
+	if n := must(c.CountSpans(ctx, SpanSearch{Derived: &q}))(t); n.Count != 2 {
 		t.Errorf("CountSpans of a query = %+v", n)
 	}
 }

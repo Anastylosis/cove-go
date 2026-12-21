@@ -84,7 +84,7 @@ func TestFileHealthRequests(t *testing.T) {
 	m, gotM := replier(t, 200, `[{"id":"`+run+`"}]`)
 	_ = must(m.FileHealthRuns(ctx, 5))(t)
 	p, gotP := replier(t, 200, `{"items":[{"id":5,"lastFix":{"fixId":"re-probe","status":"failed"}}],"totalCount":1}`)
-	is, total, err := p.FileHealthIssues(ctx, FileHealthFilter{CheckID: "c", Status: IssueIgnored, Code: "gone", EntityKind: "video", EntityID: 3, Query: "a", Fixable: ptr(true), FixID: "f", FixFailed: ptr(false), IncludeDisabled: true}, "path", 2, 10)
+	is, total, err := p.FileHealthIssues(ctx, FileHealthFilter{CheckID: "c", Status: IssueIgnored, Code: "gone", EntityKind: "video", EntityID: 3, Query: "a", Fixable: ptr(true), FixID: "f", FixFailed: ptr(false), IncludeDisabled: true}, ListOptions{Sort: "path", Page: 2, PerPage: 10})
 	if err != nil || total != 1 || is[0].LastFix.Status != "failed" {
 		t.Errorf("FileHealthIssues = %+v, %d, %v", is, total, err)
 	}

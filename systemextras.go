@@ -92,7 +92,7 @@ func (c *Client) ValidateMetadataServer(ctx context.Context, endpoint, apiKey st
 type Scraper struct {
 	ID         string `json:"id"`
 	Name       string `json:"name"`
-	EntityType string `json:"entityType"` // video, performer, …
+	EntityType Kind   `json:"entityType"`
 	// SupportedScrapes are the ways it can scrape: "url", "name",
 	// "fragment".
 	SupportedScrapes []string `json:"supportedScrapes"`
@@ -114,37 +114,37 @@ func (c *Client) ReloadScrapers(ctx context.Context) ([]Scraper, error) {
 	return out, c.do(ctx, http.MethodPost, "/api/system/scrapers/reload", nil, &out)
 }
 
-// MatchScrapers returns the scrapers that can read pageURL, of entityType
-// ("video", "performer", …) when set.
-func (c *Client) MatchScrapers(ctx context.Context, pageURL, entityType string) ([]Scraper, error) {
+// MatchScrapers returns the scrapers that can read pageURL, for one kind of
+// entity when kind is set.
+func (c *Client) MatchScrapers(ctx context.Context, pageURL string, kind Kind) ([]Scraper, error) {
 	var out []Scraper
-	return out, c.do(ctx, http.MethodPost, "/api/system/scrapers/match-url", map[string]any{"url": pageURL, "entityType": nullable(entityType)}, &out)
+	return out, c.do(ctx, http.MethodPost, "/api/system/scrapers/match-url", map[string]any{"url": pageURL, "entityType": nullable(string(kind))}, &out)
 }
 
 // ScrapeResult is what a scraper read, with the scraper's own field names
 // ("Title", "Performers", …), each a string, a list or {"Name"} objects.
 type ScrapeResult map[string]json.RawMessage
 
-// ScrapeURL has one scraper read a page as entityType and returns what it
+// ScrapeURL has one scraper read a page as kind and returns what it
 // found; nothing found gives [ErrNotFound]. [Client.ScrapeVideoURL] picks
 // the scraper and reads the fields for a video.
-func (c *Client) ScrapeURL(ctx context.Context, scraperID, entityType, pageURL string) (ScrapeResult, error) {
+func (c *Client) ScrapeURL(ctx context.Context, scraperID string, kind Kind, pageURL string) (ScrapeResult, error) {
 	var out ScrapeResult
-	return out, c.do(ctx, http.MethodPost, "/api/system/scrapers/scrape-url", map[string]string{"scraperId": scraperID, "entityType": entityType, "url": pageURL}, &out)
+	return out, c.do(ctx, http.MethodPost, "/api/system/scrapers/scrape-url", map[string]string{"scraperId": scraperID, "entityType": string(kind), "url": pageURL}, &out)
 }
 
 // ScrapeName has one scraper search by name and returns the candidates.
-func (c *Client) ScrapeName(ctx context.Context, scraperID, entityType, name string) ([]ScrapeResult, error) {
+func (c *Client) ScrapeName(ctx context.Context, scraperID string, kind Kind, name string) ([]ScrapeResult, error) {
 	var out []ScrapeResult
-	return out, c.do(ctx, http.MethodPost, "/api/system/scrapers/scrape-name", map[string]string{"scraperId": scraperID, "entityType": entityType, "name": name}, &out)
+	return out, c.do(ctx, http.MethodPost, "/api/system/scrapers/scrape-name", map[string]string{"scraperId": scraperID, "entityType": string(kind), "name": name}, &out)
 }
 
 // ScrapeFragment has one scraper complete a partial record, such as a
 // candidate from [Client.ScrapeName], and returns the result.
-func (c *Client) ScrapeFragment(ctx context.Context, scraperID, entityType string, fragment map[string]any) (ScrapeResult, error) {
+func (c *Client) ScrapeFragment(ctx context.Context, scraperID string, kind Kind, fragment map[string]any) (ScrapeResult, error) {
 	if fragment == nil {
 		fragment = map[string]any{}
 	}
 	var out ScrapeResult
-	return out, c.do(ctx, http.MethodPost, "/api/system/scrapers/scrape-fragment", map[string]any{"scraperId": scraperID, "entityType": entityType, "fragment": fragment}, &out)
+	return out, c.do(ctx, http.MethodPost, "/api/system/scrapers/scrape-fragment", map[string]any{"scraperId": scraperID, "entityType": string(kind), "fragment": fragment}, &out)
 }

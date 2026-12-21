@@ -132,19 +132,19 @@ func (c *Client) bulkUpdate(ctx context.Context, kind string, ids []int, u any) 
 
 // DeleteTags deletes the tags in a background job and returns its id; wait
 // for it with [Client.WaitJob].
-func (c *Client) DeleteTags(ctx context.Context, ids ...int) (string, error) {
+func (c *Client) DeleteTags(ctx context.Context, ids []int) (string, error) {
 	return c.bulkDelete(ctx, "tags", ids)
 }
 
 // DeletePerformers deletes the performers in a background job and returns
 // its id; wait for it with [Client.WaitJob].
-func (c *Client) DeletePerformers(ctx context.Context, ids ...int) (string, error) {
+func (c *Client) DeletePerformers(ctx context.Context, ids []int) (string, error) {
 	return c.bulkDelete(ctx, "performers", ids)
 }
 
 // DeleteStudios deletes the studios in a background job and returns its id;
 // wait for it with [Client.WaitJob].
-func (c *Client) DeleteStudios(ctx context.Context, ids ...int) (string, error) {
+func (c *Client) DeleteStudios(ctx context.Context, ids []int) (string, error) {
 	return c.bulkDelete(ctx, "studios", ids)
 }
 

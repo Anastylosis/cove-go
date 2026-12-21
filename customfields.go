@@ -110,6 +110,16 @@ func (c *Client) UpdateCustomField(ctx context.Context, id int, u CustomFieldUpd
 	return &out, nil
 }
 
+// Definition is the field as [Client.ReplaceCustomFields] takes it back.
+func (f CustomField) Definition() CustomFieldDefinition {
+	order := f.DisplayOrder
+	return CustomFieldDefinition{ID: f.ID, CustomFieldCreate: CustomFieldCreate{
+		Key: f.Key, Label: f.Label, Type: f.Type, EntityTypes: f.EntityTypes, Options: f.Options,
+		Filterable: f.Filterable, Sortable: f.Sortable, MultiValue: f.MultiValue,
+		JSONPaths: f.JSONPaths, DisplayOrder: &order,
+	}}
+}
+
 // ReplaceCustomFields makes defs the whole set of custom fields: those with
 // an ID are updated, those without are created, and **every field whose ID is
 // not there is deleted with its values**, one of the same key included. An

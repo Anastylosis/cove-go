@@ -94,7 +94,7 @@ func TestIntegrationGalleries(t *testing.T) {
 		t.Errorf("removed %d images", n)
 	}
 	other := must(c.CreateGallery(ctx, GalleryCreate{Title: name + " 2"}))(t)
-	job, err := c.DeleteGalleries(ctx, other.ID)
+	job, err := c.DeleteGalleries(ctx, []int{other.ID})
 	waitJob(t, c, job, err)
 	noErr(t, c.DeleteGallery(ctx, g.ID))
 	for _, id := range []int{g.ID, other.ID} {

@@ -210,9 +210,9 @@ func (c *Client) StartPerformerResearch(ctx context.Context, b MetadataServerBat
 
 // StartStudioResearch queues a research run over the studios, as
 // [Client.StartTagResearch]. Cove creates the parent studios it finds unless
-// skipParents is set.
-func (c *Client) StartStudioResearch(ctx context.Context, b MetadataServerBatch, skipParents bool) (*ResearchRun, error) {
-	body, err := mergeJSON(b, map[string]bool{"createParentStudios": !skipParents})
+// SkipParents is set.
+func (c *Client) StartStudioResearch(ctx context.Context, b MetadataServerBatch) (*ResearchRun, error) {
+	body, err := mergeJSON(b, map[string]bool{"createParentStudios": !b.SkipParents})
 	if err != nil {
 		return nil, err
 	}

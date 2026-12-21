@@ -188,14 +188,21 @@ func (c *Client) StartExport(ctx context.Context, o ExportOptions) (string, erro
 	return c.startJob(ctx, "/api/metadata/export", o)
 }
 
-// StartImport reads an export file at path, a server path, into the library
-// in a background job and returns its id. With overwrite, entities that
-// exist take the file's values; without, they are kept.
-func (c *Client) StartImport(ctx context.Context, path string, overwrite bool) (string, error) {
-	if strings.TrimSpace(path) == "" {
+// ImportOptions say what [Client.StartImport] reads.
+type ImportOptions struct {
+	Path string // an export file on the server
+	// Overwrite gives entities that exist the file's values; otherwise they
+	// are kept as they are.
+	Overwrite bool
+}
+
+// StartImport reads an export file into the library in a background job and
+// returns its id.
+func (c *Client) StartImport(ctx context.Context, o ImportOptions) (string, error) {
+	if strings.TrimSpace(o.Path) == "" {
 		return "", errors.New("cove: an import needs a file path")
 	}
-	return c.startJob(ctx, "/api/metadata/import", map[string]any{"filePath": path, "duplicateHandling": overwrite})
+	return c.startJob(ctx, "/api/metadata/import", map[string]any{"filePath": o.Path, "duplicateHandling": o.Overwrite})
 }
 
 // StartFingerprintSync copies phashes, and only those, from another server

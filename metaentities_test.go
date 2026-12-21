@@ -46,7 +46,7 @@ func TestMetadataServerEntityRequests(t *testing.T) {
 			return err
 		}, "POST", "/api/performers/metadata-server/batch-tag", `{"endpoint":"https://box.test/graphql","selectAll":true,"filter":{"favorite":true},"refreshAlreadyTagged":true}`},
 		{func() error {
-			_, err := c.StartStudioMetadataServerBatch(ctx, MetadataServerBatch{Endpoint: ep, IDs: []int{3}}, true)
+			_, err := c.StartStudioMetadataServerBatch(ctx, MetadataServerBatch{Endpoint: ep, IDs: []int{3}, SkipParents: true})
 			return err
 		}, "POST", "/api/studios/metadata-server/batch-tag", `{"createParentStudios":false,"endpoint":"https://box.test/graphql","ids":[3]}`},
 	}

@@ -153,7 +153,7 @@ func TestIntegrationGroups(t *testing.T) {
 		t.Errorf("after a snapshot kind = %s", got.Kind)
 	}
 
-	job := must(c.DeleteGroups(ctx, sub.ID))(t)
+	job := must(c.DeleteGroups(ctx, []int{sub.ID}))(t)
 	if _, err := c.WaitJob(ctx, job, pollEvery); err != nil {
 		t.Fatal(err)
 	}

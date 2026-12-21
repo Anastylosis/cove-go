@@ -1,8 +1,11 @@
 # Upgrading to v1
 
 v1.0.0 freezes the Go API: nothing below changes again within v1. This page
-lists every change from v0.3 that can break a caller, in the order the
-changes landed, with the code before and after.
+lists every change from v0.3 that can break a caller, by the version it came
+in, with the code before and after.
+
+From v0.5.0 the module targets Cove 1.9.0 and sends fields older releases do not
+know: upgrade Cove along with it.
 
 ## Bumping
 
@@ -189,6 +192,20 @@ cove.DuplicateResolution{GroupIDs: ids}
 cove.DuplicateResolution{GroupIDs: ids, KeepGenerated: true}
 ```
 
+### `Group.Kind` and `Group.AllowedHostTypes` are typed
+
+From v0.5.0, `Group.Kind` is a `GroupKind` (`GroupStatic`, `GroupDynamic`)
+and `Group.AllowedHostTypes` a `[]Kind`, as the new group calls take them.
+Comparisons with string constants still compile; a string variable needs
+converting:
+
+```go
+// v0.4
+if g.Kind == kindName { … }
+// v0.5
+if g.Kind == cove.GroupKind(kindName) { … }
+```
+
 ### `GroupSpan.DerivedQuery` is a `SpanQuery`
 
 From v0.6.0 the query of a span to add is typed, as `QueryVideoSpans` takes it:
@@ -269,16 +286,41 @@ err = json.Unmarshal(me.User.UIPreferences, &prefs)
 prefs := me.User.UIPreferences
 ```
 
-### `Group.Kind` and `Group.AllowedHostTypes` are typed
+### Options in place of loose arguments
 
-From v0.5.0, `Group.Kind` is a `GroupKind` (`GroupStatic`, `GroupDynamic`)
-and `Group.AllowedHostTypes` a `[]Kind`, as the new group calls take them.
-Comparisons with string constants still compile; a string variable needs
-converting:
+From v0.6.0 these take a struct, so that they can grow and arguments cannot be
+swapped:
+
+| v0.5 | v0.6 |
+|---|---|
+| `CreateAPIToken(ctx, name, scope, expires)` | `CreateAPIToken(ctx, APITokenCreate{…})` |
+| `StartImport(ctx, path, overwrite)` | `StartImport(ctx, ImportOptions{…})` |
+| `SplitFile(ctx, videoID, fileID)` | `SplitFile(ctx, videoID, fileID, SplitOptions{})` |
+| `SetDuplicateKeepers(ctx, sid, gid, videos, files)` | `SetDuplicateKeepers(ctx, sid, gid, DuplicateKeepers{…})` |
+| `StartStudioResearch(ctx, b, skipParents)`, `StartStudioMetadataServerBatch` | `MetadataServerBatch.SkipParents` |
+| `FindAllPerformers(ctx)`, `FindAllStudios(ctx)` | `…(ctx, PerformerFilter{})`, `…(ctx, StudioFilter{})`; oldest first, not by id |
+| `DeleteTags(ctx, 4, 5)`, `…Performers`, `…Studios`, `…Groups` | `DeleteTags(ctx, []int{4, 5})` |
+| `ListOptions.Direction` | `ListOptions.Desc` |
+| `GroupItemQuery.Q` | `GroupItemQuery.Query` |
+
+### Named types for fixed values
+
+From v0.6.0 job statuses (`JobStatus`), duplicate match types, keeper rules, resolution
+actions, file handling, primary file resolutions and span operators have types and
+constants, and scrapers and interactions take a `Kind`. Literals and constants still
+compile; a `string` variable needs converting:
 
 ```go
-// v0.4
-if g.Kind == kindName { … }
 // v0.5
-if g.Kind == cove.GroupKind(kindName) { … }
+opts.MatchType = matchType
+// v0.6
+opts.MatchType = cove.DuplicateMatch(matchType)
 ```
+
+`Me.User` is a `MeUser` and `SearchResults.Groups` a `[]SearchGroup`, with the fields they
+had.
+
+### Error texts say more
+
+**Behaviour.** From v0.6.0 `HTTPError.Message` also holds what Cove sends as `error` or
+`detail` and what is wrong with each field, where it was empty before.

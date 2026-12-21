@@ -2,6 +2,7 @@ package cove
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"time"
@@ -28,7 +29,15 @@ type Tag struct {
 	MinOccurrenceSec     *float64       `json:"minOccurrenceSec"`
 	MinOccurrencePercent *float64       `json:"minOccurrencePercent"`
 	CustomFields         map[string]any `json:"customFields"`
-	HasImage             bool           `json:"hasImage"`
+	// HasImage is not known on a tag from [Client.GetTag]. ImagePath, only on
+	// a tag from a list, is relative to the server root.
+	HasImage  bool    `json:"hasImage"`
+	ImagePath *string `json:"imagePath"`
+	// On an entity: IsDerived marks a tag that comes from tag applications
+	// rather than from an update. Written back in TagIDs it becomes a manual
+	// one, and only when CanRemove is it one an update can take off.
+	IsDerived bool  `json:"isDerived"`
+	CanRemove *bool `json:"canRemove"`
 
 	Parents        []Tag      `json:"parents"`
 	Children       []Tag      `json:"children"`
@@ -45,6 +54,17 @@ type Tag struct {
 	CreatedAt      time.Time  `json:"createdAt"`
 	UpdatedAt      time.Time  `json:"updatedAt"`
 	ImportWarnings []string   `json:"importWarnings"`
+}
+
+// UnmarshalJSON takes Cove's token out of the image path.
+func (t *Tag) UnmarshalJSON(b []byte) error {
+	type plain Tag
+	if err := json.Unmarshal(b, (*plain)(t)); err != nil {
+		return err
+	}
+	scrubImage(&t.ImagePath)
+	t.HasImage = t.HasImage || t.ImagePath != nil
+	return nil
 }
 
 // TagCreate is a new tag. Empty fields are not sent.

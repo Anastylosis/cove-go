@@ -99,6 +99,7 @@ type Client struct {
 	jwt     string
 	refresh string
 	renewAt time.Time
+	spent   []string // the tokens of the session before
 	// refused is Cove's answer to the last login, kept until refusedTill.
 	refused     error
 	refusedTill time.Time
@@ -393,6 +394,11 @@ func (c *Client) startSession(ctx context.Context, path string, body []byte) err
 	if out.Token == "" {
 		return errors.New("no token in the response")
 	}
+	// Keep the last session's tokens too, for requests still under way.
+	for _, old := range c.spent {
+		c.seen.Delete(old)
+	}
+	c.spent = []string{c.jwt, c.refresh}
 	c.remember(out.Token, out.RefreshToken)
 	c.jwt, c.refresh = out.Token, out.RefreshToken
 	life := jwtLife(out.Token)

@@ -33,7 +33,7 @@ func TestIntegrationListAll(t *testing.T) {
 	studio := must(c.CreateStudio(ctx, StudioCreate{Name: name, Aliases: []string{name + "-alias"}}))(t)
 	t.Cleanup(func() { _ = c.DeleteStudio(context.Background(), studio.ID) })
 
-	ps := must(c.FindAllPerformers(ctx))(t)
+	ps := must(c.FindAllPerformers(ctx, PerformerFilter{}))(t)
 	if !slices.IsSortedFunc(ps, func(a, b Performer) int { return a.ID - b.ID }) {
 		t.Error("performers are not in id order")
 	}
@@ -46,7 +46,7 @@ func TestIntegrationListAll(t *testing.T) {
 	if found != 2 {
 		t.Errorf("found %d of the 2 performers named %s", found, name)
 	}
-	ss := must(c.FindAllStudios(ctx))(t)
+	ss := must(c.FindAllStudios(ctx, StudioFilter{}))(t)
 	i := slices.IndexFunc(ss, func(s Studio) bool { return s.ID == studio.ID })
 	if i < 0 || !slices.Contains(ss[i].Aliases, name+"-alias") {
 		t.Errorf("studio %d not listed with its alias", studio.ID)
@@ -256,7 +256,7 @@ func TestIntegrationBulkMergeAlias(t *testing.T) {
 	if _, err := c.GetTag(ctx, tags[1]); !errors.Is(err, ErrNotFound) {
 		t.Errorf("merged source = %v, want ErrNotFound", err)
 	}
-	job := must(c.DeleteTags(ctx, tags[2], tags[3]))(t)
+	job := must(c.DeleteTags(ctx, []int{tags[2], tags[3]}))(t)
 	if _, err := c.WaitJob(ctx, job, pollEvery); err != nil {
 		t.Fatal(err)
 	}
@@ -395,7 +395,7 @@ func TestIntegrationResearchUnconfigured(t *testing.T) {
 			return c.StartPerformerResearch(ctx, MetadataServerBatch{IDs: []int{perf.ID}})
 		},
 		func() (*ResearchRun, error) {
-			return c.StartStudioResearch(ctx, MetadataServerBatch{IDs: []int{studio.ID}}, false)
+			return c.StartStudioResearch(ctx, MetadataServerBatch{IDs: []int{studio.ID}})
 		},
 	} {
 		if _, err := start(); !errors.As(err, &he) || he.StatusCode != 400 {
@@ -699,7 +699,7 @@ func TestIntegrationTokensAndSessions(t *testing.T) {
 	ctx := context.Background()
 	c := writeClient(t)
 	name := "cove-go-it-" + randHex(3)
-	tok := must(c.CreateAPIToken(ctx, name, nil, time.Now().Add(time.Hour)))(t)
+	tok := must(c.CreateAPIToken(ctx, APITokenCreate{Name: name, ExpiresAt: time.Now().Add(time.Hour)}))(t)
 	t.Cleanup(func() { _ = c.RevokeAPIToken(context.Background(), tok.ID) })
 	if tok.Secret == "" || tok.ExpiresAt == nil {
 		t.Errorf("new token = %+v", tok)

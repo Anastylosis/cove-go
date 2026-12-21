@@ -49,7 +49,7 @@ func TestIntegrationFileHealth(t *testing.T) {
 	}
 
 	noErr(t, c.IgnoreFileHealthIssue(ctx, is.ID))
-	got, total, err := c.FileHealthIssues(ctx, FileHealthFilter{Status: IssueIgnored, EntityKind: "image", EntityID: im.ID}, "", 1, 10)
+	got, total, err := c.FileHealthIssues(ctx, FileHealthFilter{Status: IssueIgnored, EntityKind: "image", EntityID: im.ID}, ListOptions{PerPage: 10})
 	if err != nil || total != 1 || got[0].ID != is.ID || got[0].IgnoredAt == nil {
 		t.Errorf("ignored issues = %+v, %d, %v", got, total, err)
 	}
@@ -80,6 +80,15 @@ func TestIntegrationFileHealth(t *testing.T) {
 	}
 	if im2, err := c.GetImage(ctx, other.ID); err == nil && len(im2.Files) > 0 {
 		t.Errorf("the removed record's file is still there: %+v", im2)
+	}
+	if x := must(c.FixAllFileHealthIssues(ctx, FixIgnore, FileHealthFilter{EntityKind: "image", EntityID: im.ID}))(t); x.Applied != 0 {
+		t.Errorf("ignoring the issues of a relinked image = %+v, want none", x)
+	}
+	for _, on := range []bool{false, true} {
+		set := must(c.UpdateFileHealthSettings(ctx, FileHealthSettingUpdate{CheckID: "missing-assets", ShowOnVideos: &on}))(t)
+		if i := slices.IndexFunc(set, func(x FileHealthSetting) bool { return x.CheckID == "missing-assets" }); i < 0 || set[i].ShowOnVideos != on || !set[i].Enabled {
+			t.Errorf("settings = %+v", set)
+		}
 	}
 	noErr(t, c.DeleteFileHealthRun(ctx, run))
 	if _, err := c.GetFileHealthRun(ctx, run); !errors.Is(err, ErrNotFound) {

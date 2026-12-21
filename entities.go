@@ -205,26 +205,80 @@ func (c *Client) FindStudioByAlias(ctx context.Context, alias string) (*Studio, 
 	return nil, ErrNotFound
 }
 
-// FindAllPerformers returns every performer, in id order.
-func (c *Client) FindAllPerformers(ctx context.Context) ([]Performer, error) {
-	ps, err := findAllSorted[Performer](ctx, c, "/api/performers/find", nameFilter{}, "id")
-	if err != nil {
-		return nil, fmt.Errorf("cove: list performers: %w", err)
+// TagFilter narrows [Client.FindTags]. The zero value matches every tag.
+type TagFilter struct {
+	NameIncludes string // a substring of the name, case-insensitively
+	// Criteria passes any of Cove's tag criteria as they are, merged in last,
+	// as for [VideoFilter.Criteria].
+	Criteria map[string]any
+}
+
+// PerformerFilter narrows [Client.FindPerformers], as [TagFilter].
+type PerformerFilter struct {
+	NameIncludes string
+	TagIDs       []int // with any of these tags
+	Criteria     map[string]any
+}
+
+// StudioFilter narrows [Client.FindStudios], as [TagFilter].
+type StudioFilter struct {
+	NameIncludes string
+	TagIDs       []int // with any of these tags
+	Criteria     map[string]any
+}
+
+func namedObject(name string, tags []int, extra map[string]any) map[string]any {
+	o := itemFilter{tags: tags}.object()
+	if name != "" {
+		o["nameCriterion"] = stringCriterion{Value: name, Modifier: "includes"}
 	}
+	for k, v := range extra {
+		o[k] = v
+	}
+	return o
+}
+
+// FindTags returns one page of tags (1-based, at most [MaxPerPage]) plus the
+// total count, oldest first.
+func (c *Client) FindTags(ctx context.Context, f TagFilter, pageNum, perPage int) ([]Tag, int, error) {
+	return findItems[Tag](ctx, c, KindTag, namedObject(f.NameIncludes, nil, f.Criteria), pageNum, perPage)
+}
+
+// FindAllTags returns every tag matching f, oldest first. On an error the pages
+// already read are returned with it. [Client.TagNames] is quicker for the names
+// alone.
+func (c *Client) FindAllTags(ctx context.Context, f TagFilter) ([]Tag, error) {
+	return findAllPages(func(pageNum int) ([]Tag, int, error) { return c.FindTags(ctx, f, pageNum, MaxPerPage) })
+}
+
+// FindPerformers returns one page of performers (1-based, at most
+// [MaxPerPage]) plus the total count, oldest first.
+func (c *Client) FindPerformers(ctx context.Context, f PerformerFilter, pageNum, perPage int) ([]Performer, int, error) {
+	ps, total, err := findItems[Performer](ctx, c, KindPerformer, namedObject(f.NameIncludes, f.TagIDs, f.Criteria), pageNum, perPage)
 	for i := range ps {
 		scrubImage(&ps[i].ImagePath)
 	}
-	return ps, nil
+	return ps, total, err
 }
 
-// FindAllStudios returns every studio, in id order.
-func (c *Client) FindAllStudios(ctx context.Context) ([]Studio, error) {
-	ss, err := findAllSorted[Studio](ctx, c, "/api/studios/find", nameFilter{}, "id")
-	if err != nil {
-		return nil, fmt.Errorf("cove: list studios: %w", err)
-	}
+// FindAllPerformers returns every performer matching f, oldest first. On an
+// error the pages already read are returned with it.
+func (c *Client) FindAllPerformers(ctx context.Context, f PerformerFilter) ([]Performer, error) {
+	return findAllPages(func(pageNum int) ([]Performer, int, error) { return c.FindPerformers(ctx, f, pageNum, MaxPerPage) })
+}
+
+// FindStudios returns one page of studios (1-based, at most [MaxPerPage])
+// plus the total count, oldest first.
+func (c *Client) FindStudios(ctx context.Context, f StudioFilter, pageNum, perPage int) ([]Studio, int, error) {
+	ss, total, err := findItems[Studio](ctx, c, KindStudio, namedObject(f.NameIncludes, f.TagIDs, f.Criteria), pageNum, perPage)
 	for i := range ss {
 		scrubImage(&ss[i].ImagePath)
 	}
-	return ss, nil
+	return ss, total, err
+}
+
+// FindAllStudios returns every studio matching f, oldest first. On an error the
+// pages already read are returned with it.
+func (c *Client) FindAllStudios(ctx context.Context, f StudioFilter) ([]Studio, error) {
+	return findAllPages(func(pageNum int) ([]Studio, int, error) { return c.FindStudios(ctx, f, pageNum, MaxPerPage) })
 }

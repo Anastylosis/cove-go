@@ -29,7 +29,7 @@ func TestFindAllPerformersPagesInIDOrder(t *testing.T) {
 		}
 		_, _ = fmt.Fprintf(w, `{"totalCount":1001,"items":[%s]}`, strings.Join(items, ","))
 	})
-	ps, err := c.FindAllPerformers(context.Background())
+	ps, err := c.FindAllPerformers(context.Background(), PerformerFilter{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -39,18 +39,18 @@ func TestFindAllPerformersPagesInIDOrder(t *testing.T) {
 	if strings.Contains(*ps[0].ImagePath, "access_token") {
 		t.Errorf("image path keeps the token: %s", *ps[0].ImagePath)
 	}
-	if len(sorts) != 2 || sorts[0] != "id asc" {
+	if len(sorts) != 2 || sorts[0] != "created_at asc" {
 		t.Errorf("sorts = %v", sorts)
 	}
 }
 
 func TestFindAllStudios(t *testing.T) {
 	c, got := replier(t, 200, `{"totalCount":2,"items":[{"id":1,"name":"S","aliases":["T"]},{"id":2,"name":"U"}]}`)
-	ss, err := c.FindAllStudios(context.Background())
+	ss, err := c.FindAllStudios(context.Background(), StudioFilter{})
 	if err != nil || len(ss) != 2 || ss[0].Aliases[0] != "T" {
 		t.Fatalf("studios = %+v, %v", ss, err)
 	}
-	wantReq(t, *got, 0, "POST", "/api/studios/find", `{"findFilter":{"page":1,"perPage":1000,"sort":"id","direction":"asc"},"objectFilter":{}}`)
+	wantReq(t, *got, 0, "POST", "/api/studios/find", `{"findFilter":{"page":1,"perPage":1000,"sort":"created_at","direction":"asc"},"objectFilter":{}}`)
 }
 
 func TestDuplicateSearchSendsZeroDurationDiff(t *testing.T) {
@@ -178,4 +178,54 @@ func TestVideoFilterCriteriaPassThrough(t *testing.T) {
 	}
 	wantReq(t, *got, 0, "POST", "/api/videos/find",
 		`{"findFilter":{"page":1,"perPage":10,"sort":"created_at","direction":"asc"},"objectFilter":{"pathCriterion":{"modifier":"includes","value":"/media/b/"},"ratingCriterion":{"modifier":"greaterThan","value":60}}}`)
+}
+
+func TestTaxonomyLists(t *testing.T) {
+	ctx := context.Background()
+	c, got := replier(t, 200, `{"items":[{"id":1,"name":"A","aliases":["B"],"imagePath":"/i?access_token=s"}],"totalCount":1}`)
+	crit := map[string]any{"favoriteCriterion": map[string]any{"value": true}}
+	ts, n, err := c.FindTags(ctx, TagFilter{NameIncludes: "a", Criteria: crit}, 1, 10)
+	if err != nil || n != 1 || *ts[0].ImagePath != "/i" || !ts[0].HasImage {
+		t.Errorf("FindTags = %+v, %d, %v", ts, n, err)
+	}
+	ps, _, err := c.FindPerformers(ctx, PerformerFilter{TagIDs: []int{4}}, 1, 10)
+	if err != nil || *ps[0].ImagePath != "/i" {
+		t.Errorf("FindPerformers = %+v, %v", ps, err)
+	}
+	ss, _, err := c.FindStudios(ctx, StudioFilter{NameIncludes: "a", TagIDs: []int{4}}, 1, 10)
+	if err != nil || *ss[0].ImagePath != "/i" {
+		t.Errorf("FindStudios = %+v, %v", ss, err)
+	}
+	if all := must(c.FindAllTags(ctx, TagFilter{}))(t); len(all) != 1 {
+		t.Errorf("FindAllTags = %+v", all)
+	}
+	if x := must(c.FindTagByAlias(ctx, "b"))(t); x.ID != 1 {
+		t.Errorf("FindTagByAlias = %+v", x)
+	}
+	if x := must(c.FindStudioByAlias(ctx, "b"))(t); x.ID != 1 || *x.ImagePath != "/i" {
+		t.Errorf("FindStudioByAlias = %+v", x)
+	}
+	const page = `{"findFilter":{"page":1,"perPage":10,"sort":"created_at","direction":"asc"},"objectFilter":`
+	wantReq(t, *got, 0, "POST", "/api/tags/find", page+`{"favoriteCriterion":{"value":true},"nameCriterion":{"value":"a","modifier":"includes"}}}`)
+	wantReq(t, *got, 1, "POST", "/api/performers/find", page+`{"tagsCriterion":{"value":[4],"modifier":"includes"}}}`)
+	wantReq(t, *got, 2, "POST", "/api/studios/find", page+`{"nameCriterion":{"value":"a","modifier":"includes"},"tagsCriterion":{"value":[4],"modifier":"includes"}}}`)
+}
+
+func TestVideoLinkRequests(t *testing.T) {
+	ctx := context.Background()
+	c, got := replier(t, 200, `{"updated":1,"method":"POST","path":"/api/x"}`)
+	noErr(t, c.AddVideoPerformers(ctx, 4, 7))
+	noErr(t, c.RemoveVideoTags(ctx, 4, 8))
+	if r := must(c.JobRequest(ctx, "j-1"))(t); r.Path != "/api/x" {
+		t.Errorf("JobRequest = %+v", r)
+	}
+	wantReq(t, *got, 0, "POST", "/api/videos/bulk", "")
+	wantReq(t, *got, 1, "POST", "/api/videos/bulk", "")
+	wantReq(t, *got, 2, "GET", "/api/jobs/j-1/retry-request", "")
+	if b := string((*got)[0].body); !strings.Contains(b, `"performerIds":[7]`) || !strings.Contains(b, `"performerMode":"add"`) {
+		t.Errorf("AddVideoPerformers sent %s", b)
+	}
+	if b := string((*got)[1].body); !strings.Contains(b, `"tagIds":[8]`) || !strings.Contains(b, `"tagMode":"remove"`) {
+		t.Errorf("RemoveVideoTags sent %s", b)
+	}
 }

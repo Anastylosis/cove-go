@@ -9,8 +9,8 @@ func TestDuplicateWorkflowRequests(t *testing.T) {
 	ctx := context.Background()
 	const sid = "6f1c2a9e-3b4d-4e5f-8a7b-0c1d2e3f4a5b"
 	c, got := replier(t, 200, `{"updatedGroupCount":3,"changedGroupCount":1,"queuedGroupCount":2,"jobId":"j-5"}`)
-	noErr(t, c.SetDuplicateKeepers(ctx, sid, 4, []int{10}, nil))
-	noErr(t, c.SetDuplicateKeepers(ctx, sid, 4, []int{10}, []int{20, 21}))
+	noErr(t, c.SetDuplicateKeepers(ctx, sid, 4, DuplicateKeepers{VideoIDs: []int{10}}))
+	noErr(t, c.SetDuplicateKeepers(ctx, sid, 4, DuplicateKeepers{VideoIDs: []int{10}, FileIDs: []int{20, 21}}))
 	noErr(t, c.IgnoreDuplicateGroup(ctx, sid, 4))
 	noErr(t, c.RestoreDuplicateGroup(ctx, sid, 4))
 	u, ch, err := c.SelectDuplicateKeepers(ctx, sid, KeeperSelection{Rules: []KeeperRule{{Type: "path", Values: []string{"/keep/"}}, {Type: "resolution"}}, OverwriteManual: true})
@@ -42,7 +42,7 @@ func TestDuplicateWorkflowRequests(t *testing.T) {
 
 	n := len(*got)
 	for _, err := range []error{
-		c.SetDuplicateKeepers(ctx, "", 1, []int{1}, nil),
+		c.SetDuplicateKeepers(ctx, "", 1, DuplicateKeepers{VideoIDs: []int{1}}),
 		func() error { _, _, err := c.SelectDuplicateKeepers(ctx, sid, KeeperSelection{}); return err }(),
 		func() error {
 			_, _, err := c.ResolveDuplicates(ctx, sid, DuplicateResolution{GroupIDs: []int{1}, Action: "keep"})

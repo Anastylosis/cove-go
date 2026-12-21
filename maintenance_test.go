@@ -31,7 +31,10 @@ func TestMaintenanceRequests(t *testing.T) {
 		{func() error { _, err := c.StartCleanGenerated(ctx); return err }, "POST", "/api/metadata/clean-generated", ""},
 		{func() error { _, err := c.StartExport(ctx, ExportOptions{SkipGroups: true}); return err }, "POST", "/api/metadata/export",
 			`{"includeGalleries":true,"includeGroups":false,"includePerformers":true,"includeStudios":true,"includeTags":true,"includeVideos":true}`},
-		{func() error { _, err := c.StartImport(ctx, "/backups/e.json", true); return err }, "POST", "/api/metadata/import", `{"duplicateHandling":true,"filePath":"/backups/e.json"}`},
+		{func() error {
+			_, err := c.StartImport(ctx, ImportOptions{Path: "/backups/e.json", Overwrite: true})
+			return err
+		}, "POST", "/api/metadata/import", `{"duplicateHandling":true,"filePath":"/backups/e.json"}`},
 		{func() error { _, err := c.StartFingerprintSync(ctx, "", ""); return err }, "POST", "/api/metadata/sync-fingerprints", `{"apiKey":null,"sourceUrl":null}`},
 		{func() error {
 			_, err := c.EstimateGenerate(ctx, GenerateOptions{VideoIDs: []int{1}, Previews: true})
@@ -57,7 +60,7 @@ func TestMaintenanceRequests(t *testing.T) {
 		t.Errorf("EstimateGenerate = %+v", e)
 	}
 	n := len(*got)
-	if _, err := c.StartImport(ctx, " ", false); err == nil {
+	if _, err := c.StartImport(ctx, ImportOptions{Path: " "}); err == nil {
 		t.Error("blank import path accepted")
 	}
 	if _, err := c.SetFingerprints(ctx, 4, nil); err == nil {

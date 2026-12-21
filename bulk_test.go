@@ -23,9 +23,9 @@ func TestBulkRequests(t *testing.T) {
 		{func() error {
 			return second(c.BulkUpdateStudios(ctx, []int{4}, StudioBulkUpdate{Rating: &r, TagIDs: []int{6}, TagMode: BulkRemove}))
 		}, "POST", "/api/studios/bulk", `{"ids":[4],"rating":70,"tagIds":[6],"tagMode":"remove"}`},
-		{func() error { _, err := c.DeleteTags(ctx, 1, 2); return err }, "DELETE", "/api/tags/bulk", `{"ids":[1,2]}`},
-		{func() error { _, err := c.DeletePerformers(ctx, 3); return err }, "DELETE", "/api/performers/bulk", `{"ids":[3]}`},
-		{func() error { _, err := c.DeleteStudios(ctx, 4); return err }, "DELETE", "/api/studios/bulk", `{"ids":[4]}`},
+		{func() error { _, err := c.DeleteTags(ctx, []int{1, 2}); return err }, "DELETE", "/api/tags/bulk", `{"ids":[1,2]}`},
+		{func() error { _, err := c.DeletePerformers(ctx, []int{3}); return err }, "DELETE", "/api/performers/bulk", `{"ids":[3]}`},
+		{func() error { _, err := c.DeleteStudios(ctx, []int{4}); return err }, "DELETE", "/api/studios/bulk", `{"ids":[4]}`},
 		{func() error { _, err := c.MergeTags(ctx, 1, []int{2}); return err }, "POST", "/api/tags/merge", `{"sourceIds":[2],"targetId":1}`},
 		{func() error { _, err := c.MergePerformers(ctx, 1, []int{2, 3}); return err }, "POST", "/api/performers/merge", `{"sourceIds":[2,3],"targetId":1}`},
 		{func() error { _, err := c.MergeStudios(ctx, 1, []int{2}); return err }, "POST", "/api/studios/merge", `{"sourceIds":[2],"targetId":1}`},
@@ -38,7 +38,7 @@ func TestBulkRequests(t *testing.T) {
 		}
 		wantReq(t, *got, i, tc.method, tc.path, tc.body)
 	}
-	if id, err := c.DeleteTags(ctx, 1); err != nil || id != "j-9" {
+	if id, err := c.DeleteTags(ctx, []int{1}); err != nil || id != "j-9" {
 		t.Errorf("DeleteTags = %q, %v", id, err)
 	}
 
@@ -49,7 +49,7 @@ func TestBulkRequests(t *testing.T) {
 		second(c.BulkUpdateTags(ctx, []int{1}, TagBulkUpdate{Clear: []TagField{TagFieldDescription}})),
 		second(c.BulkUpdatePerformers(ctx, []int{1}, PerformerBulkUpdate{Details: &blank})),
 		second(c.BulkUpdateStudios(ctx, []int{1}, StudioBulkUpdate{Clear: []StudioField{"name"}})),
-		func() error { _, err := c.DeleteStudios(ctx); return err }(),
+		func() error { _, err := c.DeleteStudios(ctx, nil); return err }(),
 		func() error { _, err := c.MergeTags(ctx, 1, nil); return err }(),
 		func() error { _, err := c.AddTagAlias(ctx, 1, " "); return err }(),
 	} {

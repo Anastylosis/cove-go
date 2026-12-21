@@ -11,13 +11,14 @@ import (
 )
 
 // ListOptions pages and orders a list that Cove serves a page at a time.
-// Zero fields take Cove's defaults (page 1 and a small page).
+// Zero fields take Cove's defaults: the first page, a small one whose size
+// depends on the list, in its usual order.
 type ListOptions struct {
-	Query     string // a substring to match
-	Page      int    // 1-based
-	PerPage   int
-	Sort      string // Cove's sort key for the list
-	Direction string // asc or desc
+	Query   string // a substring to match
+	Page    int    // 1-based
+	PerPage int
+	Sort    string // Cove's sort key for the list
+	Desc    bool
 }
 
 func (o ListOptions) values() url.Values {
@@ -34,8 +35,8 @@ func (o ListOptions) values() url.Values {
 	if o.Sort != "" {
 		v.Set("sort", o.Sort)
 	}
-	if o.Direction != "" {
-		v.Set("direction", o.Direction)
+	if o.Desc {
+		v.Set("direction", "desc")
 	}
 	return v
 }

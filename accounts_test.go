@@ -80,30 +80,30 @@ func TestRoleRequests(t *testing.T) {
 	if r := must(c.GetRole(ctx, 4))(t); r.Name != "R" || r.Permissions[0] != "videos.read" {
 		t.Errorf("GetRole = %+v", r)
 	}
-	_ = must(c.CreateRole(ctx, "R", "", "videos.read"))(t)
+	_ = must(c.CreateRole(ctx, RoleCreate{Name: "R", Permissions: []string{"videos.read"}}))(t)
 	_ = must(c.UpdateRole(ctx, 4, RoleUpdate{Permissions: []string{}}))(t)
 	noErr(t, c.DeleteRole(ctx, 4))
 	_ = must(c.CreateContentRule(ctx, ContentRuleCreate{RoleID: 4, EntityKind: KindVideo, Effect: EffectDeny, ScopeKind: ScopeAll, AppliesTo: AppliesToRead}))(t)
 	_ = must(c.UpdateContentRule(ctx, 5, ContentRuleUpdate{Effect: ptr(EffectAllow)}))(t)
 	_ = must(c.UpdateContentRule(ctx, 5, ContentRuleUpdate{ScopeKind: ptr(ScopeAll), ScopeValue: ptr("")}))(t)
 	noErr(t, c.DeleteContentRule(ctx, 5))
-	if o := must(c.CreateAccessOverride(ctx, 4, KindVideo, 9, EffectDeny, AppliesToAll))(t); o.EntityID != "9" {
+	if o := must(c.CreateAccessOverride(ctx, AccessOverrideCreate{RoleID: 4, EntityKind: KindVideo, EntityID: 9, Effect: EffectDeny, AppliesTo: AppliesToAll}))(t); o.EntityID != "9" {
 		t.Errorf("CreateAccessOverride = %+v", o)
 	}
 	noErr(t, c.DeleteAccessOverride(ctx, 6))
 	wantReqs(t, *got, []reqCase{
 		{"GET", "/api/roles/4", ""},
-		{"POST", "/api/roles", `{"description":null,"name":"R","permissions":["videos.read"]}`},
+		{"POST", "/api/roles", `{"name":"R","permissions":["videos.read"]}`},
 		{"PUT", "/api/roles/4", `{"permissions":[]}`},
 		{"DELETE", "/api/roles/4", ""},
 		{"POST", "/api/content-rules", `{"roleId":4,"entityKind":"video","effect":"deny","scopeKind":"all","scopeValue":"","appliesTo":"read"}`},
 		{"PUT", "/api/content-rules/5", `{"effect":"allow"}`},
 		{"PUT", "/api/content-rules/5", `{"scopeKind":"all","scopeValue":"{}"}`},
 		{"DELETE", "/api/content-rules/5", ""},
-		{"POST", "/api/content-rules/overrides", `{"appliesTo":"all","effect":"deny","entityId":"9","entityKind":"video","roleId":4}`},
+		{"POST", "/api/content-rules/overrides", `{"roleId":4,"entityKind":"video","entityId":"9","effect":"deny","appliesTo":"all"}`},
 		{"DELETE", "/api/content-rules/overrides/6", ""},
 	})
-	if _, err := c.CreateRole(ctx, " ", ""); err == nil {
+	if _, err := c.CreateRole(ctx, RoleCreate{Name: " "}); err == nil {
 		t.Error("a nameless role accepted")
 	}
 

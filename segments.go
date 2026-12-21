@@ -364,14 +364,17 @@ func withProfile(path string, profileID int) string {
 
 // Span query operators.
 const (
-	SpanUnion        = "union"        // where any operand has a segment
-	SpanIntersection = "intersection" // where every operand has one
-	SpanDifference   = "difference"   // where the first has one and no other does
+	SpanUnion        SpanOperator = "union"        // where any operand has a segment
+	SpanIntersection SpanOperator = "intersection" // where every operand has one
+	SpanDifference   SpanOperator = "difference"   // where the first has one and no other does
 )
+
+// SpanOperator says how a [SpanQuery] combines its operands.
+type SpanOperator string
 
 // SpanQuery combines segments into spans.
 type SpanQuery struct {
-	Operator string        `json:"operator"`
+	Operator SpanOperator  `json:"operator"`
 	Operands []SpanOperand `json:"operands"`
 	// MergeGapSec joins spans this close; MinDurationSec drops shorter ones.
 	// Nil takes the profile's; set both to 0 for the segments as they are.
@@ -422,9 +425,9 @@ type spanProfile struct {
 // under the default display profile.
 type SpanSearch struct {
 	ProfileID int `json:"profile,omitempty"`
-	// Query makes the spans instead of the profile.
-	Query         *SpanQuery `json:"derivedQuery,omitempty"`
-	Q             string     `json:"q,omitempty"`
+	// Derived makes the spans instead of the profile.
+	Derived       *SpanQuery `json:"derivedQuery,omitempty"`
+	Query         string     `json:"q,omitempty"` // Cove's text search
 	VideoTitle    string     `json:"videoTitle,omitempty"`
 	VideoIDs      []int      `json:"videoIds,omitempty"`
 	ExcludeVideos []int      `json:"excludeVideoIds,omitempty"`
@@ -442,8 +445,8 @@ type SpanSearch struct {
 }
 
 func (s SpanSearch) body(more map[string]any) (map[string]json.RawMessage, error) {
-	if s.Query != nil {
-		if err := s.Query.check(); err != nil {
+	if s.Derived != nil {
+		if err := s.Derived.check(); err != nil {
 			return nil, err
 		}
 	}

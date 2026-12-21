@@ -69,9 +69,9 @@ func (c *Client) GroupItems(ctx context.Context, groupID int) ([]GroupItem, erro
 // GroupItemQuery sorts and searches a page of group items. The zero value
 // lists them in the group's order.
 type GroupItemQuery struct {
-	Sort string // order (the default), title, kind or created_at
-	Desc bool
-	Q    string // words in the title
+	Sort  string // order (the default), title, kind or created_at
+	Desc  bool
+	Query string // words in the title
 }
 
 // FindGroupItems returns one page of the group's items (1-based, at most
@@ -90,8 +90,8 @@ func (c *Client) FindGroupItems(ctx context.Context, groupID int, q GroupItemQue
 	if q.Desc {
 		v.Set("direction", "desc")
 	}
-	if q.Q != "" {
-		v.Set("q", q.Q)
+	if q.Query != "" {
+		v.Set("q", q.Query)
 	}
 	var p page[GroupItem]
 	if err := c.do(ctx, http.MethodGet, fmt.Sprintf("/api/groups/%d/items/page?%s", groupID, v.Encode()), nil, &p); err != nil {

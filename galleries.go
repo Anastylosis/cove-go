@@ -216,7 +216,7 @@ func (c *Client) DeleteGallery(ctx context.Context, id int) error {
 
 // DeleteGalleries deletes galleries in a background job and returns its id;
 // wait for it with [Client.WaitJob].
-func (c *Client) DeleteGalleries(ctx context.Context, ids ...int) (string, error) {
+func (c *Client) DeleteGalleries(ctx context.Context, ids []int) (string, error) {
 	return c.bulkDelete(ctx, "galleries", ids)
 }
 

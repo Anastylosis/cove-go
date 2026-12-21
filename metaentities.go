@@ -380,6 +380,8 @@ type MetadataServerBatch struct {
 	// MinConfidence is the percentage a candidate must reach to be applied;
 	// nil uses Cove's setting.
 	MinConfidence *int `json:"minConfidence,omitempty"`
+	// SkipParents, for studios, leaves out creating the parents found.
+	SkipParents bool `json:"-"`
 	// Sources are the servers a research run asks, by endpoint or name, in
 	// order of preference. A batch asks Endpoint alone and ignores them.
 	Sources []string `json:"sources,omitempty"`
@@ -400,9 +402,9 @@ func (c *Client) StartPerformerMetadataServerBatch(ctx context.Context, b Metada
 
 // StartStudioMetadataServerBatch matches studios, as
 // [Client.StartTagMetadataServerBatch]. Cove creates the parent studios it
-// finds unless skipParents is set.
-func (c *Client) StartStudioMetadataServerBatch(ctx context.Context, b MetadataServerBatch, skipParents bool) (string, error) {
-	body, err := mergeJSON(b, map[string]bool{"createParentStudios": !skipParents})
+// finds unless SkipParents is set.
+func (c *Client) StartStudioMetadataServerBatch(ctx context.Context, b MetadataServerBatch) (string, error) {
+	body, err := mergeJSON(b, map[string]bool{"createParentStudios": !b.SkipParents})
 	if err != nil {
 		return "", err
 	}

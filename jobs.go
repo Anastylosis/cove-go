@@ -17,7 +17,7 @@ type Job struct {
 	Type        string `json:"type"`
 	Description string `json:"description"`
 	// Status is "pending", "running", "completed", "failed" or "cancelled".
-	Status string `json:"status"`
+	Status JobStatus `json:"status"`
 	// Progress runs from 0 to 1.
 	Progress float64 `json:"progress"`
 	// SubTask is a human summary of the current step, or of the outcome.
@@ -41,10 +41,22 @@ type Job struct {
 	CanRetry bool `json:"canRetry"`
 }
 
+// JobStatus is where a job stands.
+type JobStatus string
+
+// Job statuses.
+const (
+	JobPending   JobStatus = "pending"
+	JobRunning   JobStatus = "running"
+	JobCompleted JobStatus = "completed"
+	JobFailed    JobStatus = "failed"
+	JobCancelled JobStatus = "cancelled"
+)
+
 // Done reports whether the job has stopped, one way or another.
 func (j *Job) Done() bool {
 	switch j.Status {
-	case "completed", "failed", "cancelled":
+	case JobCompleted, JobFailed, JobCancelled:
 		return true
 	}
 	return false
@@ -86,7 +98,7 @@ const waitGrace = 2 * time.Minute
 // that found nothing to do, is a completed job.
 func (c *Client) WaitJob(ctx context.Context, id string, poll time.Duration) (*Job, error) {
 	if id == "" {
-		return &Job{Status: "completed"}, nil
+		return &Job{Status: JobCompleted}, nil
 	}
 	if poll <= 0 {
 		poll = time.Second
@@ -108,7 +120,7 @@ func (c *Client) WaitJob(ctx context.Context, id string, poll time.Duration) (*J
 			return last, err
 		}
 		if err == nil && j.Done() {
-			if j.Status != "completed" {
+			if j.Status != JobCompleted {
 				return j, &JobError{Job: *j}
 			}
 			return j, nil

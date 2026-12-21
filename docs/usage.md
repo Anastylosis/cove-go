@@ -12,7 +12,7 @@ The import path ends in `cove-go`; the package is `cove`.
 
 **Files and library** · [files](#moving-and-deleting-files) · [videos](#deleting-merging-and-splitting-videos) · [duplicates](#duplicate-search) · [jobs](#jobs) · [metadata servers](#metadata-servers) · [system](#system-backups-and-sidecars)
 
-**Tags, performers and studios** · [finding by name](#finding-by-name) · [find or create](#find-or-create) · [by id](#by-id) · [deleting](#deleting)
+**Tags, performers and studios** · [finding by name](#finding-by-name) · [find or create](#find-or-create) · [lists](#lists) · [by id](#by-id) · [deleting](#deleting)
 
 **Other items** · [images, galleries, audios and texts](#images-galleries-audios-and-texts) · [segments and spans](#segments-and-spans) · [groups](#groups)
 
@@ -89,7 +89,8 @@ if s.AuthEnabled && token == "" {
 ```
 
 `Status` needs no token, so it is the reachability check. `MigrationRequired`
-says the server is mid-upgrade.
+says the database waits for `MigrateDatabase`, unless `MigrationStatusUnknown`;
+`MigrationInProgress` is set while that runs.
 
 ## Reading videos
 
@@ -99,9 +100,14 @@ files.
 ```go
 v, err := c.GetVideo(ctx, 42)
 if errors.Is(err, cove.ErrNotFound) {
-    // no such video
+    return nil // no such video
 }
-fmt.Println(*v.Title, v.StudioName, v.URLs)
+if err != nil {
+    return err
+}
+if v.Title != nil {
+    fmt.Println(*v.Title, v.URLs)
+}
 ```
 
 Optional scalars are pointers: `nil` means Cove has no value. `Date` is
@@ -114,8 +120,9 @@ after a write sees the write.
 ### Files and fingerprints
 
 ```go
-f := v.PrimaryFile() // the one Cove plays; nil for a video without files
-fmt.Println(f.Path, f.Basename, f.Duration, f.Width, f.Height)
+if f := v.PrimaryFile(); f != nil { // the one Cove plays; nil without files
+    fmt.Println(f.Path, f.Basename, f.Duration, f.Width, f.Height)
+}
 fmt.Println(f.Fingerprint("oshash"), f.Fingerprint("md5"), f.Fingerprint("phash"))
 ```
 
@@ -390,7 +397,7 @@ cover changed meanwhile.
 err := c.DeleteVideo(ctx, id, cove.VideoDeletion{Files: true}) // without Files a scan re-imports them
 merged, err := c.MergeVideos(ctx, targetID, []int{sourceID}, cove.MergeOptions{})
 err = c.SetPrimaryFile(ctx, videoID, fileID, currentPrimaryFileID)
-newVideoID, err := c.SplitFile(ctx, videoID, fileID)
+newVideoID, err := c.SplitFile(ctx, videoID, fileID, cove.SplitOptions{Title: "Bonus"}) // the rest is copied
 err = c.AssignFile(ctx, videoID, fileID)
 ```
 
@@ -447,12 +454,12 @@ if !a.Equivalent && a.DependencyCount > 0 && a.CanAlign {
     pv, err := c.PreviewAlignment(ctx, videoID, cove.AlignmentReview{ /* files, durations, pr.Anchors */ })
     // every pv.Items entry needs Mapped, or to be listed in Delete
     _, _, err = c.ChangePrimaryFile(ctx, videoID, cove.PrimaryFileChange{
-        FileID: fileID, ExpectedPrimaryFileID: *a.SourceFileID, Resolution: "align", Anchors: pr.Anchors,
+        FileID: fileID, ExpectedPrimaryFileID: *a.SourceFileID, Resolution: cove.PrimaryAlign, Anchors: pr.Anchors,
     })
 }
 ```
 
-`Resolution` "direct" keeps timed items where they are, which Cove refuses
+`PrimaryDirect` keeps timed items where they are, which Cove refuses
 when the files differ and items exist; "delete" deletes them all.
 `VideoAlignmentFiles` lists the video's files and whether each is on disk.
 
@@ -479,17 +486,17 @@ resolve; name a status (`"ignored"`, `"resolved"`, `"all"`, …) for others. Sea
 ```go
 st, err := c.StartDuplicateSearch(ctx, cove.DuplicateSearchOptions{
     MatchType:   cove.MatchPhash,
-    KeeperRules: []cove.KeeperRule{{Type: "path", Values: []string{"/media/best/"}}, {Type: "resolution"}},
+    KeeperRules: []cove.KeeperRule{{Type: cove.KeepPath, Values: []string{"/media/best/"}}, {Type: cove.KeepResolution}},
 })
 // after the job, per group:
-err = c.SetDuplicateKeepers(ctx, st.SearchID, groupID, []int{keepID}, nil)
+err = c.SetDuplicateKeepers(ctx, st.SearchID, groupID, cove.DuplicateKeepers{VideoIDs: []int{keepID}})
 err = c.IgnoreDuplicateGroup(ctx, st.SearchID, groupID) // RestoreDuplicateGroup undoes it
 // or by rules again, over every group:
 updated, changed, err := c.SelectDuplicateKeepers(ctx, st.SearchID, cove.KeeperSelection{Rules: rules})
 // then:
 queued, jobID, err := c.ResolveDuplicates(ctx, st.SearchID, cove.DuplicateResolution{
     GroupIDs:    groupIDs,
-    DeleteFiles: true, // or Action: "merge", with Metadata as for MergeVideos
+    DeleteFiles: true, // or Action: cove.ResolveMerge, with Metadata as for MergeVideos
 })
 ```
 
@@ -504,7 +511,7 @@ every video of a group not kept, in a job; the search's `Counts` follow each
 group from unresolved to resolved. Choices need a finished search; a running
 one answers `ErrConflict`. `DuplicateSearches` lists the latest searches.
 
-A merge can keep every file: `FileHandling: "attach"` with `Action: "merge"`
+A merge can keep every file: `FileHandling: cove.MergeAttach` with `Action: cove.ResolveMerge`
 moves the other copies' files onto the kept video, which ends up with several
 files and nothing removed. It cannot be combined with `DeleteFiles`, and the
 client refuses that before sending. Cove deletes the generated files (previews, sprites,
@@ -571,13 +578,13 @@ path, err := c.LatestBackup(ctx)
 cfg, err := c.BackupConfig(ctx)   // Cove's configuration, to a file
 path, err = c.LatestConfigBackup(ctx)
 id, err = c.StartExport(ctx, cove.ExportOptions{SkipGroups: true})
-id, err = c.StartImport(ctx, "/generated/export/cove-export-20260102_030405.json", false)
+id, err = c.StartImport(ctx, cove.ImportOptions{Path: "/generated/export/cove-export-20260102_030405.json"})
 ```
 
 Backups, exports and imports work with files on the server; nothing is
 downloaded. An export goes to `export/` in Cove's generated folder, and the
 job does not say under which name, so find the newest with `Browse`. An
-import without `overwrite` keeps entities that already exist.
+import without `Overwrite` keeps entities that already exist.
 
 `SetFingerprints` stores hashes for a file, replacing those of the same
 types; `StartFingerprintSync` copies phashes from another server's
@@ -648,7 +655,7 @@ jobID, err := c.StartPerformerMetadataServerBatch(ctx, cove.MetadataServerBatch{
 ```
 
 Also `StartTagMetadataServerBatch` and `StartStudioMetadataServerBatch`
-(which creates the parent studios it finds unless told not to). The job
+(which creates the parent studios it finds unless `SkipParents` is set). The job
 matches each entity by name, links and fills the ones found, and skips those
 already linked unless `Refresh` is set; `MinConfidence` (a percentage)
 overrides how sure Cove must be before it applies a match. Cove refuses a batch for an endpoint
@@ -663,9 +670,10 @@ Research scores each candidate a metadata server offers for an entity, from
 ```go
 p, err := c.ResearchPerformer(ctx, id, cove.ResearchQuery{}) // or Term, Endpoints
 for _, m := range p.Candidates {
-    fmt.Println(m.Name, *m.Confidence, m.Rejected, len(m.AlsoOn))
+    if m.Confidence != nil && *m.Confidence < 0.5 {
+        err = c.RejectMatch(ctx, cove.KindPerformer, id, m.Endpoint, m.ID) // RestoreMatch undoes it
+    }
 }
-err = c.RejectMatch(ctx, cove.KindPerformer, id, m.Endpoint, m.ID) // RestoreMatch undoes it
 run, err := c.StartPerformerResearch(ctx, cove.MetadataServerBatch{IDs: ids, MinConfidence: &pct})
 r, err := c.GetMatchResult(ctx, cove.KindPerformer, id) // nil until researched
 ```
@@ -732,10 +740,10 @@ by name or alias.
 
 ```go
 scrapers, err := c.Scrapers(ctx)                       // ReloadScrapers rereads the folders
-matching, err := c.MatchScrapers(ctx, page, "video")
-result, err := c.ScrapeURL(ctx, matching[0].ID, "video", page)
-candidates, err := c.ScrapeName(ctx, scraperID, "performer", "Example Performer")
-full, err := c.ScrapeFragment(ctx, scraperID, "performer", fragment)
+matching, err := c.MatchScrapers(ctx, page, cove.KindVideo)
+result, err := c.ScrapeURL(ctx, scraperID, cove.KindVideo, page)
+candidates, err := c.ScrapeName(ctx, scraperID, cove.KindPerformer, "Example Performer")
+full, err := c.ScrapeFragment(ctx, scraperID, cove.KindPerformer, fragment)
 ```
 
 These return what the scraper read under its own field names
@@ -828,14 +836,17 @@ A create whose name is taken, in any case, is `ErrConflict`; re-find rather
 than fail. The same shape works with `CreatePerformer` (name, optional
 disambiguation and aliases) and `CreateStudio`.
 
-### Everything
+### Lists
 
 ```go
-ps, err := c.FindAllPerformers(ctx)
-ss, err := c.FindAllStudios(ctx)
+ts, total, err := c.FindTags(ctx, cove.TagFilter{NameIncludes: "out"}, 1, 50)
+ps, err := c.FindAllPerformers(ctx, cove.PerformerFilter{TagIDs: []int{tagID}})
+ss, err := c.FindAllStudios(ctx, cove.StudioFilter{}) // every one
 ```
 
-Every performer or studio, aliases included, in id order.
+A page with `FindTags`, `FindPerformers` and `FindStudios`, or everything with the
+`FindAll…` calls, aliases included, oldest first. The filters take any other
+criterion through `Criteria`, as for [videos](#any-criterion).
 
 ### By id
 
@@ -901,7 +912,7 @@ err = c.DeleteStudio(ctx, id)
 Deleting many runs as a background job:
 
 ```go
-jobID, err := c.DeleteTags(ctx, 4, 5, 6) // also DeletePerformers, DeleteStudios
+jobID, err := c.DeleteTags(ctx, []int{4, 5, 6}) // also DeletePerformers, DeleteStudios
 _, err = c.WaitJob(ctx, jobID, time.Second)
 ```
 
@@ -1002,7 +1013,8 @@ blank string is refused. Filters take any other criterion Cove has through
 `TagIDs`, and one from a `Get` only `Tags`. An audio or text from a list also lacks
 its groups and custom fields, and a gallery its `URLs`, `VideoIDs`, `FolderPath` and
 `Files`. **Read an item with its `Get` before writing a list back**, or you replace the
-list with a part of it.
+list with a part of it. A tag marked `IsDerived` comes from a tag application: leave it
+out of the `TagIDs` you write, or it becomes one set by hand.
 
 Setting `Groups` puts an image, audio or text first in each of those groups and
 drops its notes there: Cove ignores `Index` for them. Use
@@ -1050,7 +1062,7 @@ gaps of up to 8**, so a short segment has no span there.
 
 ```go
 set, err := c.VideoSpans(ctx, videoID, 0)                // 0: the default profile
-d, err := c.GetSpan(ctx, videoID, set.Spans[0].Key, set.ProfileID)
+d, err := c.GetSpan(ctx, videoID, spanKey, set.ProfileID) // a Span.Key from set.Spans
 both, err := c.QueryVideoSpans(ctx, videoID, 0, cove.SpanQuery{
     Operator: cove.SpanIntersection, // or SpanUnion, SpanDifference
     Operands: []cove.SpanOperand{{TagIDs: []int{tagID}}, {Kind: "face"}},
@@ -1198,7 +1210,7 @@ events Cove's UI records (`"opendetail"`, `"searchquery"`, …).
 
 ```go
 me, err := c.Me(ctx)                 // who the token or login is, and its permissions
-tok, err := c.CreateAPIToken(ctx, "nightly import", nil, time.Time{}) // tok.Secret, once
+tok, err := c.CreateAPIToken(ctx, cove.APITokenCreate{Name: "nightly import"}) // tok.Secret, once
 tokens, err := c.APITokens(ctx)      // without secrets
 err = c.RevokeAPIToken(ctx, tok.ID)
 ```
@@ -1234,7 +1246,7 @@ logs, err := c.Logs(ctx, "Warning", 100)
 u, err := c.CreateUser(ctx, cove.UserCreate{Username: "ann", Password: pw, Roles: []string{"Member"}})
 u, err = c.SetUserRoles(ctx, u.ID, "Member", "Reviewer") // replaces them; ClearUserRoles
 inv, err := c.CreateInvite(ctx, cove.InviteCreate{Roles: []string{"Guest"}}) // pass on inv.URL
-role, err := c.CreateRole(ctx, "Reviewer", "", "videos.read", "tags.read")  // keys from Permissions
+role, err := c.CreateRole(ctx, cove.RoleCreate{Name: "Reviewer", Permissions: []string{"videos.read", "tags.read"}}) // keys from Permissions
 ```
 
 `Users`, `GetUser`, `UpdateUser`, `SetUserPassword`, `UnlockUser` and
@@ -1275,8 +1287,8 @@ Cove checks for missing files, media it cannot read and failed previews.
 ```go
 run, job, err := c.StartFileHealth(ctx, cove.FileHealthOptions{}) // wait with WaitJob
 sum, err := c.FileHealthSummary(ctx)
-issues, total, err := c.FileHealthIssues(ctx, cove.FileHealthFilter{CheckID: "missing-files"}, "", 1, 50)
-res, err := c.FixFileHealthIssues(ctx, cove.FixReprobe, issues[0].ID)
+issues, total, err := c.FileHealthIssues(ctx, cove.FileHealthFilter{CheckID: "missing-files"}, cove.ListOptions{PerPage: 50})
+res, err := c.FixFileHealthIssues(ctx, cove.FixReprobe, issueID)
 ```
 
 `RelinkFileHealthIssue` points a record at its moved file, which must have the
@@ -1363,6 +1375,11 @@ for attempt := 0; ; attempt++ {
     time.Sleep(time.Duration(attempt+1) * time.Second)
 }
 ```
+
+**Repeat only what may happen twice.** A request that timed out may have been carried
+out all the same: `Add…`, `Create…`, `Start…`, `Record…` and `Merge…` calls would then
+act again, so look before you repeat them. The same goes for an `http.Client` that
+retries by itself: have it repeat `GET`s only.
 
 It is true for a timeout (including the HTTP client's own) and for HTTP 429,
 502, 503 and 504. It is false for a cancelled context, for any other HTTP

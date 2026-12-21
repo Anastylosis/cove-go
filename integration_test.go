@@ -80,6 +80,14 @@ func checkRig(c *Client) error {
 	if !slices.Equal(paths, []string{"/media", "/scratch"}) {
 		return fmt.Errorf("not the rig: library roots are %q, want exactly /media and /scratch", paths)
 	}
+	// Another server may have such folders, but not the token dev/reset.sh makes.
+	tokens, err := c.APITokens(context.Background())
+	if err != nil {
+		return fmt.Errorf("checking for the rig: %w", err)
+	}
+	if !slices.ContainsFunc(tokens, func(t APIToken) bool { return t.Name == "cove-go-dev" }) {
+		return errors.New("not the rig: no API token named cove-go-dev; run dev/reset.sh")
+	}
 	return nil
 }
 

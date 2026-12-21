@@ -230,7 +230,7 @@ func (c *Client) DeleteGroup(ctx context.Context, id int) error {
 }
 
 // DeleteGroups deletes groups in a background job and returns its id.
-func (c *Client) DeleteGroups(ctx context.Context, ids ...int) (string, error) {
+func (c *Client) DeleteGroups(ctx context.Context, ids []int) (string, error) {
 	return c.bulkDelete(ctx, "groups", ids)
 }
 
@@ -273,19 +273,10 @@ func (c *Client) FindGroups(ctx context.Context, f GroupFilter, pageNum, perPage
 	return p.Items, p.TotalCount, nil
 }
 
-// FindAllGroups returns every group matching f, oldest first.
+// FindAllGroups returns every group matching f, oldest first. On an error the
+// pages already read are returned with it.
 func (c *Client) FindAllGroups(ctx context.Context, f GroupFilter) ([]Group, error) {
-	var out []Group
-	for pageNum := 1; ; pageNum++ {
-		items, total, err := c.FindGroups(ctx, f, pageNum, MaxPerPage)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, items...)
-		if len(items) == 0 || len(out) >= total {
-			return out, nil
-		}
-	}
+	return findAllPages(func(pageNum int) ([]Group, int, error) { return c.FindGroups(ctx, f, pageNum, MaxPerPage) })
 }
 
 // FindGroupByName returns the group with exactly this name, ignoring case.

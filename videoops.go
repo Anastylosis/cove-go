@@ -48,21 +48,24 @@ func (c *Client) DeleteVideos(ctx context.Context, ids []int, d VideoDeletion) (
 	return out.JobID, nil
 }
 
-// File handling modes for [MergeOptions].
+// FileHandling says what a merge does with the files of the videos merged in.
+type FileHandling string
+
+// File handling modes.
 const (
 	// MergeAttach moves the sources' files onto the target.
-	MergeAttach = "attach"
+	MergeAttach FileHandling = "attach"
 	// MergeRemove drops the sources' files from the merged video, and with
 	// them what is timed on them: generated segments always, and markers and
 	// timed group items unless the files are equivalent (see
 	// [MergeAssessment]). Without DeleteFiles a scan imports the files again.
-	MergeRemove = "remove"
+	MergeRemove FileHandling = "remove"
 )
 
 // MergeOptions tunes [Client.MergeVideos].
 type MergeOptions struct {
 	// FileHandling is [MergeAttach] (the default) or [MergeRemove].
-	FileHandling string
+	FileHandling FileHandling
 	// DeleteFiles deletes the sources' files from disk; only valid with
 	// [MergeRemove]. Cove does it a few seconds after answering.
 	DeleteFiles bool
@@ -93,9 +96,9 @@ type MergeMetadata struct {
 }
 
 type mergeFiles struct {
-	Mode            string `json:"mode"`
-	DeleteFiles     bool   `json:"deleteFiles"`
-	DeleteGenerated bool   `json:"deleteGenerated"`
+	Mode            FileHandling `json:"mode"`
+	DeleteFiles     bool         `json:"deleteFiles"`
+	DeleteGenerated bool         `json:"deleteGenerated"`
 }
 
 type mergeRequest struct {
@@ -181,13 +184,44 @@ func (c *Client) SetPrimaryFile(ctx context.Context, videoID, fileID, expectedPr
 	return nil
 }
 
+// SplitOptions describe the video [Client.SplitFile] makes. A field left empty
+// is copied from the video the file comes from.
+type SplitOptions struct {
+	Title    string `json:"title,omitempty"`
+	Details  string `json:"details,omitempty"`
+	Director string `json:"director,omitempty"`
+	// Metadata, when set, describes the video whole instead: nothing is copied,
+	// and the three above are ignored.
+	Metadata *SplitMetadata `json:"metadata,omitempty"`
+}
+
+// SplitMetadata describes a video split off; what is left empty is empty.
+type SplitMetadata struct {
+	Title        string         `json:"title,omitempty"`
+	Code         string         `json:"code,omitempty"`
+	Details      string         `json:"details,omitempty"`
+	Director     string         `json:"director,omitempty"`
+	Date         string         `json:"date,omitempty"` // YYYY, YYYY-MM or YYYY-MM-DD
+	IsVR         bool           `json:"isVr,omitempty"`
+	StudioID     int            `json:"studioId,omitempty"`
+	URLs         []string       `json:"urls,omitempty"`
+	TagIDs       []int          `json:"tagIds,omitempty"`
+	PerformerIDs []int          `json:"performerIds,omitempty"`
+	GalleryIDs   []int          `json:"galleryIds,omitempty"`
+	CustomFields map[string]any `json:"customFields,omitempty"`
+}
+
 // SplitFile moves a file of a multi-file video into a new video of its own
 // and returns the new video's id.
-func (c *Client) SplitFile(ctx context.Context, videoID, fileID int) (int, error) {
+func (c *Client) SplitFile(ctx context.Context, videoID, fileID int, o SplitOptions) (int, error) {
+	body, err := mergeJSON(map[string]int{"fileId": fileID}, o)
+	if err != nil {
+		return 0, err
+	}
 	var out struct {
 		VideoID int `json:"videoId"`
 	}
-	err := c.do(ctx, http.MethodPost, fmt.Sprintf("/api/videos/%d/split-file", videoID), map[string]any{"fileId": fileID}, &out)
+	err = c.do(ctx, http.MethodPost, fmt.Sprintf("/api/videos/%d/split-file", videoID), body, &out)
 	if err != nil {
 		return 0, err
 	}

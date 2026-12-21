@@ -216,7 +216,7 @@ func TestIntegrationVideoFileOps(t *testing.T) {
 	if got := must(c.GetVideo(ctx, cv.ID))(t); len(got.Files) != 2 {
 		t.Errorf("after assign: %d files", len(got.Files))
 	}
-	newID := must(c.SplitFile(ctx, cv.ID, fb.ID))(t)
+	newID := must(c.SplitFile(ctx, cv.ID, fb.ID, SplitOptions{Title: "cove-go-it split"}))(t)
 	if got := must(c.GetVideo(ctx, newID))(t); len(got.Files) != 1 || got.Files[0].ID != fb.ID {
 		t.Errorf("split video = %+v", got.Files)
 	}
@@ -571,7 +571,7 @@ func TestIntegrationDuplicateWorkflow(t *testing.T) {
 		t.Errorf("path rule kept %v, want %d", g.KeepVideoIDs, keep.ID)
 	}
 
-	noErr(t, c.SetDuplicateKeepers(ctx, srch.SearchID, g.ID, []int{lose.ID}, nil))
+	noErr(t, c.SetDuplicateKeepers(ctx, srch.SearchID, g.ID, DuplicateKeepers{VideoIDs: []int{lose.ID}}))
 	if got := must(c.DuplicateGroups(ctx, srch.SearchID))(t)[0]; !slices.Equal(got.KeepVideoIDs, []int{lose.ID}) {
 		t.Errorf("after a choice keep = %v", got.KeepVideoIDs)
 	}
@@ -672,8 +672,8 @@ func TestIntegrationMaintenance(t *testing.T) {
 	if newest == "" {
 		t.Fatal("no export file in /generated/export")
 	}
-	wait(c.StartImport(ctx, newest, false))
-	if _, err := c.StartImport(ctx, s.box+"/missing.json", false); err == nil {
+	wait(c.StartImport(ctx, ImportOptions{Path: newest}))
+	if _, err := c.StartImport(ctx, ImportOptions{Path: s.box + "/missing.json"}); err == nil {
 		t.Error("importing a missing file was accepted")
 	}
 

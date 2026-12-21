@@ -55,13 +55,20 @@ func (c *Client) Permissions(ctx context.Context) ([]Permission, error) {
 	return out, c.do(ctx, http.MethodGet, "/api/roles/permissions", nil, &out)
 }
 
-// CreateRole creates a role with these permissions and returns it.
-func (c *Client) CreateRole(ctx context.Context, name, description string, permissions ...string) (*Role, error) {
-	if strings.TrimSpace(name) == "" {
+// RoleCreate is a new role.
+type RoleCreate struct {
+	Name        string   `json:"name"`
+	Description string   `json:"description,omitempty"`
+	Permissions []string `json:"permissions"` // as in [Role.Permissions]
+}
+
+// CreateRole creates a role and returns it.
+func (c *Client) CreateRole(ctx context.Context, r RoleCreate) (*Role, error) {
+	if strings.TrimSpace(r.Name) == "" {
 		return nil, errors.New("cove: a role needs a name")
 	}
-	return itemCall[Role](ctx, c, http.MethodPost, "/api/roles", map[string]any{
-		"name": name, "description": nullable(description), "permissions": append([]string{}, permissions...)})
+	r.Permissions = append([]string{}, r.Permissions...) // Cove takes no null
+	return itemCall[Role](ctx, c, http.MethodPost, "/api/roles", r)
 }
 
 // RoleUpdate changes a role; nil leaves a field, and Permissions replaces
@@ -83,20 +90,29 @@ func (c *Client) DeleteRole(ctx context.Context, id int) error {
 
 // Values of a [ContentRule] and an [AccessOverride].
 const (
-	EffectAllow = "allow"
-	EffectDeny  = "deny"
+	EffectAllow RuleEffect = "allow"
+	EffectDeny  RuleEffect = "deny"
 
-	AppliesToRead   = "read"
-	AppliesToWrite  = "write"
-	AppliesToDelete = "delete"
-	AppliesToAll    = "all"
+	AppliesToRead   RuleAccess = "read"
+	AppliesToWrite  RuleAccess = "write"
+	AppliesToDelete RuleAccess = "delete"
+	AppliesToAll    RuleAccess = "all"
 
-	ScopeAll        = "all"
-	ScopeTag        = "tag"
-	ScopeStudio     = "studio"
-	ScopeAttribute  = "attribute"
-	ScopeExpression = "expression"
+	ScopeAll        RuleScope = "all"
+	ScopeTag        RuleScope = "tag"
+	ScopeStudio     RuleScope = "studio"
+	ScopeAttribute  RuleScope = "attribute"
+	ScopeExpression RuleScope = "expression"
 )
+
+// RuleEffect says whether a rule or override allows or denies.
+type RuleEffect string
+
+// RuleAccess is the access a rule or override is about.
+type RuleAccess string
+
+// RuleScope says how a [ContentRule] picks entities.
+type RuleScope string
 
 // ContentRule denies a role some entities of a kind, or, for reading, allows
 // some to a role without the permission to read them all. Cove looks at the
@@ -105,36 +121,36 @@ const (
 // without any, the permission decides. Nothing here grants writing or deleting
 // without the permission.
 type ContentRule struct {
-	ID         int    `json:"id"`
-	RoleID     int    `json:"roleId"`
-	RoleName   string `json:"roleName"`
-	EntityKind Kind   `json:"entityKind"`
-	Effect     string `json:"effect"`    // allow or deny
-	ScopeKind  string `json:"scopeKind"` // all, tag, studio, attribute or expression
+	ID         int        `json:"id"`
+	RoleID     int        `json:"roleId"`
+	RoleName   string     `json:"roleName"`
+	EntityKind Kind       `json:"entityKind"`
+	Effect     RuleEffect `json:"effect"`    // allow or deny
+	ScopeKind  RuleScope  `json:"scopeKind"` // all, tag, studio, attribute or expression
 	// ScopeValue is JSON whose form depends on ScopeKind, as Cove's UI
 	// writes it.
-	ScopeValue string    `json:"scopeValue"`
-	AppliesTo  string    `json:"appliesTo"` // read, write, delete or all
-	CreatedAt  time.Time `json:"createdAt"`
-	UpdatedAt  time.Time `json:"updatedAt"`
+	ScopeValue string     `json:"scopeValue"`
+	AppliesTo  RuleAccess `json:"appliesTo"` // read, write, delete or all
+	CreatedAt  time.Time  `json:"createdAt"`
+	UpdatedAt  time.Time  `json:"updatedAt"`
 }
 
 // ContentRuleCreate is a new [ContentRule].
 type ContentRuleCreate struct {
-	RoleID     int    `json:"roleId"`
-	EntityKind Kind   `json:"entityKind"`
-	Effect     string `json:"effect"`
-	ScopeKind  string `json:"scopeKind"`
-	ScopeValue string `json:"scopeValue"` // "" for [ScopeAll]
-	AppliesTo  string `json:"appliesTo"`
+	RoleID     int        `json:"roleId"`
+	EntityKind Kind       `json:"entityKind"`
+	Effect     RuleEffect `json:"effect"`
+	ScopeKind  RuleScope  `json:"scopeKind"`
+	ScopeValue string     `json:"scopeValue"` // "" for [ScopeAll]
+	AppliesTo  RuleAccess `json:"appliesTo"`
 }
 
 // ContentRuleUpdate changes a rule; nil leaves a field.
 type ContentRuleUpdate struct {
-	Effect     *string `json:"effect,omitempty"`
-	ScopeKind  *string `json:"scopeKind,omitempty"`
-	ScopeValue *string `json:"scopeValue,omitempty"`
-	AppliesTo  *string `json:"appliesTo,omitempty"`
+	Effect     *RuleEffect `json:"effect,omitempty"`
+	ScopeKind  *RuleScope  `json:"scopeKind,omitempty"`
+	ScopeValue *string     `json:"scopeValue,omitempty"`
+	AppliesTo  *RuleAccess `json:"appliesTo,omitempty"`
 }
 
 // ContentRules returns a role's content rules, or every role's when roleID
@@ -174,14 +190,14 @@ func (c *Client) DeleteContentRule(ctx context.Context, id int) error {
 // AccessOverride allows or denies a role one entity, whatever the content
 // rules say; see [ContentRule] for what goes first.
 type AccessOverride struct {
-	ID         int       `json:"id"`
-	RoleID     int       `json:"roleId"`
-	RoleName   string    `json:"roleName"`
-	EntityKind Kind      `json:"entityKind"`
-	EntityID   string    `json:"entityId"`
-	Effect     string    `json:"effect"`    // allow or deny
-	AppliesTo  string    `json:"appliesTo"` // read, write, delete or all
-	CreatedAt  time.Time `json:"createdAt"`
+	ID         int        `json:"id"`
+	RoleID     int        `json:"roleId"`
+	RoleName   string     `json:"roleName"`
+	EntityKind Kind       `json:"entityKind"`
+	EntityID   string     `json:"entityId"`
+	Effect     RuleEffect `json:"effect"`    // allow or deny
+	AppliesTo  RuleAccess `json:"appliesTo"` // read, write, delete or all
+	CreatedAt  time.Time  `json:"createdAt"`
 }
 
 // AccessOverrides returns the overrides of a role (0: every role) for a kind
@@ -195,11 +211,18 @@ func (c *Client) AccessOverrides(ctx context.Context, roleID int, kind Kind) ([]
 	return out, c.do(ctx, http.MethodGet, withQuery("/api/content-rules/overrides", v), nil, &out)
 }
 
-// CreateAccessOverride allows or denies (effect) a role one entity for
-// reading, writing, deleting or all of them (appliesTo).
-func (c *Client) CreateAccessOverride(ctx context.Context, roleID int, kind Kind, id int, effect, appliesTo string) (*AccessOverride, error) {
-	return itemCall[AccessOverride](ctx, c, http.MethodPost, "/api/content-rules/overrides", map[string]any{
-		"roleId": roleID, "entityKind": kind, "entityId": strconv.Itoa(id), "effect": effect, "appliesTo": appliesTo})
+// AccessOverrideCreate is a new [AccessOverride].
+type AccessOverrideCreate struct {
+	RoleID     int        `json:"roleId"`
+	EntityKind Kind       `json:"entityKind"`
+	EntityID   int        `json:"entityId,string"`
+	Effect     RuleEffect `json:"effect"`
+	AppliesTo  RuleAccess `json:"appliesTo"`
+}
+
+// CreateAccessOverride allows or denies a role one entity.
+func (c *Client) CreateAccessOverride(ctx context.Context, o AccessOverrideCreate) (*AccessOverride, error) {
+	return itemCall[AccessOverride](ctx, c, http.MethodPost, "/api/content-rules/overrides", o)
 }
 
 // DeleteAccessOverride deletes an override; a missing one is not an error.

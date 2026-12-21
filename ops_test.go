@@ -243,7 +243,7 @@ func TestSetPrimaryFile(t *testing.T) {
 func TestSplitAssignRescan(t *testing.T) {
 	ctx := context.Background()
 	c, got := replier(t, 200, `{"videoId":6}`)
-	if id, err := c.SplitFile(ctx, 2, 7); err != nil || id != 6 {
+	if id, err := c.SplitFile(ctx, 2, 7, SplitOptions{}); err != nil || id != 6 {
 		t.Fatal(id, err)
 	}
 	wantReq(t, *got, 0, "POST", "/api/videos/2/split-file", `{"fileId":7}`)
@@ -563,7 +563,7 @@ func TestDuplicateGroupStatusAndMatchTypes(t *testing.T) {
 	_ = must(c.DuplicateGroups(ctx, sid))(t)
 	_ = must(c.DuplicateGroups(ctx, sid, "ignored"))(t)
 	_ = must(c.StartDuplicateSearch(ctx, DuplicateSearchOptions{MatchType: MatchFiles}))(t)
-	noErr(t, c.SetDuplicateKeepers(ctx, sid, 4, nil, []int{7}))
+	noErr(t, c.SetDuplicateKeepers(ctx, sid, 4, DuplicateKeepers{FileIDs: []int{7}}))
 	wantReqs(t, *got, []reqCase{
 		{"GET", "/api/videos/duplicate-searches/" + sid + "/groups?page=1&perPage=100", ""},
 		{"GET", "/api/videos/duplicate-searches/" + sid + "/groups?page=1&perPage=100&status=ignored", ""},

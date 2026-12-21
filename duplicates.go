@@ -14,20 +14,23 @@ import (
 // Duplicate search match types.
 const (
 	// MatchFingerprint groups byte-identical files (same oshash or md5).
-	MatchFingerprint = "fingerprint"
+	MatchFingerprint DuplicateMatch = "fingerprint"
 	// MatchPhash groups files with the same perceptual hash: transcodes and
 	// remuxes of one video, not cuts.
-	MatchPhash    = "phash"
-	MatchTitle    = "title"    // videos of the same title
-	MatchRemoteID = "remoteId" // linked to the same metadata-server entry
-	MatchFiles    = "files"    // files of one video; groups hold files, not videos
+	MatchPhash    DuplicateMatch = "phash"
+	MatchTitle    DuplicateMatch = "title"    // videos of the same title
+	MatchRemoteID DuplicateMatch = "remoteId" // linked to the same metadata-server entry
+	MatchFiles    DuplicateMatch = "files"    // files of one video; groups hold files, not videos
 )
+
+// DuplicateMatch says what makes videos duplicates.
+type DuplicateMatch string
 
 // DuplicateSearchOptions is the request for [Client.StartDuplicateSearch].
 type DuplicateSearchOptions struct {
 	// MatchType is one of the Match… constants. Cove treats an unknown one as
 	// fingerprint, so anything else is refused.
-	MatchType string `json:"matchType"`
+	MatchType DuplicateMatch `json:"matchType"`
 	// Distance is the phash Hamming distance allowed, at most this many bits
 	// and capped at 16 by Cove. Groups are transitive: A near B and B near C
 	// put all three together.
@@ -46,11 +49,30 @@ type DuplicateSearchOptions struct {
 	KeeperRules []KeeperRule `json:"keeperRules,omitempty"`
 }
 
-// KeeperRule is one rule for choosing which duplicates to keep ("resolution",
-// "path", …; see docs/usage.md#choosing-keepers-and-resolving).
+// KeeperRuleType is what a [KeeperRule] prefers.
+type KeeperRuleType string
+
+// Keeper rules.
+const (
+	KeepResolution   KeeperRuleType = "resolution"
+	KeepBitrate      KeeperRuleType = "bitrate"
+	KeepFramerate    KeeperRuleType = "framerate"
+	KeepDuration     KeeperRuleType = "duration"
+	KeepSizeLargest  KeeperRuleType = "size-largest"
+	KeepSizeSmallest KeeperRuleType = "size-smallest"
+	KeepCodec        KeeperRuleType = "codec" // Values in order of preference
+	KeepPath         KeeperRuleType = "path"  // Values in order of preference
+	KeepMetadata     KeeperRuleType = "metadata"
+	KeepEngagement   KeeperRuleType = "engagement"
+	KeepOrganized    KeeperRuleType = "organized"
+	KeepDateOldest   KeeperRuleType = "date-oldest"
+	KeepDateNewest   KeeperRuleType = "date-newest"
+)
+
+// KeeperRule is one rule for choosing which duplicates to keep (see docs/usage.md#choosing-keepers-and-resolving).
 type KeeperRule struct {
-	Type   string   `json:"type"`
-	Values []string `json:"values,omitempty"`
+	Type   KeeperRuleType `json:"type"`
+	Values []string       `json:"values,omitempty"`
 }
 
 // DuplicateSearchStarted is Cove's answer to a new search.
@@ -65,7 +87,7 @@ type DuplicateSearchStarted struct {
 // [Client.WaitJob], then read [Client.DuplicateGroups]. Cove keeps a search
 // for seven days; [Client.DeleteDuplicateSearch] drops it sooner.
 func (c *Client) StartDuplicateSearch(ctx context.Context, s DuplicateSearchOptions) (*DuplicateSearchStarted, error) {
-	if !slices.Contains([]string{MatchFingerprint, MatchPhash, MatchTitle, MatchRemoteID, MatchFiles}, s.MatchType) {
+	if !slices.Contains([]DuplicateMatch{MatchFingerprint, MatchPhash, MatchTitle, MatchRemoteID, MatchFiles}, s.MatchType) {
 		return nil, fmt.Errorf("cove: unknown duplicate match type %q", s.MatchType)
 	}
 	var out DuplicateSearchStarted
@@ -85,21 +107,21 @@ type DuplicateGroup struct {
 	Videos []Video `json:"videos"`
 	// KeepVideoIDs are the videos to keep, by the keeper rules or a choice
 	// ([Client.SetDuplicateKeepers]); DecisionSource says which.
-	KeepVideoIDs     []int      `json:"keepVideoIds"`
-	DecisionSource   *string    `json:"decisionSource"`
-	DecisionRule     *string    `json:"decisionRule"`
-	FileIDs          []int      `json:"fileIds"`
-	KeepFileIDs      []int      `json:"keepFileIds"`
-	ReclaimableBytes int64      `json:"reclaimableBytes"`
-	ResolutionAction *string    `json:"resolutionAction"` // remove or merge, once queued
-	DeleteFiles      bool       `json:"deleteFiles"`
-	Error            *string    `json:"error"`
-	ResolvedAt       *time.Time `json:"resolvedAt"`
-	RemovedVideos    int        `json:"removedVideoCount"`
-	RemovedBytes     int64      `json:"removedBytes"`
+	KeepVideoIDs     []int             `json:"keepVideoIds"`
+	DecisionSource   *string           `json:"decisionSource"`
+	DecisionRule     *string           `json:"decisionRule"`
+	FileIDs          []int             `json:"fileIds"`
+	KeepFileIDs      []int             `json:"keepFileIds"`
+	ReclaimableBytes int64             `json:"reclaimableBytes"`
+	ResolutionAction *ResolutionAction `json:"resolutionAction"` // remove or merge, once queued
+	DeleteFiles      bool              `json:"deleteFiles"`
+	Error            *string           `json:"error"`
+	ResolvedAt       *time.Time        `json:"resolvedAt"`
+	RemovedVideos    int               `json:"removedVideoCount"`
+	RemovedBytes     int64             `json:"removedBytes"`
 	// KeptElsewhereVideoIDs are kept videos another group also holds.
-	KeptElsewhereVideoIDs []int   `json:"keptElsewhereVideoIds"`
-	FileHandling          *string `json:"fileHandling"` // remove or attach, once queued
+	KeptElsewhereVideoIDs []int         `json:"keptElsewhereVideoIds"`
+	FileHandling          *FileHandling `json:"fileHandling"` // remove or attach, once queued
 }
 
 // VideoIDs returns the ids of the group's videos.
@@ -115,7 +137,7 @@ func (g DuplicateGroup) VideoIDs() []int {
 type DuplicateSearch struct {
 	ID                  string               `json:"id"`
 	JobID               *string              `json:"jobId"`
-	MatchType           string               `json:"matchType"`
+	MatchType           DuplicateMatch       `json:"matchType"`
 	Distance            int                  `json:"distance"`
 	DurationDiff        float64              `json:"durationDiff"`
 	IncludePaths        []string             `json:"includePaths"`
@@ -212,16 +234,16 @@ func (c *Client) DeleteDuplicateSearch(ctx context.Context, searchID string) err
 
 // DuplicateSearchSummary is a search in [Client.DuplicateSearches].
 type DuplicateSearchSummary struct {
-	ID              string     `json:"id"`
-	MatchType       string     `json:"matchType"`
-	Distance        int        `json:"distance"`
-	Status          string     `json:"status"`
-	GroupCount      int        `json:"groupCount"`
-	VideoCount      int        `json:"videoCount"`
-	UnresolvedCount int        `json:"unresolvedCount"`
-	Scoped          bool       `json:"scoped"` // limited to some paths
-	CreatedAt       time.Time  `json:"createdAt"`
-	CompletedAt     *time.Time `json:"completedAt"`
+	ID              string         `json:"id"`
+	MatchType       DuplicateMatch `json:"matchType"`
+	Distance        int            `json:"distance"`
+	Status          string         `json:"status"`
+	GroupCount      int            `json:"groupCount"`
+	VideoCount      int            `json:"videoCount"`
+	UnresolvedCount int            `json:"unresolvedCount"`
+	Scoped          bool           `json:"scoped"` // limited to some paths
+	CreatedAt       time.Time      `json:"createdAt"`
+	CompletedAt     *time.Time     `json:"completedAt"`
 }
 
 // DuplicateSearches returns the latest searches the user can see, newest
@@ -242,17 +264,23 @@ func groupPath(searchID string, groupID int, rest string) (string, error) {
 	return fmt.Sprintf("/api/videos/duplicate-searches/%s/groups/%d%s", url.PathEscape(searchID), groupID, rest), nil
 }
 
-// SetDuplicateKeepers chooses which videos of a group to keep or, in a
-// [MatchFiles] search, which files (keepFileIDs, with no videos). The search must be finished; a
+// DuplicateKeepers are what to keep of a group: videos or, in a [MatchFiles]
+// search, files.
+type DuplicateKeepers struct {
+	VideoIDs []int
+	FileIDs  []int
+}
+
+// SetDuplicateKeepers chooses what to keep of a group. The search must be finished; a
 // running one gives [ErrConflict].
-func (c *Client) SetDuplicateKeepers(ctx context.Context, searchID string, groupID int, keepVideoIDs, keepFileIDs []int) error {
+func (c *Client) SetDuplicateKeepers(ctx context.Context, searchID string, groupID int, keep DuplicateKeepers) error {
 	path, err := groupPath(searchID, groupID, "")
 	if err != nil {
 		return err
 	}
-	body := map[string]any{"keepVideoIds": append([]int{}, keepVideoIDs...)}
-	if len(keepFileIDs) > 0 {
-		body["keepFileIds"] = keepFileIDs
+	body := map[string]any{"keepVideoIds": append([]int{}, keep.VideoIDs...)}
+	if len(keep.FileIDs) > 0 {
+		body["keepFileIds"] = keep.FileIDs
 	}
 	return c.do(ctx, http.MethodPatch, path, body, nil)
 }
@@ -298,18 +326,27 @@ func (c *Client) SelectDuplicateKeepers(ctx context.Context, searchID string, se
 	return out.Updated, out.Changed, err
 }
 
+// ResolutionAction is what happens to the videos of a group not kept.
+type ResolutionAction string
+
+// Resolution actions.
+const (
+	ResolveRemove ResolutionAction = "remove" // the default
+	ResolveMerge  ResolutionAction = "merge"  // into the one kept
+)
+
 // DuplicateResolution says how to resolve groups: Action "remove" (the
 // default) deletes the videos not kept; "merge" merges them into the kept
 // one, with Metadata as for [Client.MergeVideos].
 type DuplicateResolution struct {
-	GroupIDs    []int          `json:"groupIds"`
-	Action      string         `json:"action,omitempty"`
-	DeleteFiles bool           `json:"deleteFiles,omitempty"`
-	Metadata    *MergeMetadata `json:"metadata,omitempty"`
+	GroupIDs    []int            `json:"groupIds"`
+	Action      ResolutionAction `json:"action,omitempty"`
+	DeleteFiles bool             `json:"deleteFiles,omitempty"`
+	Metadata    *MergeMetadata   `json:"metadata,omitempty"`
 	// FileHandling "attach" moves the merged copies' files onto the kept
 	// video instead of removing them; it needs Action "merge" and no
 	// DeleteFiles. Empty or "remove" removes them.
-	FileHandling string `json:"fileHandling,omitempty"`
+	FileHandling FileHandling `json:"fileHandling,omitempty"`
 	// KeepGenerated keeps what Cove generated for the videos removed
 	// (previews, sprites, …), which it deletes by default.
 	KeepGenerated bool `json:"-"`
@@ -332,14 +369,14 @@ func (c *Client) ResolveDuplicates(ctx context.Context, searchID string, r Dupli
 	if searchID == "" || len(r.GroupIDs) == 0 {
 		return 0, "", errors.New("cove: resolving needs a search id and groups")
 	}
-	if r.Action != "" && r.Action != "remove" && r.Action != "merge" {
+	if r.Action != "" && r.Action != ResolveRemove && r.Action != ResolveMerge {
 		return 0, "", fmt.Errorf("cove: unknown resolution %q", r.Action)
 	}
 	switch r.FileHandling {
-	case "", "remove":
-	case "attach":
-		if r.Action != "merge" || r.DeleteFiles {
-			return 0, "", errors.New(`cove: attaching files needs Action "merge" and no DeleteFiles`)
+	case "", MergeRemove:
+	case MergeAttach:
+		if r.Action != ResolveMerge || r.DeleteFiles {
+			return 0, "", errors.New(`cove: attaching files needs Action ResolveMerge and no DeleteFiles`)
 		}
 	default:
 		return 0, "", fmt.Errorf("cove: unknown file handling %q", r.FileHandling)

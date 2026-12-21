@@ -32,7 +32,7 @@ func TestResearchRequests(t *testing.T) {
 		t.Errorf("StartTagResearch = %+v", run)
 	}
 	_ = must(c.StartPerformerResearch(ctx, MetadataServerBatch{Endpoint: ep, All: true, Criteria: map[string]any{"favorite": true}}))(t)
-	_ = must(c.StartStudioResearch(ctx, MetadataServerBatch{IDs: []int{3}, Refresh: true}, true))(t)
+	_ = must(c.StartStudioResearch(ctx, MetadataServerBatch{IDs: []int{3}, Refresh: true, SkipParents: true}))(t)
 
 	rej := `{"endpoint":"https://box.test/graphql","remoteId":"%s"}`
 	for i, w := range []struct{ method, path, body string }{

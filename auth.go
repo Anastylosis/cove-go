@@ -113,19 +113,22 @@ func (c *Client) BootstrapOwner(ctx context.Context, username, password string) 
 
 // Me is who the client is signed in as and what it may do.
 type Me struct {
-	User struct {
-		ID          string   `json:"id"`
-		Username    string   `json:"username"`
-		Roles       []string `json:"roles"`
-		Kind        string   `json:"kind"` // user, apiToken, shareLink or system
-		IsSystem    bool     `json:"isSystem"`
-		HasPassword bool     `json:"hasPassword"`
-		// UIPreferences is the web UI's own state, as Cove stores it.
-		UIPreferences UIPreferences `json:"uiPreferences"`
-	} `json:"user"`
+	User        MeUser   `json:"user"`
 	Permissions []string `json:"permissions"`
 	// ReadGrantedEntityKinds are kinds readable only in part, by grant.
 	ReadGrantedEntityKinds []string `json:"readGrantedEntityKinds"`
+}
+
+// MeUser is the account, token or share link behind a client.
+type MeUser struct {
+	ID          string   `json:"id"`
+	Username    string   `json:"username"`
+	Roles       []string `json:"roles"`
+	Kind        string   `json:"kind"` // user, apiToken, shareLink or system
+	IsSystem    bool     `json:"isSystem"`
+	HasPassword bool     `json:"hasPassword"`
+	// UIPreferences is the web UI's own state, as Cove stores it.
+	UIPreferences UIPreferences `json:"uiPreferences"`
 }
 
 // Me returns who the client is signed in as.
@@ -161,16 +164,22 @@ func (c *Client) APITokens(ctx context.Context) ([]APIToken, error) {
 	return out, c.do(ctx, http.MethodGet, "/api/apitokens", nil, &out)
 }
 
-// CreateAPIToken makes an API token for the signed-in user. scope limits
-// what it may do (nil: everything the user may); expires, if not zero, ends
-// it. Keep the secret: Cove does not show it again.
-func (c *Client) CreateAPIToken(ctx context.Context, name string, scope []string, expires time.Time) (*NewAPIToken, error) {
-	body := map[string]any{"name": name}
-	if scope != nil {
-		body["scope"] = scope
+// APITokenCreate is a new API token.
+type APITokenCreate struct {
+	Name      string
+	Scope     []string  // permissions it is limited to; nil: all the user's
+	ExpiresAt time.Time // zero: never
+}
+
+// CreateAPIToken makes an API token for the signed-in user. Keep the secret:
+// Cove does not show it again.
+func (c *Client) CreateAPIToken(ctx context.Context, t APITokenCreate) (*NewAPIToken, error) {
+	body := map[string]any{"name": t.Name}
+	if t.Scope != nil {
+		body["scope"] = t.Scope
 	}
-	if !expires.IsZero() {
-		body["expiresAt"] = expires.UTC().Format(time.RFC3339)
+	if !t.ExpiresAt.IsZero() {
+		body["expiresAt"] = t.ExpiresAt.UTC().Format(time.RFC3339)
 	}
 	var out NewAPIToken
 	if err := c.do(ctx, http.MethodPost, "/api/apitokens", body, &out); err != nil {
@@ -219,16 +228,22 @@ func (c *Client) Health(ctx context.Context) error {
 	return c.do(ctx, http.MethodGet, "/health", nil, nil)
 }
 
+// SearchGroup holds the matches of one kind.
+type SearchGroup struct {
+	Type  Kind         `json:"type"`
+	Items []SearchItem `json:"items"`
+}
+
+// SearchItem is one match.
+type SearchItem struct {
+	ID       int     `json:"id"`
+	Title    string  `json:"title"`
+	Subtitle *string `json:"subtitle"`
+}
+
 // SearchResults are the matches of [Client.Search], by kind.
 type SearchResults struct {
-	Groups []struct {
-		Type  string `json:"type"` // video, performer, studio, tag, …
-		Items []struct {
-			ID       int     `json:"id"`
-			Title    string  `json:"title"`
-			Subtitle *string `json:"subtitle"`
-		} `json:"items"`
-	} `json:"groups"`
+	Groups []SearchGroup `json:"groups"`
 	// FailedTypes are kinds whose search failed; the others still answered.
 	FailedTypes []string `json:"failedTypes"`
 }

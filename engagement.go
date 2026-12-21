@@ -121,9 +121,9 @@ func (c *Client) SetFavorite(ctx context.Context, kind Kind, id int, favorite bo
 // Interaction is one thing the user did, as Cove's UI records it.
 type Interaction struct {
 	ID int `json:"id"`
-	// HostType is a [Kind], or "search" or "collection".
-	HostType string `json:"hostType"`
-	HostID   *int   `json:"hostId"`
+	// HostType may also be "search" or "collection".
+	HostType Kind `json:"hostType"`
+	HostID   *int `json:"hostId"`
 	// Kind is Cove's name for the interaction: "opendetail", "pagevisit",
 	// "seek", "searchquery", … (likes have their own calls).
 	Kind string          `json:"kind"`
@@ -133,7 +133,7 @@ type Interaction struct {
 
 // RecordInteraction records that the user did kind on an entity (hostID 0
 // for a host type with none, such as "search"); meta is optional JSON.
-func (c *Client) RecordInteraction(ctx context.Context, hostType string, hostID int, kind string, meta json.RawMessage) error {
+func (c *Client) RecordInteraction(ctx context.Context, hostType Kind, hostID int, kind string, meta json.RawMessage) error {
 	body := map[string]any{"hostType": hostType, "hostId": nil, "kind": kind}
 	if hostID > 0 {
 		body["hostId"] = hostID
@@ -147,10 +147,10 @@ func (c *Client) RecordInteraction(ctx context.Context, hostType string, hostID 
 // Interactions returns the user's latest interactions, newest first, at most
 // limit (Cove's default, 100, when not positive); hostType and hostID narrow
 // them when set.
-func (c *Client) Interactions(ctx context.Context, hostType string, hostID, limit int) ([]Interaction, error) {
+func (c *Client) Interactions(ctx context.Context, hostType Kind, hostID, limit int) ([]Interaction, error) {
 	v := url.Values{}
 	if hostType != "" {
-		v.Set("hostType", hostType)
+		v.Set("hostType", string(hostType))
 	}
 	if hostID > 0 {
 		v.Set("hostId", strconv.Itoa(hostID))

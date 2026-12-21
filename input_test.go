@@ -157,6 +157,10 @@ func TestInputTypesCoverTheSpec(t *testing.T) {
 		{"DownloaderBatchFollowUpDto", sentKeys[DownloadFollowUp](t), nil},
 		{"ImportRequest", sentKeys[StashImport](t), nil},
 		{"UpdatesConfigDto", sentKeys[UpdateSettings](t), nil},
+		{"VideoSplitFileDto", sentKeys[SplitOptions](t), []string{"fileId"}}, // the fileID argument
+		{"VideoSplitMetadataDto", sentKeys[SplitMetadata](t), nil},
+		{"CreateRoleRequest", sentKeys[RoleCreate](t), nil},
+		{"CreateEntityOverrideRequest", sentKeys[AccessOverrideCreate](t), nil},
 		{"VideoCutRequestDto", sentKeys[EncodeOptions](t), []string{"videos"}}, // the cuts argument
 		{"VideoCutItemDto", sentKeys[VideoCut](t), nil},
 		{"VideoConversionRequestDto", sentKeys[ConversionOptions](t), []string{"videoIds"}}, // the videoIDs argument
@@ -168,7 +172,7 @@ func TestInputTypesCoverTheSpec(t *testing.T) {
 		{"ApplyVideoScrapeAttemptDto", sentKeys[ScrapeAttemptApply](t), nil},
 		{"MetadataServerTagBatchTagRequestDto", sentKeys[MetadataServerBatch](t), nil},
 		{"MetadataServerPerformerBatchTagRequestDto", sentKeys[MetadataServerBatch](t), nil},
-		{"MetadataServerStudioBatchTagRequestDto", sentKeys[MetadataServerBatch](t), []string{"createParentStudios"}}, // the skipParents argument
+		{"MetadataServerStudioBatchTagRequestDto", sentKeys[MetadataServerBatch](t), []string{"createParentStudios"}}, // from SkipParents
 	} {
 		s, ok := schemas[c.schema].(map[string]any)
 		if !ok {

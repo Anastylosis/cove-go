@@ -116,7 +116,7 @@ func TestSpanRequests(t *testing.T) {
 	if s := must(c.QueryVideoSpans(ctx, 7, 2, q))(t); len(s) != 1 {
 		t.Errorf("QueryVideoSpans = %+v", s)
 	}
-	p := must(c.FindSpans(ctx, SpanSearch{ProfileID: 2, Query: &q, TagIDs: []int{4}, Sort: "duration", Desc: true, Criteria: map[string]any{"title": "x"}}, 2, 5))(t)
+	p := must(c.FindSpans(ctx, SpanSearch{ProfileID: 2, Derived: &q, TagIDs: []int{4}, Sort: "duration", Desc: true, Criteria: map[string]any{"title": "x"}}, 2, 5))(t)
 	if len(p.Items) != 1 || p.TotalCount != 4 || !p.HasMore || *p.Items[0].Reference.PerformerID != 5 {
 		t.Errorf("FindSpans = %+v", p)
 	}
@@ -140,7 +140,7 @@ func TestSpanRequests(t *testing.T) {
 	for i, err := range []error{
 		func() error { _, err := c.GetSpan(ctx, 7, "", 0); return err }(),
 		func() error { _, err := c.QueryVideoSpans(ctx, 7, 0, SpanQuery{Operator: SpanUnion}); return err }(),
-		func() error { _, err := c.FindSpans(ctx, SpanSearch{Query: &SpanQuery{}}, 1, 1); return err }(),
+		func() error { _, err := c.FindSpans(ctx, SpanSearch{Derived: &SpanQuery{}}, 1, 1); return err }(),
 	} {
 		if err == nil {
 			t.Errorf("refusal %d accepted", i)

@@ -293,6 +293,17 @@ type TimedRef struct {
 	ID   int    `json:"id"`
 }
 
+// PrimaryFileResolution is what happens to what is timed on the old primary
+// file; see [PrimaryFileChange].
+type PrimaryFileResolution string
+
+// Primary file resolutions.
+const (
+	PrimaryDirect PrimaryFileResolution = "direct"
+	PrimaryAlign  PrimaryFileResolution = "align"
+	PrimaryDelete PrimaryFileResolution = "delete"
+)
+
 // PrimaryFileChange makes another file a video's primary. Resolution says
 // what happens to the timed items: "direct" keeps them (Cove refuses when
 // the files are not equivalent and items exist), "align" moves them by
@@ -301,10 +312,10 @@ type PrimaryFileChange struct {
 	FileID int `json:"fileId"`
 	// ExpectedPrimaryFileID is the primary the caller last saw; a change
 	// since gives [ErrConflict].
-	ExpectedPrimaryFileID int               `json:"expectedPrimaryFileId"`
-	Resolution            string            `json:"resolution"`
-	Anchors               []AlignmentAnchor `json:"anchors,omitempty"`
-	Delete                []TimedRef        `json:"deleteDependencies,omitempty"`
+	ExpectedPrimaryFileID int                   `json:"expectedPrimaryFileId"`
+	Resolution            PrimaryFileResolution `json:"resolution"`
+	Anchors               []AlignmentAnchor     `json:"anchors,omitempty"`
+	Delete                []TimedRef            `json:"deleteDependencies,omitempty"`
 }
 
 // ChangePrimaryFile applies ch and returns how many timed items were moved
@@ -313,9 +324,9 @@ func (c *Client) ChangePrimaryFile(ctx context.Context, videoID int, ch PrimaryF
 	switch {
 	case ch.FileID <= 0 || ch.ExpectedPrimaryFileID <= 0:
 		return 0, 0, errors.New("cove: a primary file change needs the file and the expected primary")
-	case ch.Resolution != "direct" && ch.Resolution != "align" && ch.Resolution != "delete":
+	case ch.Resolution != PrimaryDirect && ch.Resolution != PrimaryAlign && ch.Resolution != PrimaryDelete:
 		return 0, 0, fmt.Errorf("cove: unknown resolution %q", ch.Resolution)
-	case ch.Resolution == "align" && len(ch.Anchors) == 0:
+	case ch.Resolution == PrimaryAlign && len(ch.Anchors) == 0:
 		return 0, 0, errors.New("cove: aligning needs anchors")
 	}
 	var out struct {

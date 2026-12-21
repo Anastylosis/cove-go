@@ -23,7 +23,7 @@ func TestGroupRequests(t *testing.T) {
 	_ = must(c.UpdateGroup(ctx, 7, GroupUpdate{Name: ptr("H"), Rating: ptr(80), URLs: []string{}, Kind: ptr(GroupStatic)}))(t)
 	_ = must(c.ClearGroupFields(ctx, 7, GroupFieldAliases, GroupFieldStudio))(t)
 	noErr(t, c.DeleteGroup(ctx, 7))
-	if j := must(c.DeleteGroups(ctx, 7, 8))(t); j != "j-1" {
+	if j := must(c.DeleteGroups(ctx, []int{7, 8}))(t); j != "j-1" {
 		t.Errorf("DeleteGroups = %q", j)
 	}
 	_ = must(c.BulkUpdateGroups(ctx, []int{7, 8}, GroupBulkUpdate{Director: ptr("D"), TagIDs: []int{3}, TagMode: BulkAdd, Clear: []GroupField{GroupFieldDate}}))(t)
@@ -67,7 +67,7 @@ func TestGroupRequests(t *testing.T) {
 		second(c.BulkUpdateGroups(ctx, nil, GroupBulkUpdate{})),
 		second(c.BulkUpdateGroups(ctx, []int{7}, GroupBulkUpdate{Date: ptr(" ")})),
 		second(c.FindAllGroups(ctx, GroupFilter{Kind: "Static"})),
-		func() error { _, err := c.DeleteGroups(ctx); return err }(),
+		func() error { _, err := c.DeleteGroups(ctx, nil); return err }(),
 		func() error { _, err := c.FindGroupByName(ctx, ""); return err }(),
 		c.ReorderGroups(ctx, 0),
 		c.SetGroupQuery(ctx, 7, GroupQuery{}),
@@ -132,7 +132,7 @@ func TestGroupItemRequests(t *testing.T) {
 	w, gotW := replier(t, 200, `{"id":3,"groupId":7,"kind":"video","items":[{"id":3}],"totalCount":1,"removed":2}`)
 	_ = must(w.AddGroupItem(ctx, 7, GroupItemCreate{Kind: GroupItemVideo, HostID: 4}))(t)
 	_ = must(w.AddGroupItem(ctx, 7, GroupItemCreate{Kind: GroupItemVideoRange, HostID: 4, Position: ptr(0), StartSec: ptr(1.0), EndSec: ptr(2.0), Title: "R"}))(t)
-	its, total, err := w.FindGroupItems(ctx, 7, GroupItemQuery{Sort: "title", Desc: true, Q: "a b"}, 2, 5)
+	its, total, err := w.FindGroupItems(ctx, 7, GroupItemQuery{Sort: "title", Desc: true, Query: "a b"}, 2, 5)
 	if err != nil || total != 1 || len(its) != 1 {
 		t.Errorf("FindGroupItems = %v, %d, %v", its, total, err)
 	}

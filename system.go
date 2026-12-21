@@ -8,9 +8,16 @@ import (
 
 // Status is Cove's /api/system/status, which needs no authentication.
 type Status struct {
-	Version           string `json:"version"`
-	AuthEnabled       bool   `json:"authEnabled"`
-	MigrationRequired bool   `json:"migrationRequired"`
+	Version     string `json:"version"`
+	AuthEnabled bool   `json:"authEnabled"`
+	// MigrationRequired says that [Client.MigrateDatabase] has something to
+	// do; it is false when MigrationStatusUnknown.
+	MigrationRequired      bool     `json:"migrationRequired"`
+	MigrationStatusUnknown bool     `json:"migrationStatusUnknown"`
+	MigrationStatusError   *string  `json:"migrationStatusError"`
+	PendingMigrations      []string `json:"pendingMigrations"`
+	// MigrationInProgress names the step of a migration under way.
+	MigrationInProgress *string `json:"migrationInProgress"`
 	// SFWMode hides adult performer fields in Cove's interface.
 	SFWMode bool `json:"sfwMode"`
 }
@@ -27,14 +34,23 @@ func (c *Client) Status(ctx context.Context) (*Status, error) {
 // Stats is the library totals from /api/system/stats.
 type Stats struct {
 	VideoCount     int `json:"videoCount"`
+	ImageCount     int `json:"imageCount"`
+	GalleryCount   int `json:"galleryCount"`
+	AudioCount     int `json:"audioCount"`
+	GroupCount     int `json:"groupCount"`
+	SegmentCount   int `json:"segmentCount"`
 	TextCount      int `json:"textCount"`
 	PerformerCount int `json:"performerCount"`
 	StudioCount    int `json:"studioCount"`
 	TagCount       int `json:"tagCount"`
-	// VideoFileSize is in bytes, VideoDuration in seconds.
+	// Sizes are in bytes, durations in seconds.
 	VideoFileSize int64   `json:"videoFileSize"`
+	ImageFileSize int64   `json:"imageFileSize"`
+	AudioFileSize int64   `json:"audioFileSize"`
+	TextFileSize  int64   `json:"textFileSize"`
 	TotalFileSize int64   `json:"totalFileSize"`
 	VideoDuration float64 `json:"videoDuration"`
+	AudioDuration float64 `json:"audioDuration"`
 	// EstimatedCounts names the counts that are PostgreSQL's estimate
 	// rather than exact, such as "segmentCount".
 	EstimatedCounts []string `json:"estimatedCounts"`

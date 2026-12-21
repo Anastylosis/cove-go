@@ -33,7 +33,7 @@ func TestGalleryRequests(t *testing.T) {
 		t.Errorf("RescanGallery = %q", j)
 	}
 	noErr(t, c.DeleteGallery(ctx, 7))
-	if j := must(c.DeleteGalleries(ctx, 7, 8))(t); j != "j-1" {
+	if j := must(c.DeleteGalleries(ctx, []int{7, 8}))(t); j != "j-1" {
 		t.Errorf("DeleteGalleries = %q", j)
 	}
 	for i, w := range []struct{ method, path, body string }{
@@ -59,7 +59,7 @@ func TestGalleryRequests(t *testing.T) {
 		second(c.BulkUpdateGalleries(ctx, nil, GalleryBulkUpdate{})),
 		second(c.BulkUpdateGalleries(ctx, []int{7}, GalleryBulkUpdate{Clear: []GalleryField{GalleryFieldTitle}})),
 		second(c.BulkUpdateGalleries(ctx, []int{7}, GalleryBulkUpdate{Details: ptr("")})),
-		func() error { _, err := c.DeleteGalleries(ctx); return err }(),
+		func() error { _, err := c.DeleteGalleries(ctx, nil); return err }(),
 		func() error { _, err := c.AddGalleryImages(ctx, 7); return err }(),
 		func() error { _, err := c.CreateGalleryChapter(ctx, 7, "", 0); return err }(),
 		func() error {

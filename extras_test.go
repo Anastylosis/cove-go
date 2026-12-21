@@ -38,7 +38,7 @@ func TestPerformerExtras(t *testing.T) {
 	wantReq(t, *gotL, 0, "GET", "/api/performers/countries", "")
 
 	pg, gotP := replier(t, 200, `{"totalCount":3,"items":[{"id":7,"name":"P","imagePath":"/x?access_token=tok-secret","frontImagePath":"/y?access_token=tok-secret"}]}`)
-	ps, total, err := pg.FindPerformersAppearingWith(ctx, 2, ListOptions{Query: "a", Page: 2, PerPage: 50, Sort: "name", Direction: "asc"})
+	ps, total, err := pg.FindPerformersAppearingWith(ctx, 2, ListOptions{Query: "a", Page: 2, PerPage: 50, Sort: "name", Desc: true})
 	if err != nil || total != 3 || strings.Contains(*ps[0].ImagePath, "tok-secret") {
 		t.Errorf("FindPerformersAppearingWith = %+v, %d, %v", ps, total, err)
 	}
@@ -46,7 +46,7 @@ func TestPerformerExtras(t *testing.T) {
 	if err != nil || strings.Contains(*gs[0].FrontImagePath, "tok-secret") {
 		t.Errorf("FindPerformerGroups = %+v, %v", gs, err)
 	}
-	wantReq(t, *gotP, 0, "GET", "/api/performers/2/appears-with?direction=asc&page=2&perPage=50&q=a&sort=name", "")
+	wantReq(t, *gotP, 0, "GET", "/api/performers/2/appears-with?direction=desc&page=2&perPage=50&q=a&sort=name", "")
 	wantReq(t, *gotP, 1, "GET", "/api/performers/2/groups", "")
 
 	pr, gotR := replier(t, 200, `{"performerId":2,"videoCount":4,"soloVideoYears":{"2020":1},"videos":[],"coStars":[{"id":3,"name":"C","favorite":false,"imagePath":"/z?access_token=tok-secret"}]}`)
