@@ -216,7 +216,7 @@ func (c *Client) ResetLikes(ctx context.Context, kind Kind, id int) error {
 }
 
 // ResetActivity removes the user's plays, sessions and watch history of one
-// entity; likes, ratings and favorites stay.
+// video or audio; likes, ratings and favorites stay.
 func (c *Client) ResetActivity(ctx context.Context, kind Kind, id int) error {
 	return c.do(ctx, http.MethodPost, fmt.Sprintf("/api/%s/%d/activity/reset", kind.plural(), id), nil, nil)
 }

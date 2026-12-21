@@ -434,6 +434,31 @@ schema GallerySetCoverDto
 schema GalleryChapterDto
 schema GalleryChapterCreateDto
 schema GalleryChapterUpdateDto
+POST /api/audios
+POST /api/audios/find
+POST /api/audios/aggregate
+GET /api/audios/{id}
+PUT /api/audios/{id}
+DELETE /api/audios/{id}
+GET /api/audios/{id}/history
+POST /api/audios/{id}/like
+DELETE /api/audios/{id}/like
+POST /api/audios/{id}/like/historical
+DELETE /api/audios/{id}/like/history
+POST /api/audios/{id}/like/reset
+POST /api/audios/{id}/activity/reset
+POST /api/audios/{id}/rescan
+POST /api/audios/from-file
+POST /api/audios/bulk
+DELETE /api/audios/bulk
+schema AudioDto
+schema AudioTrackDto
+schema AudioFileDto
+schema AudioCreateDto
+schema AudioUpdateDto
+schema BulkAudioUpdateDto
+schema AudioFilter
+schema AudioAggregate
 # Called only by the integration tests, to clean up.
 DELETE /api/texts/{id}
 # Not wrapped, each with the reason: the operation duplicates one above, or
@@ -465,3 +490,5 @@ GET /api/videos/duplicates
 GET /api/images
 # = POST /api/galleries/find
 GET /api/galleries
+# = POST /api/audios/find
+GET /api/audios
