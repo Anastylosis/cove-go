@@ -26,7 +26,8 @@ module targets:
 
 The tests run as usual; if any request failed, the run fails at the end
 listing every offending request and the reason. So any wrapper a unit test
-exercises is also shown to send what the target Cove accepts.
+exercises is shown to send the shape the target Cove takes. It says nothing of
+values the document leaves open: an unknown `matchType` is a string like any other.
 
 A whole run (no `-run` filter) also fails if an operation listed in
 `openapi/used.txt` was never sent, so every call the client makes has at
@@ -76,6 +77,14 @@ sends may be unknown to Cove. A property set through another call is
 listed with that call (`clearFields`: `ClearVideoFields`). A new field in a
 Cove release fails the test until the Go type gains it.
 
+## Every output field is one Cove sends
+
+`TestOutputTypesMatchTheSpec` (`output_test.go`) compares the JSON names each Go type
+reads with Cove's response schema, both ways: a misspelt name is one Cove does not
+send, and a property the type leaves out has to be listed there. Responses Cove
+does not document (accounts, roles, engagement) are pinned by stubs and the live
+suites.
+
 ## The coverage sentence
 
 `TestREADMECoverage` counts the operations `openapi/used.txt` lists as used
@@ -103,8 +112,9 @@ has the whole procedure.
   login test), a real library included. It uses whatever videos the server
   has (at least two) and sends no request that changes anything.
 - **`-tags integration_rw`** adds the tests that create, change, move and
-  delete. They run only when `COVE_RIG=1` **and** the server's library roots
-  are exactly `/media` and `/scratch`, the rig's; anywhere else the first
+  delete. They run only when `COVE_RIG=1`, the server's library roots are exactly
+  `/media` and `/scratch`, **and** it has the API token `cove-go-dev` that
+  `dev/reset.sh` makes; anywhere else the first
   writing test fails before anything is sent. Each test removes what it
   made: `cove-go-it-*` records and segments, edits to the rig's first two
   videos, which it undoes, and clips, images, audio and texts of its own in
@@ -116,8 +126,12 @@ wipes engagement, wipes the database, restores it, and shuts the server down.
 It backs up first and restores that backup, and Docker starts Cove again, so the
 rig ends as it began. If it fails halfway, run `dev/reset.sh`.
 
-Signing in through an extension, installing an update and opening a file manager
-need what the rig does not have; the last two are only seen to fail as they should.
+`TestEveryCallIsTested` (`output_test.go`) fails for a call without a unit test, and
+for one without a live test that its `notLive` list gives no reason for: matching and
+importing from metadata servers and scraping (the rig has neither servers nor
+scrapers), signing in through an extension, setting up with a setup token, and two
+calls that ask servers elsewhere. An update and a file manager are only seen to fail
+as they should.
 
 ```sh
 dev/test.sh -race   # both, against the rig; extra flags go to go test

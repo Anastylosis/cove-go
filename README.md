@@ -25,7 +25,8 @@ videos, err := c.FindAllVideos(ctx, cove.VideoFilter{PathIncludes: "/media/studi
 - **No dependencies.** The library is standard library only; the tests use
   one JSON Schema validator.
 - **Your HTTP client.** `WithHTTPClient` takes whatever retry, proxy and
-  timeout behaviour your program already uses. The library imposes none.
+  timeout behaviour your program already uses. The library only stops redirects
+  that would drop a write or leave the host.
 - **Typed errors.** `ErrNotFound`, `ErrConflict` and `ErrNoFilePaths` match
   with `errors.Is`; `*HTTPError` carries the status and Cove's own error code;
   `IsRetryable` picks out the transient ones.
@@ -164,9 +165,10 @@ dev/test.sh         # both suites
 
 ## Status
 
-Before 1.0. Everything it has is tested against a live server, writes
-included, and every request the tests send is checked against Cove's
-OpenAPI document. The Go API is being reviewed before it freezes at 1.0;
+Before 1.0. Every request the tests send and every field the client reads are
+checked against Cove's OpenAPI document. Nearly every call also has a test
+against a live server, writes included; the rest are
+[listed with the reason](docs/testing.md#live-suites). The Go API is being reviewed before it freezes at 1.0;
 [docs/upgrading-to-v1.md](docs/upgrading-to-v1.md) lists each change.
 
 ## License

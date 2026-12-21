@@ -105,4 +105,5 @@ methods they call, and a Stash client and this one can both satisfy it.
 **Every wrapper is tested.** The surface grows toward Cove's whole API, one
 area at a time, and each call arrives with a unit test that puts its request
 through the OpenAPI check and a test against a real Cove where the rig can
-answer. An untested wrapper is worse than none.
+answer; `TestEveryCallIsTested` holds it to that. An untested wrapper is worse than
+none.
