@@ -669,6 +669,7 @@ func TestIntegrationTokensAndSessions(t *testing.T) {
 		t.Errorf("a revoked token = %v", err)
 	}
 
+	signInTurn(5)
 	if _, err := c.BootstrapOwner(ctx, "cove-go-it", "x"+randHex(8)); !errors.Is(err, ErrConflict) {
 		t.Errorf("a second owner = %v, want ErrConflict", err)
 	}
@@ -683,6 +684,12 @@ func TestIntegrationTokensAndSessions(t *testing.T) {
 	s2 := must(c.RefreshSession(ctx, s.RefreshToken))(t)
 	if s2.RefreshToken == s.RefreshToken {
 		t.Error("the refresh token did not rotate")
+	}
+	if s2.Username != user {
+		t.Errorf("renewed session of %q, want %q", s2.Username, user)
+	}
+	if _, err := NewClient(c.baseURL, WithAPIToken(s.Token)).Me(ctx); !errors.As(err, &he) || he.StatusCode != http.StatusUnauthorized {
+		t.Errorf("the access token from before the renewal = %v, want a 401", err)
 	}
 	if _, err := c.RefreshSession(ctx, s.RefreshToken); !errors.Is(err, ErrConflict) {
 		t.Errorf("reusing a refresh token = %v, want ErrConflict", err)

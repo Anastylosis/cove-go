@@ -238,7 +238,7 @@ func TestChangePasswordKeepsTheLoginWorking(t *testing.T) {
 	})
 	c := NewClient(srv.baseURL, WithLogin("ann", "old-password"))
 	noErr(t, c.ChangePassword(ctx, "old-password", "new-password"))
-	noErr(t, c.Health(ctx))
+	_ = must(c.GetVideo(ctx, 1))(t)
 	if len(logins) != 2 || !strings.Contains(logins[0], "old-password") || !strings.Contains(logins[1], "new-password") {
 		t.Errorf("logins = %v", logins)
 	}

@@ -184,3 +184,11 @@ func TestRestoreOutlastsTheClientTimeout(t *testing.T) {
 		t.Errorf("a slow health check = %v, want the timeout", err)
 	}
 }
+
+func TestStatusRequest(t *testing.T) {
+	c, got := replier(t, 200, `{"version":"1.9.0","authEnabled":true}`)
+	if s := must(c.Status(context.Background()))(t); s.Version != "1.9.0" || !s.AuthEnabled {
+		t.Errorf("Status = %+v", s)
+	}
+	wantReqs(t, *got, []reqCase{{"GET", "/api/system/status", ""}})
+}

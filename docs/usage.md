@@ -27,7 +27,10 @@ c := cove.NewClient("http://localhost:5073", cove.WithAPIToken(token))
 ```
 
 Pass the server root. Omit `WithAPIToken` for a Cove with authentication
-disabled; there, every request runs as the owner.
+disabled; there, every request from the local network runs as the owner. **One
+request from outside it, or to a public host name, makes Cove turn authentication on
+for good** and answer 403 `AUTH_LOCKDOWN_TRIGGERED`, unless the name is among its
+trusted hosts.
 
 A token is made in Cove's settings, or with `POST /api/apitokens` while signed
 in; Cove shows its plaintext once. A session token from `/api/auth/login`
@@ -42,12 +45,14 @@ A client can also sign in as a user instead:
 c := cove.NewClient(url, cove.WithLogin("admin", password))
 ```
 
-`WithLogin` logs in on the first request, keeps the
-session token (it lasts 15 minutes), logs in again a minute before it expires
-and once more if Cove answers 401. Cove allows about ten logins a minute; a
-refused login (429) is retried after growing pauses, about a minute in all, so
-a program that makes many short-lived clients should keep one instead. The
-password and session token are scrubbed from errors.
+`WithLogin` logs in on the first request that needs it, renews the session a minute
+before its token expires (after 15 minutes) and logs in again if Cove answers
+401. Cove allows ten logins in 15 seconds from one address; past that (429) the
+client waits, about a minute in all, so a program that makes many short-lived
+clients should keep one instead. **A wrong password is tried once in 15 minutes**, and
+the calls in between return the same error: Cove locks an account after 8 wrong
+ones, for everything that uses it, API tokens included. The password and the
+session tokens are scrubbed from errors.
 
 ### Bring your own HTTP client
 
@@ -61,6 +66,12 @@ c := cove.NewClient(url,
 The default is a plain `http.Client` with a 30 s timeout and no retry. That
 timeout caps every context deadline, so for long calls pass a client without
 one. `WithMaxResponseBytes` overrides the 50 MiB response cap.
+
+A write that is redirected fails, with the address in the error, and so does
+anything redirected to another host: Go would turn the write into a read that
+succeeds, or send its body, passwords included, elsewhere. Give `NewClient` the
+final address, `https` if a proxy insists on it. A client of yours with its own
+`CheckRedirect` keeps it.
 
 ### Checking the server
 
@@ -1186,8 +1197,9 @@ err = c.Logout(ctx, s.RefreshToken)
 ```
 
 These are for a program that keeps sessions itself; `WithLogin` already
-logs in and renews for a client. Cove rotates refresh tokens: once used, a
-refresh token answers `ErrConflict`.
+logs in and renews for a client. A refresh ends the old access token too, so make a
+new client with the new one. Using a refresh token twice is `ErrConflict` in the
+first 10 seconds; later it is a 401 and ends the new session as well.
 
 ```go
 st, err := c.BootstrapStatus(ctx)     // no authentication needed

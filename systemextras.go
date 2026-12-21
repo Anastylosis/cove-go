@@ -24,9 +24,14 @@ func (c *Client) Config(ctx context.Context) (Config, error) {
 	return c.configSecrets(decodeConfig(raw))
 }
 
-// configSecrets remembers the metadata servers' keys, to keep them out of
-// errors.
+// configSecrets remembers the metadata servers' keys and a new password, to
+// keep them out of errors.
 func (c *Client) configSecrets(cfg Config, err error) (Config, error) {
+	if sec, ok := cfg["security"].(map[string]any); ok {
+		if pw, ok := sec["newPassword"].(string); ok {
+			c.remember(pw)
+		}
+	}
 	scraping, _ := cfg["scraping"].(map[string]any)
 	servers, _ := scraping["metadataServers"].([]any)
 	for _, s := range servers {
@@ -45,6 +50,7 @@ func (c *Client) SaveConfig(ctx context.Context, cfg Config) (Config, error) {
 	if len(cfg) == 0 {
 		return nil, errors.New("cove: an empty configuration would reset everything")
 	}
+	_, _ = c.configSecrets(cfg, nil)
 	var raw rawBody
 	if err := c.do(ctx, http.MethodPut, "/api/system/config", cfg, &raw); err != nil {
 		return nil, err

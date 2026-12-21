@@ -2,6 +2,7 @@ package cove
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -61,19 +62,40 @@ func (c *Client) InviteInfo(ctx context.Context, token string) (*Invite, error) 
 // logins lock the account.
 func (c *Client) ChangePassword(ctx context.Context, current, replacement string) error {
 	c.remember(current, replacement)
-	if err := c.do(ctx, http.MethodPost, "/api/auth/change-password", map[string]string{"currentPassword": current, "newPassword": replacement}, nil); err != nil {
+	const path = "/api/auth/change-password"
+	in := map[string]string{"currentPassword": current, "newPassword": replacement}
+	if c.user == "" {
+		return c.do(ctx, http.MethodPost, path, in, nil)
+	}
+	// Cove ends the session before it answers. The lock keeps other requests
+	// from logging in with the old password meanwhile.
+	if err := c.lock(ctx); err != nil {
 		return err
 	}
-	if c.user != "" {
-		c.mu.Lock()
-		c.pass, c.jwt = replacement, ""
-		c.mu.Unlock()
+	defer c.unlock()
+	body, err := json.Marshal(in)
+	if err != nil {
+		return fmt.Errorf("cove: encode request: %w", err)
 	}
-	return nil
+	stale := ""
+	for attempt := 0; ; attempt++ {
+		if stale, err = c.bearerLocked(ctx, attempt > 0, stale); err != nil {
+			return err
+		}
+		err = c.send(ctx, http.MethodPost, path, "application/json", body, stale, nil)
+		var he *HTTPError
+		if attempt == 0 && errors.As(err, &he) && he.StatusCode == http.StatusUnauthorized {
+			continue
+		}
+		if err == nil {
+			c.pass, c.jwt, c.refresh, c.refused = replacement, "", "", nil
+		}
+		return err
+	}
 }
 
 // RevokeSessions ends all the signed-in user's sessions; API tokens stay.
-// An access token already handed out can work until it expires.
+// The access tokens of those sessions stop working at once.
 func (c *Client) RevokeSessions(ctx context.Context) error {
 	return c.do(ctx, http.MethodPost, "/api/auth/revoke-sessions", nil, nil)
 }

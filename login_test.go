@@ -16,7 +16,7 @@ import (
 )
 
 func fakeJWT(exp time.Time, n int) string {
-	p := base64.RawURLEncoding.EncodeToString([]byte(fmt.Sprintf(`{"exp":%d,"n":%d}`, exp.Unix(), n)))
+	p := base64.RawURLEncoding.EncodeToString([]byte(fmt.Sprintf(`{"iat":%d,"exp":%d,"n":%d}`, time.Now().Unix(), exp.Unix(), n)))
 	return "hdr." + p + ".sig"
 }
 
@@ -78,17 +78,138 @@ func TestLoginIsLazyAndReused(t *testing.T) {
 	}
 }
 
-func TestLoginRefreshesBeforeExpiry(t *testing.T) {
-	var logins atomic.Int32
-	var seen sync.Map
-	c := loginServer(t, 30*time.Second, &logins, &seen) // inside the renewal margin
-	for range 3 {
-		if _, err := c.GetVideo(context.Background(), 1); err != nil {
-			t.Fatal(err)
+// The lifetime counts, not the clock: neither short tokens nor a server whose
+// clock is behind make every request log in.
+func TestLoginRenewsBeforeExpiry(t *testing.T) {
+	for name, tok := range map[string]string{
+		"short":        fakeJWT(time.Now().Add(40*time.Second), 1),
+		"server clock": "h." + base64.RawURLEncoding.EncodeToString([]byte(`{"iat":1000,"exp":1900}`)) + ".s",
+	} {
+		var logins, renewals int
+		c := serve(t, func(w http.ResponseWriter, r *http.Request) {
+			b, _ := io.ReadAll(r.Body)
+			switch r.URL.Path {
+			case "/api/auth/login":
+				logins++
+			case "/api/auth/refresh":
+				renewals++
+				if want := fmt.Sprintf(`{"refreshToken":"ref-%d"}`, renewals); string(b) != want {
+					t.Errorf("renewal sent %s, want %s", b, want)
+				}
+			}
+			_, _ = fmt.Fprintf(w, `{"id":1,"token":%q,"refreshToken":"ref-%d"}`, tok, renewals+1)
+		})
+		c = NewClient(c.baseURL, WithLogin("u", "pw-secret"))
+		for range 3 {
+			_ = must(c.GetVideo(context.Background(), 1))(t)
+		}
+		if logins != 1 || renewals != 0 {
+			t.Errorf("%s: %d logins and %d renewals for 3 requests", name, logins, renewals)
+		}
+		for range 2 {
+			c.renewAt = time.Now()
+			_ = must(c.GetVideo(context.Background(), 1))(t)
+		}
+		if logins != 1 || renewals != 2 {
+			t.Errorf("%s: %d logins and %d renewals at the end of the token", name, logins, renewals)
 		}
 	}
-	if logins.Load() != 3 {
-		t.Errorf("%d logins, want a fresh one per request while the token is about to expire", logins.Load())
+}
+
+// A refused login is not repeated: Cove would lock the account.
+func TestRefusedLoginIsNotRepeated(t *testing.T) {
+	ctx := context.Background()
+	var logins, anon int
+	srv := serve(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/auth/login" {
+			logins++
+			w.WriteHeader(401)
+			return
+		}
+		anon++
+		_, _ = w.Write([]byte(`{}`))
+	})
+	c := NewClient(srv.baseURL, WithLogin("u", "pw-wrong"))
+	for range 5 {
+		var he *HTTPError
+		if _, err := c.GetVideo(ctx, 1); !errors.As(err, &he) || he.StatusCode != 401 {
+			t.Errorf("err = %v", err)
+		}
+	}
+	noErr(t, c.Health(ctx))
+	_ = must(c.BootstrapStatus(ctx))(t)
+	if logins != 1 || anon != 2 {
+		t.Errorf("%d logins, %d requests that need none", logins, anon)
+	}
+	c.refusedTill = time.Now()
+	_, _ = c.GetVideo(ctx, 1)
+	if logins != 2 {
+		t.Errorf("%d logins after the wait", logins)
+	}
+}
+
+// Another request's login must not hold one past its own deadline.
+func TestLoginWaitHonoursContext(t *testing.T) {
+	started := make(chan struct{})
+	srv := serve(t, func(w http.ResponseWriter, _ *http.Request) {
+		close(started)
+		w.WriteHeader(http.StatusTooManyRequests)
+	})
+	c := NewClient(srv.baseURL, WithLogin("u", "pw"))
+	first, stop := context.WithCancel(context.Background())
+	done := make(chan error)
+	go func() { _, err := c.GetVideo(first, 1); done <- err }()
+	<-started
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Millisecond)
+	defer cancel()
+	begin := time.Now()
+	if _, err := c.GetVideo(ctx, 1); !errors.Is(err, context.DeadlineExceeded) || time.Since(begin) > time.Second {
+		t.Errorf("second request: %v after %v", err, time.Since(begin))
+	}
+	stop()
+	if err := <-done; !errors.Is(err, context.Canceled) {
+		t.Errorf("first request: %v", err)
+	}
+}
+
+// Go repeats a redirected write as a GET, which "succeeds", or sends its body
+// to the other host.
+func TestRedirectedWritesFail(t *testing.T) {
+	ctx := context.Background()
+	other := serve(t, func(http.ResponseWriter, *http.Request) { t.Error("followed to the other host") })
+	elsewhere := strings.Replace(other.baseURL, "127.0.0.1", "localhost", 1)
+	for _, code := range []int{301, 302, 307, 308} {
+		var n int
+		srv := serve(t, func(w http.ResponseWriter, r *http.Request) {
+			n++
+			to := elsewhere
+			if code < 307 {
+				to = "/moved"
+			}
+			http.Redirect(w, r, to+r.URL.Path, code)
+		})
+		for _, c := range []*Client{srv, NewClient(srv.baseURL, WithHTTPClient(&http.Client{}))} {
+			var he *HTTPError
+			_, err := c.CreateUser(ctx, UserCreate{Username: "ann", Password: "hunter22hunter"})
+			if !errors.As(err, &he) || he.StatusCode != code || !strings.Contains(err.Error(), "redirected to ") {
+				t.Errorf("%d: %v", code, err)
+			}
+		}
+		if n != 2 {
+			t.Errorf("%d: %d requests, want 2", code, n)
+		}
+	}
+	var got []string
+	read := serve(t, func(w http.ResponseWriter, r *http.Request) {
+		got = append(got, r.URL.Path)
+		if !strings.HasPrefix(r.URL.Path, "/moved") {
+			http.Redirect(w, r, "/moved"+r.URL.Path, http.StatusMovedPermanently)
+			return
+		}
+		_, _ = w.Write([]byte(`{"id":1}`))
+	})
+	if v, err := read.GetVideo(ctx, 1); err != nil || v.ID != 1 || len(got) != 2 {
+		t.Errorf("a redirected read = %v, %v after %v", v, err, got)
 	}
 }
 
@@ -100,10 +221,7 @@ func TestLoginRetriesOnceOn401(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Cove forgets the session (restart): the next request re-logs in.
-	c.mu.Lock()
 	c.jwt = fakeJWT(time.Now().Add(time.Hour), 99)
-	c.jwtExp = time.Now().Add(time.Hour)
-	c.mu.Unlock()
 	if _, err := c.GetVideo(context.Background(), 1); err != nil {
 		t.Fatal(err)
 	}
@@ -182,11 +300,11 @@ func TestLoginWaitsOutARateLimit(t *testing.T) {
 		_, _ = w.Write([]byte(`{"version":"1.9.0"}`))
 	}))
 	defer srv.Close()
-	if _, err := NewClient(srv.URL, WithLogin("u", "p")).Status(context.Background()); err != nil || logins != 3 {
+	if _, err := NewClient(srv.URL, WithLogin("u", "p")).GetVideo(context.Background(), 1); err != nil || logins != 3 {
 		t.Fatalf("err %v after %d logins", err, logins)
 	}
 	logins = -10
-	if _, err := NewClient(srv.URL, WithLogin("u", "p")).Status(context.Background()); err == nil {
+	if _, err := NewClient(srv.URL, WithLogin("u", "p")).GetVideo(context.Background(), 1); err == nil {
 		t.Error("a login refused past every wait succeeded")
 	}
 }

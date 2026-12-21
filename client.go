@@ -28,6 +28,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf16"
 )
 
 // TestedCoveVersion is the Cove release this package is tested against.
@@ -92,12 +93,17 @@ type Client struct {
 	http     *http.Client
 	maxBytes int64
 
-	user, pass string
-	mu         sync.Mutex // guards pass, jwt and jwtExp
-	jwt        string
-	jwtExp     time.Time
-	// seen is every session token issued, readable without mu so that an
-	// error can be scrubbed while another request logs in.
+	user    string
+	sess    chan struct{} // held to use what follows; see lock
+	pass    string
+	jwt     string
+	refresh string
+	renewAt time.Time
+	// refused is Cove's answer to the last login, kept until refusedTill.
+	refused     error
+	refusedTill time.Time
+	// seen is every secret sent or received, readable without the lock so that
+	// an error can be scrubbed while another request logs in.
 	seen sync.Map
 }
 
@@ -122,7 +128,9 @@ func WithLogin(username, password string) Option {
 }
 
 // WithHTTPClient supplies the HTTP client for every request. The default has
-// a 30s timeout and no retry.
+// a 30s timeout and no retry. Without a CheckRedirect of its own it gets the
+// client's, which follows only reads that stay on the same host: see
+// docs/usage.md#bring-your-own-http-client.
 func WithHTTPClient(h *http.Client) Option {
 	return func(c *Client) {
 		if h != nil {
@@ -147,11 +155,28 @@ func NewClient(baseURL string, opts ...Option) *Client {
 		baseURL:  strings.TrimSuffix(baseURL, "/"),
 		http:     &http.Client{Timeout: 30 * time.Second},
 		maxBytes: DefaultMaxResponseBytes,
+		sess:     make(chan struct{}, 1),
 	}
 	for _, o := range opts {
 		o(c)
 	}
+	if c.http.CheckRedirect == nil {
+		h := *c.http
+		h.CheckRedirect = sameHostReads
+		c.http = &h
+	}
 	return c
+}
+
+// sameHostReads stops at a redirect that is not a read on the same host. Go
+// would repeat a write as a GET, which succeeds having done nothing, or send
+// its body, passwords included, to another host.
+func sameHostReads(req *http.Request, via []*http.Request) error {
+	first := via[0]
+	if (first.Method != http.MethodGet && first.Method != http.MethodHead) || req.URL.Hostname() != first.URL.Hostname() || len(via) >= 10 {
+		return http.ErrUseLastResponse
+	}
+	return nil
 }
 
 // do sends in as JSON (if non-nil) and decodes a JSON response into out.
@@ -167,10 +192,14 @@ func (c *Client) do(ctx context.Context, method, path string, in, out any) error
 }
 
 // doBody sends body as contentType and decodes a JSON response into out (if
-// non-nil). With a login, a 401 is retried once on a fresh session.
+// non-nil). With a login, a 401 is retried once on a fresh session, except
+// where Cove wants none.
 func (c *Client) doBody(ctx context.Context, method, path, contentType string, body []byte, out any) error {
 	if method == http.MethodGet {
 		path = withNonce(path)
+	}
+	if c.user != "" && anonymous(path) {
+		return c.send(ctx, method, path, contentType, body, "", out)
 	}
 	used := ""
 	for attempt := 0; ; attempt++ {
@@ -258,8 +287,36 @@ type rawResponse struct {
 	contentType string
 }
 
-// sessionSkew is how long before a session token's expiry it is replaced.
-const sessionSkew = time.Minute
+// anonymous reports whether Cove answers path without credentials. A client
+// that logs in must not do so first: there may be no account yet, or the
+// login may be what fails.
+func anonymous(path string) bool {
+	path, _, _ = strings.Cut(path, "?")
+	switch path {
+	case "/health", "/api/system/status", "/api/https/ca.crt",
+		"/api/auth/login", "/api/auth/refresh", "/api/auth/bootstrap-status", "/api/auth/bootstrap-owner",
+		"/api/auth/setup-token-redeem", "/api/auth/invite-redeem", "/api/auth/invite-info",
+		"/api/auth/external/providers", "/api/auth/external/redeem":
+		return true
+	}
+	return false
+}
+
+// lock waits for the session's fields, or for ctx to end.
+func (c *Client) lock(ctx context.Context) error {
+	select {
+	case c.sess <- struct{}{}:
+		return nil
+	case <-ctx.Done():
+		return fmt.Errorf("cove: login: %w", ctx.Err())
+	}
+}
+
+func (c *Client) unlock() { <-c.sess }
+
+// refusalWait is how long a refused login is not tried again. Cove locks an
+// account for 15 minutes after 8 of them, for every client using it.
+const refusalWait = 15 * time.Minute
 
 // bearer returns the token to send. With a login it is the session token,
 // renewed when near expiry, or when force is set and stale (the token that
@@ -268,38 +325,59 @@ func (c *Client) bearer(ctx context.Context, force bool, stale string) (string, 
 	if c.user == "" {
 		return c.token, nil
 	}
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.jwt != "" && (!force || c.jwt != stale) && time.Now().Before(c.jwtExp.Add(-sessionSkew)) {
+	if err := c.lock(ctx); err != nil {
+		return "", err
+	}
+	defer c.unlock()
+	return c.bearerLocked(ctx, force, stale)
+}
+
+func (c *Client) bearerLocked(ctx context.Context, force bool, stale string) (string, error) {
+	failed := force && c.jwt == stale
+	if c.jwt != "" && !failed && time.Now().Before(c.renewAt) {
 		return c.jwt, nil
 	}
-	var out struct {
-		Token string `json:"token"`
+	// Renewing keeps one session; logging in would leave the old one behind.
+	if c.refresh != "" && !failed {
+		body, _ := json.Marshal(map[string]string{"refreshToken": c.refresh})
+		var he *HTTPError
+		switch err := c.startSession(ctx, "/api/auth/refresh", body); {
+		case err == nil:
+			return c.jwt, nil
+		case !errors.As(err, &he) || he.StatusCode >= 500:
+			return "", fmt.Errorf("cove: renew session: %w", err)
+		}
 	}
-	b, _ := json.Marshal(map[string]string{"username": c.user, "password": c.pass})
-	// c.mu is held, so the login request must not read c.jwt through redact.
-	if err := c.loginLocked(ctx, b, &out); err != nil {
-		return "", fmt.Errorf("cove: login: %w", err)
+	c.jwt, c.refresh = "", ""
+	if c.refused != nil && time.Now().Before(c.refusedTill) {
+		return "", c.refused
 	}
-	if out.Token == "" {
-		return "", errors.New("cove: login: no token in the response")
+	body, _ := json.Marshal(map[string]string{"username": c.user, "password": c.pass})
+	err := c.startSession(ctx, "/api/auth/login", body)
+	if err != nil {
+		err = fmt.Errorf("cove: login: %w", err)
+		var he *HTTPError
+		if errors.As(err, &he) && he.StatusCode == http.StatusUnauthorized {
+			c.refused, c.refusedTill = err, time.Now().Add(refusalWait)
+		}
+		return "", err
 	}
-	c.jwt, c.jwtExp = out.Token, jwtExpiry(out.Token)
-	c.seen.Store(out.Token, struct{}{})
+	c.refused = nil
 	return c.jwt, nil
 }
 
-func (c *Client) sendLocked(ctx context.Context, body []byte, out any) error {
-	return c.send(ctx, http.MethodPost, "/api/auth/login", "application/json", body, "", out)
-}
-
-// loginWaits are the pauses after a 429 on login: Cove allows about ten
-// logins a minute and lets one more in every few seconds.
+// loginWaits are the pauses after a 429 on login: Cove allows ten requests
+// for a session in 15 seconds from one address.
 var loginWaits = []time.Duration{2 * time.Second, 4 * time.Second, 8 * time.Second, 16 * time.Second, 30 * time.Second}
 
-func (c *Client) loginLocked(ctx context.Context, body []byte, out any) error {
+// startSession logs in or renews and keeps the session. The lock is held.
+func (c *Client) startSession(ctx context.Context, path string, body []byte) error {
+	var out Session
 	for i := 0; ; i++ {
-		err := c.sendLocked(ctx, body, out)
+		err := c.send(ctx, http.MethodPost, path, "application/json", body, "", &out)
+		if err == nil {
+			break
+		}
 		var he *HTTPError
 		if i == len(loginWaits) || !errors.As(err, &he) || he.StatusCode != http.StatusTooManyRequests {
 			return err
@@ -308,27 +386,35 @@ func (c *Client) loginLocked(ctx context.Context, body []byte, out any) error {
 		select {
 		case <-ctx.Done():
 			t.Stop()
-			return err
+			return ctx.Err()
 		case <-t.C:
 		}
 	}
+	if out.Token == "" {
+		return errors.New("no token in the response")
+	}
+	c.remember(out.Token, out.RefreshToken)
+	c.jwt, c.refresh = out.Token, out.RefreshToken
+	life := jwtLife(out.Token)
+	c.renewAt = time.Now().Add(life - min(time.Minute, life/4))
+	return nil
 }
 
-// jwtExpiry reads the exp claim without verifying anything; Cove checks the
-// token. An unreadable one is assumed to last ten minutes.
-func jwtExpiry(tok string) time.Time {
-	parts := strings.Split(tok, ".")
-	if len(parts) == 3 {
+// jwtLife reads how long a token lasts from its claims, by the server's clock
+// alone; Cove checks the token. An unreadable one is taken to last ten minutes.
+func jwtLife(tok string) time.Duration {
+	if parts := strings.Split(tok, "."); len(parts) == 3 {
 		if b, err := base64.RawURLEncoding.DecodeString(parts[1]); err == nil {
 			var claims struct {
+				Iat int64 `json:"iat"`
 				Exp int64 `json:"exp"`
 			}
-			if json.Unmarshal(b, &claims) == nil && claims.Exp > 0 {
-				return time.Unix(claims.Exp, 0)
+			if json.Unmarshal(b, &claims) == nil && claims.Iat > 0 && claims.Exp > claims.Iat {
+				return time.Duration(claims.Exp-claims.Iat) * time.Second
 			}
 		}
 	}
-	return time.Now().Add(10 * time.Minute)
+	return 10 * time.Minute
 }
 
 // Cove caches GET responses for a second and does not evict on write, so a
@@ -344,15 +430,21 @@ func withNonce(path string) string {
 }
 
 func (c *Client) httpError(resp *http.Response) error {
-	b, _ := io.ReadAll(io.LimitReader(resp.Body, maxErrorBody))
+	// Scrub before cutting, so that the cut cannot split a secret.
+	b, _ := io.ReadAll(io.LimitReader(resp.Body, 16*maxErrorBody))
+	text := c.redact(strings.TrimSpace(string(b)))
 	e := &HTTPError{
 		StatusCode: resp.StatusCode,
 		Status:     resp.Status,
-		Body:       c.redact(strings.TrimSpace(string(b))),
+		Body:       text[:min(len(text), maxErrorBody)],
+	}
+	if to := resp.Header.Get("Location"); to != "" && resp.StatusCode/100 == 3 {
+		e.Message = c.redact("redirected to " + to + "; use the address it leads to")
+		return e
 	}
 	var parsed map[string]any
 	if json.Unmarshal(b, &parsed) == nil {
-		text := func(keys ...string) string {
+		field := func(keys ...string) string {
 			for _, k := range keys {
 				if s, _ := parsed[k].(string); s != "" {
 					return s
@@ -360,12 +452,12 @@ func (c *Client) httpError(resp *http.Response) error {
 			}
 			return ""
 		}
-		e.Code = text("code")
-		e.Message = c.redact(text("message", "error", "detail"))
+		e.Code = field("code")
+		e.Message = c.redact(field("message", "error", "detail"))
 		if fields, ok := parsed["errors"].(map[string]any); ok && e.Message == "" {
 			e.Message = c.redact(fieldErrors(fields))
 		}
-		e.Title = c.redact(text("title"))
+		e.Title = c.redact(field("title"))
 	}
 	return e
 }
@@ -399,9 +491,34 @@ func (c *Client) secrets() []string {
 		out = append(out, k.(string))
 		return true
 	})
+	// An answer may quote a secret as JSON, by Go's rules or by .NET's.
+	for _, s := range out {
+		if b, err := json.Marshal(s); err == nil {
+			out = append(out, strings.Trim(string(b), `"`))
+		}
+		out = append(out, dotnetEscape(s))
+	}
 	// A few letters are in every text: scrubbing them would garble it and, by
 	// what is missing, give them away. Cove accepts no password that short.
 	return slices.DeleteFunc(out, func(s string) bool { return len(s) < 4 })
+}
+
+// dotnetEscape writes s as Cove's JSON encoder does inside a string.
+func dotnetEscape(s string) string {
+	var b strings.Builder
+	for _, r := range s {
+		switch {
+		case r == '\\':
+			b.WriteString(`\\`)
+		case r < 0x20 || r > 0x7e || strings.ContainsRune("\"&'+<>`", r):
+			for _, u := range utf16.Encode([]rune{r}) {
+				fmt.Fprintf(&b, `\u%04X`, u)
+			}
+		default:
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
 }
 
 func (c *Client) redactErr(err error) error {

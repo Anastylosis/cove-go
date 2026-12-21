@@ -12,7 +12,8 @@ re-checks them.
 - Auth: API tokens (`POST /api/apitokens`, returned once as `plaintextToken`)
   and session tokens (`POST /api/auth/login` → `token`) both go in
   `Authorization: Bearer`. `X-Api-Key` and query params are rejected.
-- With auth disabled, anonymous requests run as the owner, including
+- With auth disabled, a request that is not local (address or host name) turns
+  auth on and is a 403; local anonymous requests run as the owner, including
   `POST /api/users/{id}/password`.
 - `GET /api/system/status` is anonymous and reports `version`, `authEnabled`.
 - Errors: 401 is `{"code","message"}`; 404 is an RFC 9457 problem.
@@ -40,9 +41,12 @@ re-checks them.
 - Auth cost: an API token and a session token (`POST /api/auth/login`) both
   cost a few milliseconds per request. (Cove 1.8.0 spent about 220 ms
   checking an API token; 1.9.0 stores new tokens with a fast hash.) Session tokens are JWTs that
-  last 15 minutes. Logins are rate-limited: about ten in a burst, then one
-  every six seconds or so; past that `/api/auth/login` answers 429 with no
-  `Retry-After`.
+  last 15 minutes. `/api/auth/login`, `refresh`, the redeems and `bootstrap-owner`
+  share a limit of ten requests in 15 seconds per address; past it they answer
+  429 with no `Retry-After`. Revoking a session (logout, a refresh, a password
+  change) kills its access token at once.
+- Eight wrong passwords lock an account for 15 minutes; its sessions and API
+  tokens stop working meanwhile.
 - Video lists and finds return `files[].fingerprints` and `captions` empty;
   only `GET /api/videos/{id}` fills them (md5 only if it was generated).
   `files[0]` is not necessarily the primary: use `primaryFileId`.

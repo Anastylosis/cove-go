@@ -101,3 +101,20 @@ func TestHTTPErrorShapes(t *testing.T) {
 		}
 	}
 }
+
+// Cove may quote a secret back escaped, by its own JSON rules.
+func TestEscapedSecretsAreScrubbed(t *testing.T) {
+	const secret = `p&ss"w<rd+é\1`
+	for _, body := range []string{secret, `p\u0026ss\"w\u003crd+é\\1`, `p\u0026ss\u0022w\u003Crd\u002B\u00E9\\1`} {
+		c, _ := replier(t, 400, "x "+body+" y")
+		c.remember(secret)
+		if err := c.Health(context.Background()); err == nil || err.Error() != "cove: 400 Bad Request: x [REDACTED] y" {
+			t.Errorf("%s = %v", body, err)
+		}
+	}
+	long, _ := replier(t, 400, strings.Repeat("a", maxErrorBody-8)+"super-secret-value")
+	long.remember("super-secret-value")
+	if err := long.Health(context.Background()); strings.Contains(err.Error(), "super") {
+		t.Error("a secret at the cut leaks its head")
+	}
+}

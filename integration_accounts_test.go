@@ -11,6 +11,23 @@ import (
 	"time"
 )
 
+var signIns []time.Time
+
+// signInTurn waits until n more requests for a session fit Cove's limit of ten
+// in 15 seconds.
+func signInTurn(n int) {
+	recent := func() int {
+		signIns = slices.DeleteFunc(signIns, func(at time.Time) bool { return time.Since(at) > 16*time.Second })
+		return len(signIns)
+	}
+	for recent()+n > 10 {
+		time.Sleep(250 * time.Millisecond)
+	}
+	for range n {
+		signIns = append(signIns, time.Now())
+	}
+}
+
 func serverURL() string {
 	if u := os.Getenv("COVE_URL"); u != "" {
 		return u
@@ -21,6 +38,7 @@ func serverURL() string {
 func TestIntegrationUsersAndRoles(t *testing.T) {
 	ctx := context.Background()
 	c := writeClient(t)
+	signInTurn(5)
 	name := "cove-go-it-" + randHex(3)
 
 	perms := must(c.Permissions(ctx))(t)
@@ -134,6 +152,7 @@ func itOwnAccount(t *testing.T, c *Client, u *User, pw string) {
 func TestIntegrationInvites(t *testing.T) {
 	ctx := context.Background()
 	c := writeClient(t)
+	signInTurn(3)
 	name := "cove-go-it-" + randHex(3)
 	inv := must(c.CreateInvite(ctx, InviteCreate{Roles: []string{"Guest"}}))(t)
 	t.Cleanup(func() {

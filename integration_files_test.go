@@ -443,6 +443,7 @@ func TestIntegrationLogin(t *testing.T) {
 		t.Skip("COVE_USER and COVE_PASSWORD not set")
 	}
 	ctx := context.Background()
+	signInTurn(5)
 	c := NewClient(client(t).baseURL, WithLogin(user, pass))
 	id := rigVideos(t, client(t), 1)[0].ID
 	for range 3 {
@@ -450,13 +451,18 @@ func TestIntegrationLogin(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if c.jwt == "" || !c.jwtExp.After(time.Now().Add(5*time.Minute)) {
-		t.Errorf("session token expiry = %v", c.jwtExp)
+	if c.jwt == "" || c.refresh == "" || !c.renewAt.After(time.Now().Add(5*time.Minute)) {
+		t.Errorf("session token renewal at %v", c.renewAt)
 	}
 	// Cove drops the session on a 401; a stale token recovers by logging in.
 	c.jwt = "stale"
 	if _, err := c.GetVideo(ctx, id); err != nil {
 		t.Errorf("after a stale token: %v", err)
+	}
+	// Near its end the session is renewed, not replaced.
+	c.pass, c.renewAt = "not needed", time.Now()
+	if _, err := c.GetVideo(ctx, id); err != nil {
+		t.Errorf("renewing the session: %v", err)
 	}
 	bad := NewClient(c.baseURL, WithLogin(user, pass+"x"))
 	_, err := bad.GetVideo(ctx, id)

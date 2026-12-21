@@ -2,6 +2,7 @@ package cove
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/url"
@@ -17,6 +18,26 @@ type Session struct {
 	AccessExpires  time.Time `json:"accessExpires"`
 	RefreshExpires time.Time `json:"refreshExpires"`
 	Username       string    `json:"username"`
+}
+
+// UnmarshalJSON also reads the answer to a renewal, which names the user in
+// another place.
+func (s *Session) UnmarshalJSON(b []byte) error {
+	type plain Session
+	var in struct {
+		plain
+		User struct {
+			Username string `json:"username"`
+		} `json:"user"`
+	}
+	if err := json.Unmarshal(b, &in); err != nil {
+		return err
+	}
+	*s = Session(in.plain)
+	if s.Username == "" {
+		s.Username = in.User.Username
+	}
+	return nil
 }
 
 func (c *Client) remember(secrets ...string) {
@@ -38,15 +59,16 @@ func (c *Client) session(ctx context.Context, path string, body any) (*Session, 
 
 // Login signs in as a user and returns the session, for a program that
 // manages sessions itself; [WithLogin] does it all for a client. Cove allows
-// about ten logins a minute.
+// ten requests for a session in 15 seconds from one address.
 func (c *Client) Login(ctx context.Context, username, password string) (*Session, error) {
 	c.remember(password)
 	return c.session(ctx, "/api/auth/login", map[string]string{"username": username, "password": password})
 }
 
 // RefreshSession trades a refresh token for a new session. Cove rotates the
-// refresh token: the old one stops working, and a second use of it answers
-// [ErrConflict].
+// refresh token and ends the old access token at once, so give the new one to a
+// new client. Using a refresh token twice is [ErrConflict] in the first 10
+// seconds; later it is a 401 [*HTTPError] and ends the new session as well.
 func (c *Client) RefreshSession(ctx context.Context, refreshToken string) (*Session, error) {
 	if refreshToken == "" {
 		return nil, errors.New("cove: no refresh token")
@@ -57,6 +79,9 @@ func (c *Client) RefreshSession(ctx context.Context, refreshToken string) (*Sess
 
 // Logout ends the session the refresh token belongs to.
 func (c *Client) Logout(ctx context.Context, refreshToken string) error {
+	if refreshToken == "" {
+		return errors.New("cove: no refresh token")
+	}
 	c.remember(refreshToken)
 	return c.do(ctx, http.MethodPost, "/api/auth/logout", map[string]string{"refreshToken": refreshToken}, nil)
 }
