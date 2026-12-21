@@ -2,7 +2,6 @@ package cove
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"net/url"
@@ -97,7 +96,7 @@ type Me struct {
 		IsSystem    bool     `json:"isSystem"`
 		HasPassword bool     `json:"hasPassword"`
 		// UIPreferences is the web UI's own state, as Cove stores it.
-		UIPreferences json.RawMessage `json:"uiPreferences"`
+		UIPreferences UIPreferences `json:"uiPreferences"`
 	} `json:"user"`
 	Permissions []string `json:"permissions"`
 	// ReadGrantedEntityKinds are kinds readable only in part, by grant.

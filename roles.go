@@ -1,0 +1,321 @@
+package cove
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// Role is a named set of permissions accounts can have.
+type Role struct {
+	ID          int     `json:"id"`
+	Name        string  `json:"name"`
+	Description *string `json:"description"`
+	IsBuiltin   bool    `json:"isBuiltin"` // cannot be deleted
+	IsSystem    bool    `json:"isSystem"`
+	Source      string  `json:"source"` // "core", or what added it
+	// Permissions are keys as in [Client.Permissions], "videos.*" for all of
+	// an area and "*" for everything.
+	Permissions []string `json:"permissions"`
+	UserCount   int      `json:"userCount"`
+}
+
+// Permission is something a [Role] can allow.
+type Permission struct {
+	Key         string   `json:"key"`
+	Category    string   `json:"category"`
+	Description string   `json:"description"`
+	Dangerous   bool     `json:"dangerous"`
+	Implies     []string `json:"implies"`
+	Source      string   `json:"source"`
+	// GrantToAdminsByDefault says the built-in Admin role starts with it.
+	GrantToAdminsByDefault bool `json:"grantToAdminsByDefault"`
+}
+
+// Roles returns every role.
+func (c *Client) Roles(ctx context.Context) ([]Role, error) {
+	var out []Role
+	return out, c.do(ctx, http.MethodGet, "/api/roles", nil, &out)
+}
+
+// GetRole returns one role by id; a missing id gives [ErrNotFound].
+func (c *Client) GetRole(ctx context.Context, id int) (*Role, error) {
+	return itemCall[Role](ctx, c, http.MethodGet, fmt.Sprintf("/api/roles/%d", id), nil)
+}
+
+// Permissions returns every permission a role can have, extensions' too.
+func (c *Client) Permissions(ctx context.Context) ([]Permission, error) {
+	var out []Permission
+	return out, c.do(ctx, http.MethodGet, "/api/roles/permissions", nil, &out)
+}
+
+// CreateRole creates a role with these permissions and returns it.
+func (c *Client) CreateRole(ctx context.Context, name, description string, permissions ...string) (*Role, error) {
+	if strings.TrimSpace(name) == "" {
+		return nil, errors.New("cove: a role needs a name")
+	}
+	return itemCall[Role](ctx, c, http.MethodPost, "/api/roles", map[string]any{
+		"name": name, "description": nullable(description), "permissions": append([]string{}, permissions...)})
+}
+
+// RoleUpdate changes a role; nil leaves a field, and Permissions replaces
+// the whole set.
+type RoleUpdate struct {
+	Description *string  `json:"description,omitempty"`
+	Permissions []string `json:"permissions,omitzero"`
+}
+
+// UpdateRole applies u and returns the role as saved.
+func (c *Client) UpdateRole(ctx context.Context, id int, u RoleUpdate) (*Role, error) {
+	return itemCall[Role](ctx, c, http.MethodPut, fmt.Sprintf("/api/roles/%d", id), u)
+}
+
+// DeleteRole deletes a role; Cove refuses for a built-in one.
+func (c *Client) DeleteRole(ctx context.Context, id int) error {
+	return c.do(ctx, http.MethodDelete, fmt.Sprintf("/api/roles/%d", id), nil, nil)
+}
+
+// Values of a [ContentRule] and an [AccessOverride].
+const (
+	EffectAllow = "allow"
+	EffectDeny  = "deny"
+
+	AppliesToRead   = "read"
+	AppliesToWrite  = "write"
+	AppliesToDelete = "delete"
+	AppliesToAll    = "all"
+
+	ScopeAll        = "all"
+	ScopeTag        = "tag"
+	ScopeStudio     = "studio"
+	ScopeAttribute  = "attribute"
+	ScopeExpression = "expression"
+)
+
+// ContentRule limits which entities of a kind a role reaches.
+type ContentRule struct {
+	ID         int    `json:"id"`
+	RoleID     int    `json:"roleId"`
+	RoleName   string `json:"roleName"`
+	EntityKind Kind   `json:"entityKind"`
+	Effect     string `json:"effect"`    // allow or deny
+	ScopeKind  string `json:"scopeKind"` // all, tag, studio, attribute or expression
+	// ScopeValue is JSON whose form depends on ScopeKind, as Cove's UI
+	// writes it.
+	ScopeValue string    `json:"scopeValue"`
+	AppliesTo  string    `json:"appliesTo"` // read, write, delete or all
+	CreatedAt  time.Time `json:"createdAt"`
+	UpdatedAt  time.Time `json:"updatedAt"`
+}
+
+// ContentRuleCreate is a new [ContentRule].
+type ContentRuleCreate struct {
+	RoleID     int    `json:"roleId"`
+	EntityKind Kind   `json:"entityKind"`
+	Effect     string `json:"effect"`
+	ScopeKind  string `json:"scopeKind"`
+	ScopeValue string `json:"scopeValue"` // "" for [ScopeAll]
+	AppliesTo  string `json:"appliesTo"`
+}
+
+// ContentRuleUpdate changes a rule; nil leaves a field.
+type ContentRuleUpdate struct {
+	Effect     *string `json:"effect,omitempty"`
+	ScopeKind  *string `json:"scopeKind,omitempty"`
+	ScopeValue *string `json:"scopeValue,omitempty"`
+	AppliesTo  *string `json:"appliesTo,omitempty"`
+}
+
+// ContentRules returns a role's content rules, or every role's when roleID
+// is 0.
+func (c *Client) ContentRules(ctx context.Context, roleID int) ([]ContentRule, error) {
+	var out []ContentRule
+	return out, c.do(ctx, http.MethodGet, withQuery("/api/content-rules", roleQuery(roleID)), nil, &out)
+}
+
+func roleQuery(roleID int) url.Values {
+	v := url.Values{}
+	if roleID > 0 {
+		v.Set("roleId", strconv.Itoa(roleID))
+	}
+	return v
+}
+
+// CreateContentRule adds a rule to a role. It takes effect at once.
+func (c *Client) CreateContentRule(ctx context.Context, r ContentRuleCreate) (*ContentRule, error) {
+	return itemCall[ContentRule](ctx, c, http.MethodPost, "/api/content-rules", r)
+}
+
+// UpdateContentRule applies u and returns the rule as saved.
+func (c *Client) UpdateContentRule(ctx context.Context, id int, u ContentRuleUpdate) (*ContentRule, error) {
+	return itemCall[ContentRule](ctx, c, http.MethodPut, fmt.Sprintf("/api/content-rules/%d", id), u)
+}
+
+// DeleteContentRule deletes a rule; a missing one is not an error.
+func (c *Client) DeleteContentRule(ctx context.Context, id int) error {
+	return c.do(ctx, http.MethodDelete, fmt.Sprintf("/api/content-rules/%d", id), nil, nil)
+}
+
+// AccessOverride allows or denies a role one entity, whatever its content
+// rules say.
+type AccessOverride struct {
+	ID         int       `json:"id"`
+	RoleID     int       `json:"roleId"`
+	RoleName   string    `json:"roleName"`
+	EntityKind Kind      `json:"entityKind"`
+	EntityID   string    `json:"entityId"`
+	Effect     string    `json:"effect"`    // allow or deny
+	AppliesTo  string    `json:"appliesTo"` // read, write, delete or all
+	CreatedAt  time.Time `json:"createdAt"`
+}
+
+// AccessOverrides returns the overrides of a role (0: every role) for a kind
+// (empty: every kind).
+func (c *Client) AccessOverrides(ctx context.Context, roleID int, kind Kind) ([]AccessOverride, error) {
+	v := roleQuery(roleID)
+	if kind != "" {
+		v.Set("entityKind", string(kind))
+	}
+	var out []AccessOverride
+	return out, c.do(ctx, http.MethodGet, withQuery("/api/content-rules/overrides", v), nil, &out)
+}
+
+// CreateAccessOverride allows or denies (effect) a role one entity for
+// reading, writing, deleting or all of them (appliesTo).
+func (c *Client) CreateAccessOverride(ctx context.Context, roleID int, kind Kind, id int, effect, appliesTo string) (*AccessOverride, error) {
+	return itemCall[AccessOverride](ctx, c, http.MethodPost, "/api/content-rules/overrides", map[string]any{
+		"roleId": roleID, "entityKind": kind, "entityId": strconv.Itoa(id), "effect": effect, "appliesTo": appliesTo})
+}
+
+// DeleteAccessOverride deletes an override; a missing one is not an error.
+func (c *Client) DeleteAccessOverride(ctx context.Context, id int) error {
+	return c.do(ctx, http.MethodDelete, fmt.Sprintf("/api/content-rules/overrides/%d", id), nil, nil)
+}
+
+// ShareLink opens some entities to whoever holds its token, without an
+// account.
+type ShareLink struct {
+	ID          string  `json:"id"`
+	CreatedByID *int    `json:"createdByUserId"`
+	CreatedBy   *string `json:"createdByUsername"`
+	// EntityKind and EntityIDs are what it shares.
+	EntityKind  Kind       `json:"entityKind"`
+	EntityIDs   []string   `json:"entityIds"`
+	CreatedAt   time.Time  `json:"createdAt"`
+	ExpiresAt   *time.Time `json:"expiresAt"`
+	ViewCount   int        `json:"viewCount"`
+	HasPassword bool       `json:"hasPassword"`
+	Revoked     bool       `json:"revoked"`
+}
+
+// NewShareLink is a share link just made, with its token. Cove takes the
+// token, and the password if it has one, in the X-Share-Token and
+// X-Share-Password headers.
+type NewShareLink struct {
+	ShareLink
+	Token string `json:"plaintextToken"`
+}
+
+// ShareLinkCreate is a new share link.
+type ShareLinkCreate struct {
+	EntityKind Kind
+	EntityIDs  []int
+	ExpiresAt  time.Time // zero: never
+	Password   string    // optional
+}
+
+// MarshalJSON sends the ids as the strings Cove takes.
+func (s ShareLinkCreate) MarshalJSON() ([]byte, error) {
+	ids := make([]string, len(s.EntityIDs))
+	for i, id := range s.EntityIDs {
+		ids[i] = strconv.Itoa(id)
+	}
+	m := map[string]any{"entityKind": s.EntityKind, "entityIds": ids}
+	if !s.ExpiresAt.IsZero() {
+		m["expiresAt"] = s.ExpiresAt.UTC().Format(time.RFC3339)
+	}
+	if s.Password != "" {
+		m["password"] = s.Password
+	}
+	return json.Marshal(m)
+}
+
+// ShareLinks returns the share links the user made, or everyone's for one
+// who may read users.
+func (c *Client) ShareLinks(ctx context.Context) ([]ShareLink, error) {
+	var out []ShareLink
+	return out, c.do(ctx, http.MethodGet, "/api/share-links", nil, &out)
+}
+
+// CreateShareLink shares entities of one kind. Keep the token: Cove does not
+// show it again. Segments, faces and dynamic groups cannot be shared (403).
+func (c *Client) CreateShareLink(ctx context.Context, s ShareLinkCreate) (*NewShareLink, error) {
+	if len(s.EntityIDs) == 0 {
+		return nil, errors.New("cove: a share link needs entities")
+	}
+	c.remember(s.Password)
+	out, err := itemCall[NewShareLink](ctx, c, http.MethodPost, "/api/share-links", s)
+	if err != nil {
+		return nil, err
+	}
+	c.remember(out.Token)
+	return out, nil
+}
+
+// RevokeShareLink ends a share link; a missing one is not an error. It stays
+// in the list as revoked.
+func (c *Client) RevokeShareLink(ctx context.Context, id string) error {
+	return c.do(ctx, http.MethodDelete, "/api/share-links/"+url.PathEscape(id), nil, nil)
+}
+
+// AuditEvent is something done on the server, as its audit log keeps it.
+type AuditEvent struct {
+	ID            int64     `json:"id"`
+	At            time.Time `json:"occurredAt"`
+	ActorID       *int      `json:"actorUserId"`
+	ActorUsername *string   `json:"actorUsername"`
+	ActorKind     string    `json:"actorKind"` // user, api_token, …
+	IP            *string   `json:"ip"`
+	UserAgent     *string   `json:"userAgent"`
+	Action        string    `json:"action"` // such as "video.delete"
+	TargetKind    *string   `json:"targetKind"`
+	TargetID      *string   `json:"targetId"`
+	Outcome       string    `json:"outcome"` // success, fail or deny
+	Detail        *string   `json:"detail"`  // JSON
+}
+
+// AuditFilter narrows [Client.AuditEvents]. The zero value matches all.
+type AuditFilter struct {
+	ActionPrefix string // such as "user." for everything done to users
+	ActorID      int
+	Outcome      string // success, fail or deny
+}
+
+// AuditEvents returns one page (1-based, at most 200, Cove's default 50 when
+// perPage is not positive) of the audit log, newest first, and the total.
+func (c *Client) AuditEvents(ctx context.Context, f AuditFilter, pageNum, perPage int) ([]AuditEvent, int, error) {
+	v := url.Values{"page": {strconv.Itoa(max(pageNum, 1))}}
+	if perPage > 0 {
+		v.Set("perPage", strconv.Itoa(perPage))
+	}
+	if f.ActionPrefix != "" {
+		v.Set("action", f.ActionPrefix)
+	}
+	if f.ActorID > 0 {
+		v.Set("actor", strconv.Itoa(f.ActorID))
+	}
+	if f.Outcome != "" {
+		v.Set("outcome", f.Outcome)
+	}
+	var p page[AuditEvent]
+	if err := c.do(ctx, http.MethodGet, withQuery("/api/audit", v), nil, &p); err != nil {
+		return nil, 0, err
+	}
+	return p.Items, p.TotalCount, nil
+}

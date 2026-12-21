@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"sort"
 	"testing"
+	"time"
 )
 
 // fill sets every exported field, so that encoding shows every key a Go
@@ -39,6 +40,13 @@ func fill(v reflect.Value) {
 	case reflect.Bool:
 		v.SetBool(true)
 	}
+}
+
+// filledShareLink is a share link with a time, which fill cannot set.
+type filledShareLink struct{}
+
+func (filledShareLink) MarshalJSON() ([]byte, error) {
+	return json.Marshal(ShareLinkCreate{EntityKind: KindVideo, EntityIDs: []int{1}, ExpiresAt: time.Unix(1, 0), Password: "p"})
 }
 
 func sentKeys[T any](t *testing.T) map[string]bool {
@@ -134,6 +142,13 @@ func TestInputTypesCoverTheSpec(t *testing.T) {
 		{"SegmentUpdateDto", sentKeys[segmentPut](t), nil},
 		{"SegmentSpanDerivedQueryDto", sentKeys[SpanQuery](t), nil},
 		{"SegmentSpanOperandDto", sentKeys[SpanOperand](t), nil},
+		{"CreateUserRequest", sentKeys[UserCreate](t), nil},
+		{"UpdateUserRequest", sentKeys[UserUpdate](t), nil},
+		{"CreateInviteRequest", sentKeys[InviteCreate](t), nil},
+		{"UpdateRoleRequest", sentKeys[RoleUpdate](t), nil},
+		{"CreateContentRuleRequest", sentKeys[ContentRuleCreate](t), nil},
+		{"UpdateContentRuleRequest", sentKeys[ContentRuleUpdate](t), nil},
+		{"CreateShareLinkRequest", sentKeys[filledShareLink](t), nil},
 		{"VideoCutRequestDto", sentKeys[EncodeOptions](t), []string{"videos"}}, // the cuts argument
 		{"VideoCutItemDto", sentKeys[VideoCut](t), nil},
 		{"VideoConversionRequestDto", sentKeys[ConversionOptions](t), []string{"videoIds"}}, // the videoIDs argument
