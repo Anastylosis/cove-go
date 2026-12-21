@@ -113,6 +113,11 @@ func TestInputTypesCoverTheSpec(t *testing.T) {
 		{"GroupItemSpanInputDto", sentKeys[GroupSpan](t), nil},
 		{"GroupQueryUpdateDto", sentKeys[GroupQuery](t), nil},
 		{"AddSubGroupDto", sentKeys[SubGroupOptions](t), []string{"subGroupId"}}, // the subID argument
+		{"VideoCutRequestDto", sentKeys[EncodeOptions](t), []string{"videos"}},   // the cuts argument
+		{"VideoCutItemDto", sentKeys[VideoCut](t), nil},
+		{"VideoConversionRequestDto", sentKeys[ConversionOptions](t), []string{"videoIds"}}, // the videoIDs argument
+		{"ReviewVideoAlignment", sentKeys[AlignmentReview](t), nil},
+		{"VideoSetPrimaryFileDto", sentKeys[PrimaryFileChange](t), nil},
 		{"MetadataServerTagBatchTagRequestDto", sentKeys[MetadataServerBatch](t), nil},
 		{"MetadataServerPerformerBatchTagRequestDto", sentKeys[MetadataServerBatch](t), nil},
 		{"MetadataServerStudioBatchTagRequestDto", sentKeys[MetadataServerBatch](t), []string{"createParentStudios"}}, // the skipParents argument

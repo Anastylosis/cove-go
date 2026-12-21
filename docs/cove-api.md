@@ -149,6 +149,12 @@ re-checks them.
   `/api/engagement/video/{id}/rating`.
 - `DELETE /api/videos/{id}/play` takes back the latest play and clears
   `lastPlayedAt`, even when an earlier play remains.
+- Cuts and conversions (`POST /api/videos/cut`, `POST /api/video-conversion`)
+  run as jobs and attach the new file to the video, keeping the original,
+  unless `replaceOriginal`. Their request classes have defaults (codec
+  `copy`/`hevc`, container `source`/`mp4`, effort `highHardware`) that a
+  missing key keeps. Alignment responses are undocumented anonymous objects;
+  the client's types follow `VideoAlignmentsController`.
 - Groups: a group's items and sub-groups share one sequence of places;
   positions past the end are clamped, so a large one appends. `PUT
   /api/groups/{groupId}/items/{id}` replaces the item whole: a missing title

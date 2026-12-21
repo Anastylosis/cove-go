@@ -308,6 +308,28 @@ schema DynamicGroupSourceDto
 schema GroupQueryUpdateDto
 schema AddSubGroupDto
 schema ReorderSubGroupsDto
+POST /api/videos/{videoId}/cut/preview
+POST /api/videos/cut
+GET /api/video-conversion/encoders
+POST /api/video-conversion
+GET /api/videos/{videoId}/alignments
+POST /api/videos/{videoId}/alignments/assess
+POST /api/videos/{videoId}/alignments/analyze
+POST /api/videos/{videoId}/alignments/preview
+schema VideoCutPreviewRequestDto
+schema VideoCutPreview
+schema VideoCutItemPreview
+schema TimeRangeDto
+schema VideoCutRequestDto
+schema VideoCutItemDto
+schema VideoConversionRequestDto
+schema VideoConversionJobStart
+schema VideoConversionEncoderInfo
+schema AnalyzeVideoAlignment
+schema ReviewVideoAlignment
+schema AlignmentAnchor
+schema VideoSetPrimaryFileDto
+schema VideoTimedDependencyRef
 # Called only by the integration tests, to clean up.
 DELETE /api/texts/{id}
 # Not wrapped, each with the reason: the operation duplicates one above, or

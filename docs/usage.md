@@ -387,6 +387,48 @@ sources' files instead, and with `DeleteFiles` deletes them from disk.
 (`ErrConflict`) if it changed. `AssignFile` and `SplitFile` change a video's
 files without changing its `updatedAt`.
 
+## Cutting and converting
+
+```go
+p, err := c.PreviewCut(ctx, videoID, false, cove.TimeRange{Start: 10, End: 25})
+// p.Kept, p.OutputDuration, p.EstimatedBytes, and p.Items: what happens to each marker, segment and clip
+st, err := c.CutVideos(ctx, []cove.VideoCut{{VideoID: videoID, FileID: p.FileID, Remove: ranges}}, cove.EncodeOptions{})
+job, err := c.WaitJob(ctx, st.JobID, time.Second)
+
+st, err = c.ConvertVideos(ctx, ids, cove.ConversionOptions{EncodeOptions: cove.EncodeOptions{Codec: "hevc"}})
+encoders, err := c.Encoders(ctx) // what each codec would run on this server
+```
+
+A lossless cut (codec `copy`, the default) moves each kept part back to the
+keyframe at or before its mark; pass `exact` to `PreviewCut`, and a codec to
+`CutVideos`, to cut on the marks by re-encoding. Both jobs add the new file to
+the video and keep the original, unless `ReplaceOriginal` is set: then the
+new file becomes the primary, timed items move with the cut, and the original
+is deleted from disk. `FileID` is the primary the times were read against; a
+video whose primary changed since is skipped. A conversion skips a file whose
+predicted saving is small or negative unless told otherwise.
+
+### Changing the primary file
+
+`SetPrimaryFile` switches files when nothing timed depends on the timeline.
+When segments or clips do, check first and move them along:
+
+```go
+a, err := c.AssessPrimaryFile(ctx, videoID, fileID) // a.Equivalent: the timeline carries over
+if !a.Equivalent && a.DependencyCount > 0 && a.CanAlign {
+    pr, err := c.FindAlignment(ctx, videoID, *a.SourceFileID, fileID)
+    pv, err := c.PreviewAlignment(ctx, videoID, cove.AlignmentReview{ /* files, durations, pr.Anchors */ })
+    // every pv.Items entry needs Mapped, or to be listed in Delete
+    _, _, err = c.ChangePrimaryFile(ctx, videoID, cove.PrimaryFileChange{
+        FileID: fileID, ExpectedPrimaryFileID: *a.SourceFileID, Resolution: "align", Anchors: pr.Anchors,
+    })
+}
+```
+
+`Resolution` "direct" keeps timed items where they are, which Cove refuses
+when the files differ and items exist; "delete" deletes them all.
+`VideoAlignmentFiles` lists the video's files and whether each is on disk.
+
 ## Duplicate search
 
 ```go

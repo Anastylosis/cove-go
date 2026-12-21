@@ -42,14 +42,15 @@ videos, err := c.FindAllVideos(ctx, cove.VideoFilter{PathIncludes: "/media/studi
 
 ## What it covers
 
-It wraps 234 of the 611 operations in Cove 1.9.0's OpenAPI document, and
+It wraps 242 of the 611 operations in Cove 1.9.0's OpenAPI document, and
 lists 12 more it leaves out on purpose (duplicates of a wrapped one, and one
 Cove has retired). A test keeps this count honest.
 
 - **Videos:** reading, filtering (typed fields and any criterion Cove has),
   paging, totals and ids; lookup by path or fingerprint; creating, updating
   every field and clearing; tags, performers and URLs; covers and images;
-  deleting, merging, splitting, primary files, rescans.
+  deleting, merging, splitting, primary files (with aligning what is timed
+  on them), rescans; cutting parts out and converting files.
 - **Tags, performers and studios:** lookup by name, alias or id; creating,
   updating and clearing every field; bulk updates and deletes; merges;
   aliases; images; a tag graph; performer co-stars, groups, pairings and
