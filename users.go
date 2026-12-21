@@ -9,6 +9,11 @@ import (
 	"time"
 )
 
+// Cove 1.9.0 answers most refusals of the calls that change users, roles and
+// content rules with a bare 500 [*HTTPError]: a missing id, a name in use, a
+// short password, an unknown role or permission, a protected account. Only its
+// log says which.
+
 // User is an account on the server.
 type User struct {
 	ID                 int        `json:"id"`
@@ -31,7 +36,7 @@ type User struct {
 // UserCreate is a new account. Empty fields are not sent.
 type UserCreate struct {
 	Username           string   `json:"username"`
-	Password           string   `json:"password"`
+	Password           string   `json:"password"` // 8 to 200 characters
 	DisplayName        string   `json:"displayName,omitempty"`
 	Email              string   `json:"email,omitempty"`
 	Roles              []string `json:"roles,omitempty"` // by name
@@ -58,7 +63,8 @@ func (c *Client) GetUser(ctx context.Context, id int) (*User, error) {
 	return itemCall[User](ctx, c, http.MethodGet, userPath(id, ""), nil)
 }
 
-// CreateUser creates an account and returns it.
+// CreateUser creates an account and returns it. When a role does not exist
+// Cove fails (500) but has made the account already, without roles.
 func (c *Client) CreateUser(ctx context.Context, u UserCreate) (*User, error) {
 	if strings.TrimSpace(u.Username) == "" || u.Password == "" {
 		return nil, errors.New("cove: a user needs a name and a password")
@@ -86,13 +92,15 @@ func (c *Client) SetUserRoles(ctx context.Context, id int, roles ...string) (*Us
 }
 
 // SetUserPassword sets another account's password; [Client.ChangePassword]
-// is for one's own.
+// is for one's own. Clients that sign in with the old password must be made
+// again.
 func (c *Client) SetUserPassword(ctx context.Context, id int, password string) error {
 	c.remember(password)
 	return c.do(ctx, http.MethodPost, userPath(id, "/password"), map[string]string{"newPassword": password}, nil)
 }
 
-// UnlockUser lifts the lock that failed logins put on an account.
+// UnlockUser lifts the lock that failed logins put on an account; a missing
+// one is not an error.
 func (c *Client) UnlockUser(ctx context.Context, id int) error {
 	return c.do(ctx, http.MethodPost, userPath(id, "/unlock"), nil, nil)
 }

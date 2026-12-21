@@ -154,6 +154,10 @@ func (c *Client) CreateContentRule(ctx context.Context, r ContentRuleCreate) (*C
 
 // UpdateContentRule applies u and returns the rule as saved.
 func (c *Client) UpdateContentRule(ctx context.Context, id int, u ContentRuleUpdate) (*ContentRule, error) {
+	if u.ScopeValue != nil && strings.TrimSpace(*u.ScopeValue) == "" {
+		empty := "{}" // what Cove makes of a blank one on create, but not here
+		u.ScopeValue = &empty
+	}
 	return itemCall[ContentRule](ctx, c, http.MethodPut, fmt.Sprintf("/api/content-rules/%d", id), u)
 }
 

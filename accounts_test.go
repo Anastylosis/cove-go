@@ -2,6 +2,7 @@ package cove
 
 import (
 	"context"
+	"io"
 	"net/http"
 	"strings"
 	"testing"
@@ -76,6 +77,7 @@ func TestRoleRequests(t *testing.T) {
 	noErr(t, c.DeleteRole(ctx, 4))
 	_ = must(c.CreateContentRule(ctx, ContentRuleCreate{RoleID: 4, EntityKind: KindVideo, Effect: EffectDeny, ScopeKind: ScopeAll, AppliesTo: AppliesToRead}))(t)
 	_ = must(c.UpdateContentRule(ctx, 5, ContentRuleUpdate{Effect: ptr(EffectAllow)}))(t)
+	_ = must(c.UpdateContentRule(ctx, 5, ContentRuleUpdate{ScopeKind: ptr(ScopeAll), ScopeValue: ptr("")}))(t)
 	noErr(t, c.DeleteContentRule(ctx, 5))
 	if o := must(c.CreateAccessOverride(ctx, 4, KindVideo, 9, EffectDeny, AppliesToAll))(t); o.EntityID != "9" {
 		t.Errorf("CreateAccessOverride = %+v", o)
@@ -88,6 +90,7 @@ func TestRoleRequests(t *testing.T) {
 		{"DELETE", "/api/roles/4", ""},
 		{"POST", "/api/content-rules", `{"roleId":4,"entityKind":"video","effect":"deny","scopeKind":"all","scopeValue":"","appliesTo":"read"}`},
 		{"PUT", "/api/content-rules/5", `{"effect":"allow"}`},
+		{"PUT", "/api/content-rules/5", `{"scopeKind":"all","scopeValue":"{}"}`},
 		{"DELETE", "/api/content-rules/5", ""},
 		{"POST", "/api/content-rules/overrides", `{"appliesTo":"all","effect":"deny","entityId":"9","entityKind":"video","roleId":4}`},
 		{"DELETE", "/api/content-rules/overrides/6", ""},
@@ -211,3 +214,32 @@ func TestAccountSecretsStayOutOfErrors(t *testing.T) {
 }
 
 func second[T any](_ T, err error) error { return err }
+
+// The path carries the token, and both a failed request and an answer that is
+// not JSON name the path.
+func TestInviteTokenStaysOutOfErrors(t *testing.T) {
+	html, _ := replier(t, 200, `<html>`)
+	for name, c := range map[string]*Client{"html": html, "refused": NewClient("http://127.0.0.1:1")} {
+		if err := second(c.InviteInfo(context.Background(), "s3cret-tok")); err == nil || strings.Contains(err.Error(), "s3cret-tok") {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
+func TestChangePasswordKeepsTheLoginWorking(t *testing.T) {
+	ctx := context.Background()
+	var logins []string
+	srv := serve(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/auth/login" {
+			b, _ := io.ReadAll(r.Body)
+			logins = append(logins, string(b))
+		}
+		_, _ = w.Write([]byte(`{"token":"jwt"}`))
+	})
+	c := NewClient(srv.baseURL, WithLogin("ann", "old-password"))
+	noErr(t, c.ChangePassword(ctx, "old-password", "new-password"))
+	noErr(t, c.Health(ctx))
+	if len(logins) != 2 || !strings.Contains(logins[0], "old-password") || !strings.Contains(logins[1], "new-password") {
+		t.Errorf("logins = %v", logins)
+	}
+}

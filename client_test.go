@@ -77,13 +77,21 @@ func TestFindVideosPages(t *testing.T) {
 	}
 }
 
+func TestShortSecretsDoNotGarbleErrors(t *testing.T) {
+	c, _ := replier(t, 400, `{"message":"a bad password"}`)
+	c.remember("a", "password")
+	if err := c.Health(context.Background()); err == nil || err.Error() != "cove: 400 Bad Request: a bad [REDACTED]" {
+		t.Errorf("error = %v", err)
+	}
+}
+
 func TestHTTPErrorShapes(t *testing.T) {
 	for body, want := range map[string]string{
-		`{"code":"X","message":"m"}`:                              "m",
-		`{"error":"e"}`:                                           "e",
-		`{"title":"Bad Request","status":400,"detail":"d"}`:       "d",
-		`{"title":"T","status":400}`:                              "T",
-		`{"title":"T","errors":{"a":["b"]},"error":{"nested":1}}`: "T",
+		`{"code":"X","message":"m"}`:                        "m",
+		`{"error":"e"}`:                                     "e",
+		`{"title":"Bad Request","status":400,"detail":"d"}`: "d",
+		`{"title":"T","status":400}`:                        "T",
+		`{"title":"T","errors":{"b":["x"],"a":["y","z"]},"error":{"nested":1}}`: "a: y; a: z; b: x",
 		`plain`: "plain",
 	} {
 		c, _ := replier(t, 400, body)

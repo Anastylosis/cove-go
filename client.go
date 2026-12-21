@@ -21,6 +21,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/url"
 	"slices"
@@ -51,7 +52,7 @@ var (
 
 // HTTPError is a non-2xx response. Cove answers in several shapes:
 // {"code","message"}, {"message"}, {"error"} and RFC 9457 problem details
-// (Title, with the detail, if any, in Message).
+// (Title, with the detail or what is wrong with each field in Message).
 type HTTPError struct {
 	StatusCode int
 	Status     string
@@ -92,7 +93,7 @@ type Client struct {
 	maxBytes int64
 
 	user, pass string
-	mu         sync.Mutex // guards jwt and jwtExp
+	mu         sync.Mutex // guards pass, jwt and jwtExp
 	jwt        string
 	jwtExp     time.Time
 	// seen is every session token issued, readable without mu so that an
@@ -114,7 +115,10 @@ func WithAPIToken(token string) Option {
 // and retries a refused login itself; see docs/usage.md#connecting. It wins
 // over [WithAPIToken].
 func WithLogin(username, password string) Option {
-	return func(c *Client) { c.user, c.pass = username, password }
+	return func(c *Client) {
+		c.user, c.pass = username, password
+		c.remember(password)
+	}
 }
 
 // WithHTTPClient supplies the HTTP client for every request. The default has
@@ -184,6 +188,10 @@ func (c *Client) doBody(ctx context.Context, method, path, contentType string, b
 	}
 }
 
+// noTimeout, in a context, drops the HTTP client's timeout for a request that
+// must not be cut off.
+type noTimeout struct{}
+
 func (c *Client) send(ctx context.Context, method, path, contentType string, body []byte, token string, out any) error {
 	var rd io.Reader
 	if body != nil {
@@ -201,9 +209,15 @@ func (c *Client) send(ctx context.Context, method, path, contentType string, bod
 		req.Header.Set("Authorization", "Bearer "+token)
 	}
 
-	resp, err := c.http.Do(req)
+	hc := c.http
+	if ctx.Value(noTimeout{}) != nil {
+		h := *hc
+		h.Timeout = 0
+		hc = &h
+	}
+	resp, err := hc.Do(req)
 	if err != nil {
-		return fmt.Errorf("cove: %s %s: %w", method, path, c.redactErr(err))
+		return fmt.Errorf("cove: %s %s: %w", method, c.redact(path), c.redactErr(err))
 	}
 	defer func() { _ = resp.Body.Close() }()
 
@@ -230,7 +244,7 @@ func (c *Client) send(ctx context.Context, method, path, contentType string, bod
 		return nil
 	}
 	if err := json.Unmarshal(b, out); err != nil {
-		return fmt.Errorf("cove: decode %s %s: %w", method, path, err)
+		return fmt.Errorf("cove: decode %s %s: %w", method, c.redact(path), err)
 	}
 	return nil
 }
@@ -348,9 +362,26 @@ func (c *Client) httpError(resp *http.Response) error {
 		}
 		e.Code = text("code")
 		e.Message = c.redact(text("message", "error", "detail"))
+		if fields, ok := parsed["errors"].(map[string]any); ok && e.Message == "" {
+			e.Message = c.redact(fieldErrors(fields))
+		}
 		e.Title = c.redact(text("title"))
 	}
 	return e
+}
+
+// fieldErrors joins what a validation problem says about each field.
+func fieldErrors(fields map[string]any) string {
+	var out []string
+	for _, name := range slices.Sorted(maps.Keys(fields)) {
+		list, _ := fields[name].([]any)
+		for _, m := range list {
+			if s, ok := m.(string); ok {
+				out = append(out, strings.TrimPrefix(name+": "+s, ": "))
+			}
+		}
+	}
+	return strings.Join(out, "; ")
 }
 
 // Credentials must never reach an error string, which ends up in logs.
@@ -363,12 +394,14 @@ func (c *Client) redact(s string) string {
 
 // secrets lists what to scrub, session tokens included.
 func (c *Client) secrets() []string {
-	out := []string{c.token, c.pass}
+	out := []string{c.token} // the password is among c.seen
 	c.seen.Range(func(k, _ any) bool {
 		out = append(out, k.(string))
 		return true
 	})
-	return slices.DeleteFunc(out, func(s string) bool { return s == "" })
+	// A few letters are in every text: scrubbing them would garble it and, by
+	// what is missing, give them away. Cove accepts no password that short.
+	return slices.DeleteFunc(out, func(s string) bool { return len(s) < 4 })
 }
 
 func (c *Client) redactErr(err error) error {

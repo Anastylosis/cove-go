@@ -21,8 +21,9 @@ func (c *Client) RedeemSetupToken(ctx context.Context, token, username, password
 }
 
 // RedeemInvite sets the password of an invited account and signs in as it.
-// Give a username when [Invite.UsernameRequired]. An invitation no longer
-// valid is a 410 [*HTTPError].
+// Give a username when [Invite.UsernameRequired]. A 410 [*HTTPError] means
+// the invitation is no longer valid, or only that the username is missing,
+// taken or not the one invited: its Message says which.
 func (c *Client) RedeemInvite(ctx context.Context, token, username, password string) (*Session, error) {
 	return c.redeem(ctx, "/api/auth/invite-redeem", token, username, password)
 }
@@ -54,11 +55,21 @@ func (c *Client) InviteInfo(ctx context.Context, token string) (*Invite, error) 
 	return itemCall[Invite](ctx, c, http.MethodGet, "/api/auth/invite-info?token="+url.QueryEscape(token), nil)
 }
 
-// ChangePassword changes the signed-in user's password. It ends all their
-// sessions, this client's too when it uses [WithLogin].
+// ChangePassword changes the signed-in user's password and ends all their
+// sessions. A client made [WithLogin] signs in with the new one from then on;
+// any other that has the old password must be made again, before its failed
+// logins lock the account.
 func (c *Client) ChangePassword(ctx context.Context, current, replacement string) error {
 	c.remember(current, replacement)
-	return c.do(ctx, http.MethodPost, "/api/auth/change-password", map[string]string{"currentPassword": current, "newPassword": replacement}, nil)
+	if err := c.do(ctx, http.MethodPost, "/api/auth/change-password", map[string]string{"currentPassword": current, "newPassword": replacement}, nil); err != nil {
+		return err
+	}
+	if c.user != "" {
+		c.mu.Lock()
+		c.pass, c.jwt = replacement, ""
+		c.mu.Unlock()
+	}
+	return nil
 }
 
 // RevokeSessions ends all the signed-in user's sessions; API tokens stay.

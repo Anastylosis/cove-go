@@ -143,7 +143,7 @@ func TestLoginFailureScrubsCredentials(t *testing.T) {
 	var logins atomic.Int32
 	var seen sync.Map
 	c := loginServer(t, time.Hour, &logins, &seen)
-	c.pass = "pw-secret"
+	c.remember("pw-secret")
 	bad := NewClient(c.baseURL, WithLogin("u", "pw-secret-wrong"))
 	_, err := bad.GetVideo(context.Background(), 1)
 	if err == nil {
@@ -157,7 +157,7 @@ func TestLoginFailureScrubsCredentials(t *testing.T) {
 	if _, err := c.GetVideo(context.Background(), 1); err != nil {
 		t.Fatal(err)
 	}
-	c.pass = "pw-secret"
+	c.remember("pw-secret")
 	e := &HTTPError{Body: c.redact("x pw-secret y " + c.jwt)}
 	if strings.Contains(e.Body, "pw-secret") || strings.Contains(e.Body, c.jwt) {
 		t.Errorf("redact left a secret: %q", e.Body)
