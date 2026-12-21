@@ -30,5 +30,9 @@ gql '{"query":"mutation{tagCreate(input:{name:\"cove-go-it Stash Tag\"}){id} per
 	grep -q '"studioCreate":{"id"' || { echo "Stash refused the records" >&2; exit 1; }
 docker stop "$NAME" >/dev/null # so that the database is written out whole
 docker cp -q "$NAME:/root/.stash/stash.sqlite" media/stash.sqlite
+# Stash keeps it in WAL mode, which needs a -shm file beside it even to read:
+# Cove could not open it from the read-only /media.
+python3 -I -c 'import sqlite3, sys; c = sqlite3.connect(sys.argv[1]); c.execute("pragma journal_mode=delete"); c.close()' media/stash.sqlite
+rm -f media/stash.sqlite-shm media/stash.sqlite-wal
 chmod 644 media/stash.sqlite
 ls -l media
