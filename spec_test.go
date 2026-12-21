@@ -177,6 +177,10 @@ func loadSpec(specPath, usedPath string) error {
 						for name := range resolveRef(doc, schema)["properties"].(map[string]any) {
 							so.multi[name] = true
 						}
+					case "application/x-www-form-urlencoded":
+						// Cove documents some uploads as this, with the file's own
+						// properties; they are multipart with a "file" field.
+						so.multi = map[string]bool{"file": true}
 					default:
 						slot(schema, func(s *jsonschema.Schema) { so.body[ct] = s })
 					}

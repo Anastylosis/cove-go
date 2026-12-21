@@ -152,6 +152,11 @@ func TestInputTypesCoverTheSpec(t *testing.T) {
 		{"FileHealthCheckSettingsUpdate", sentKeys[FileHealthSettingUpdate](t), nil},
 		{"FileHealthRunRequest", sentKeys[FileHealthOptions](t), nil},
 		{"FileHealthIssueFilter", sentKeys[FileHealthFilter](t), nil},
+		{"DownloaderStartRequestDto", sentKeys[Download](t), nil},
+		{"DownloaderBatchItemDto", sentKeys[BatchDownload](t), nil},
+		{"DownloaderBatchFollowUpDto", sentKeys[DownloadFollowUp](t), nil},
+		{"ImportRequest", sentKeys[StashImport](t), nil},
+		{"UpdatesConfigDto", sentKeys[UpdateSettings](t), nil},
 		{"VideoCutRequestDto", sentKeys[EncodeOptions](t), []string{"videos"}}, // the cuts argument
 		{"VideoCutItemDto", sentKeys[VideoCut](t), nil},
 		{"VideoConversionRequestDto", sentKeys[ConversionOptions](t), []string{"videoIds"}}, // the videoIDs argument
