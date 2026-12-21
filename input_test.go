@@ -149,6 +149,9 @@ func TestInputTypesCoverTheSpec(t *testing.T) {
 		{"CreateContentRuleRequest", sentKeys[ContentRuleCreate](t), nil},
 		{"UpdateContentRuleRequest", sentKeys[ContentRuleUpdate](t), nil},
 		{"CreateShareLinkRequest", sentKeys[filledShareLink](t), nil},
+		{"FileHealthCheckSettingsUpdate", sentKeys[FileHealthSettingUpdate](t), nil},
+		{"FileHealthRunRequest", sentKeys[FileHealthOptions](t), nil},
+		{"FileHealthIssueFilter", sentKeys[FileHealthFilter](t), nil},
 		{"VideoCutRequestDto", sentKeys[EncodeOptions](t), []string{"videos"}}, // the cuts argument
 		{"VideoCutItemDto", sentKeys[VideoCut](t), nil},
 		{"VideoConversionRequestDto", sentKeys[ConversionOptions](t), []string{"videoIds"}}, // the videoIDs argument
