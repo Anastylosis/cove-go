@@ -401,12 +401,17 @@ func TestStartJobs(t *testing.T) {
 		}
 	}
 	wantReq(t, *got, 0, "POST", "/api/metadata/scan", `{"paths":["/m/a"],"rescan":true,"scanGeneratePhashes":true}`)
+	_ = must(c.StartScan(ctx, ScanOptions{WholeLibrary: true}))(t)
+	wantReq(t, *got, len(*got)-1, "POST", "/api/metadata/scan", `{"paths":null}`)
 	wantReq(t, *got, 1, "POST", "/api/metadata/generate", `{"videoIds":[1,2],"thumbnails":false,"previews":false,"sprites":false,"vrStereo":false,"segmentCovers":false,"phashes":true,"md5":false,"imageThumbnails":false,"imagePhashes":false,"galleryThumbnails":false,"audioPhashes":false,"textPhashes":false,"overwrite":false}`)
 	wantReq(t, *got, 2, "POST", "/api/jobs/generate-video-phashes", "")
 	wantReq(t, *got, 3, "POST", "/api/metadata/identify", `{"videoIds":[4],"fieldStrategies":{},"minConfidence":70,"dryRun":true}`)
 
 	// Without ids or paths Cove would work on the whole library.
 	n := len(*got)
+	if _, err := c.StartScan(ctx, ScanOptions{Paths: []string{"/m"}, WholeLibrary: true}); err == nil {
+		t.Error("paths and WholeLibrary accepted")
+	}
 	if _, err := c.StartScan(ctx, ScanOptions{}); err == nil {
 		t.Error("scan without paths accepted")
 	}

@@ -659,6 +659,7 @@ func TestIntegrationMaintenance(t *testing.T) {
 	}
 	wait(c.StartOptimize(ctx))
 	wait(c.StartGenerateThumbnails(ctx))
+	wait(c.StartScan(ctx, ScanOptions{WholeLibrary: true}))
 	wait(c.StartMissingImagePhashes(ctx))
 	wait(c.StartClean(ctx, CleanOptions{Paths: []string{s.box}, DryRun: true}))
 	wait(c.StartCleanGenerated(ctx))

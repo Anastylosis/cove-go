@@ -525,7 +525,9 @@ job, err := c.WaitJob(ctx, id, time.Second) // *cove.JobError if it failed or wa
 ```
 
 `StartScan`, `StartGenerate`, `StartIdentify` and `StartClean` refuse an empty scope or
-a blank path, where Cove would work on the whole library. `StartIdentify`
+a blank path, where Cove would work on the whole library; a scan or a clean of
+everything says so with `WholeLibrary: true`. Cove skips a scan path outside the
+library folders without a word. `StartIdentify`
 refuses a source (`IdentifyOptions.Sources`, metadata server endpoints) Cove
 is not configured with, which Cove itself would skip silently; a completed
 identify job may still have identified nothing, so read `Job.SubTask` or

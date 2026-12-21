@@ -146,9 +146,11 @@ func (c *Client) startJob(ctx context.Context, path string, body any) (string, e
 // ScanOptions says what [Client.StartScan] scans and which fingerprints and
 // images it generates.
 type ScanOptions struct {
-	// Paths are server paths, files or folders. Required: Cove scans the
-	// whole library when it gets none.
+	// Paths are server paths, files or folders, inside the library: Cove
+	// skips one outside it without a word. One is required, or WholeLibrary.
 	Paths []string `json:"paths"`
+	// WholeLibrary scans every library folder.
+	WholeLibrary bool `json:"-"`
 	// Rescan re-reads files Cove already knows.
 	Rescan bool `json:"rescan,omitempty"`
 	// Generators runs the generate step on what the scan found.
@@ -169,8 +171,11 @@ type ScanOptions struct {
 // StartScan starts a library scan and returns its job id. Cove defers files
 // modified in the last few seconds ("unsettled"); scan them again later.
 func (c *Client) StartScan(ctx context.Context, o ScanOptions) (string, error) {
-	if len(o.Paths) == 0 {
-		return "", errors.New("cove: a scan needs paths; none would scan the whole library")
+	if (len(o.Paths) == 0) != o.WholeLibrary {
+		return "", errors.New("cove: a scan needs paths or WholeLibrary, not both")
+	}
+	if o.WholeLibrary {
+		o.Paths = nil // sent as null, which Cove reads as every library; [] scans nothing
 	}
 	if err := checkPaths(o.Paths); err != nil {
 		return "", err

@@ -734,7 +734,7 @@ POST /api/videos/{id}/rating
 DELETE /api/videos/{id}/rating
 # = GET /api/engagement/{hostType}/{hostId}/ratings
 GET /api/videos/{id}/ratings
-# = POST /api/metadata/scan over every library
+# = POST /api/metadata/scan over every library (StartScan with WholeLibrary)
 POST /api/jobs/scan
 # = POST /api/metadata/clean with no paths
 POST /api/jobs/clean
