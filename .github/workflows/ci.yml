@@ -25,6 +25,9 @@ jobs:
     with:
       binary-name: cove-go
       main-package: .
+      # go.mod's toolchain line builds the other jobs; this one checks the
+      # older go line it promises importers.
+      min-go: true
       # Every unit test drives an httptest stub; reaching a real Cove is a bug.
       offline-isolation: true
       platform-tests: true
