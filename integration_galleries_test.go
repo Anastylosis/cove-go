@@ -81,7 +81,7 @@ func TestIntegrationGalleries(t *testing.T) {
 	if tot := must(c.GalleryTotals(ctx, GalleryFilter{TitleIncludes: name}))(t); tot.Count != 1 {
 		t.Errorf("GalleryTotals = %+v", tot)
 	}
-	noErr(t, c.BulkUpdateGalleries(ctx, []int{g.ID}, GalleryBulkUpdate{Rating: ptr(60), Clear: []GalleryField{GalleryFieldPhotographer}}))
+	_ = must(c.BulkUpdateGalleries(ctx, []int{g.ID}, GalleryBulkUpdate{Rating: ptr(60), Clear: []GalleryField{GalleryFieldPhotographer}}))(t)
 	cl := must(c.ClearGalleryFields(ctx, g.ID, galleryClearable...))(t)
 	if cl.Title != nil || cl.Code != nil || cl.Details != nil || cl.Photographer != nil || cl.Date != nil || cl.StudioID != nil {
 		t.Errorf("cleared gallery = %+v", cl)

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"time"
 )
 
@@ -16,13 +17,16 @@ const (
 	MatchFingerprint = "fingerprint"
 	// MatchPhash groups files with the same perceptual hash: transcodes and
 	// remuxes of one video, not cuts.
-	MatchPhash = "phash"
+	MatchPhash    = "phash"
+	MatchTitle    = "title"    // videos of the same title
+	MatchRemoteID = "remoteId" // linked to the same metadata-server entry
+	MatchFiles    = "files"    // files of one video; groups hold files, not videos
 )
 
 // DuplicateSearchOptions is the request for [Client.StartDuplicateSearch].
 type DuplicateSearchOptions struct {
-	// MatchType is [MatchFingerprint] or [MatchPhash]. Cove treats an unknown
-	// one as fingerprint, so anything else is refused.
+	// MatchType is one of the Match… constants. Cove treats an unknown one as
+	// fingerprint, so anything else is refused.
 	MatchType string `json:"matchType"`
 	// Distance is the phash Hamming distance allowed, at most this many bits
 	// and capped at 16 by Cove. Groups are transitive: A near B and B near C
@@ -61,7 +65,7 @@ type DuplicateSearchStarted struct {
 // [Client.WaitJob], then read [Client.DuplicateGroups]. Cove keeps a search
 // for seven days; [Client.DeleteDuplicateSearch] drops it sooner.
 func (c *Client) StartDuplicateSearch(ctx context.Context, s DuplicateSearchOptions) (*DuplicateSearchStarted, error) {
-	if s.MatchType != MatchFingerprint && s.MatchType != MatchPhash {
+	if !slices.Contains([]string{MatchFingerprint, MatchPhash, MatchTitle, MatchRemoteID, MatchFiles}, s.MatchType) {
 		return nil, fmt.Errorf("cove: unknown duplicate match type %q", s.MatchType)
 	}
 	var out DuplicateSearchStarted
@@ -160,16 +164,29 @@ func (c *Client) GetDuplicateSearch(ctx context.Context, searchID string) (*Dupl
 	return &out, nil
 }
 
-// DuplicateGroups returns every group of a finished search, in Cove's order.
-func (c *Client) DuplicateGroups(ctx context.Context, searchID string) ([]DuplicateGroup, error) {
+// DuplicateGroups returns the groups of a finished search still to resolve,
+// failed ones included, in Cove's order. A status ("queued", "resolved",
+// "ignored", "failed" or "all") returns those instead.
+func (c *Client) DuplicateGroups(ctx context.Context, searchID string, status ...string) ([]DuplicateGroup, error) {
 	if searchID == "" {
 		return nil, errors.New("cove: empty search id")
+	}
+	want := ""
+	switch {
+	case len(status) > 1:
+		return nil, errors.New("cove: one duplicate group status at a time")
+	case len(status) == 1:
+		// Cove takes an unknown one as unresolved.
+		if !slices.Contains([]string{"unresolved", "queued", "resolved", "ignored", "failed", "all"}, status[0]) {
+			return nil, fmt.Errorf("cove: unknown duplicate group status %q", status[0])
+		}
+		want = "&status=" + status[0]
 	}
 	const perPage = 100
 	var out []DuplicateGroup
 	for pageNum := 1; ; pageNum++ {
 		var p page[DuplicateGroup]
-		path := fmt.Sprintf("/api/videos/duplicate-searches/%s/groups?page=%d&perPage=%d", url.PathEscape(searchID), pageNum, perPage)
+		path := fmt.Sprintf("/api/videos/duplicate-searches/%s/groups?page=%d&perPage=%d", url.PathEscape(searchID), pageNum, perPage) + want
 		if err := c.do(ctx, http.MethodGet, path, nil, &p); err != nil {
 			return out, err
 		}
@@ -225,15 +242,15 @@ func groupPath(searchID string, groupID int, rest string) (string, error) {
 	return fmt.Sprintf("/api/videos/duplicate-searches/%s/groups/%d%s", url.PathEscape(searchID), groupID, rest), nil
 }
 
-// SetDuplicateKeepers chooses which videos of a group to keep, and, when
-// keepFileIDs is not empty, which files. The search must be finished; a
+// SetDuplicateKeepers chooses which videos of a group to keep or, in a
+// [MatchFiles] search, which files (keepFileIDs, with no videos). The search must be finished; a
 // running one gives [ErrConflict].
 func (c *Client) SetDuplicateKeepers(ctx context.Context, searchID string, groupID int, keepVideoIDs, keepFileIDs []int) error {
 	path, err := groupPath(searchID, groupID, "")
 	if err != nil {
 		return err
 	}
-	body := map[string]any{"keepVideoIds": keepVideoIDs}
+	body := map[string]any{"keepVideoIds": append([]int{}, keepVideoIDs...)}
 	if len(keepFileIDs) > 0 {
 		body["keepFileIds"] = keepFileIDs
 	}

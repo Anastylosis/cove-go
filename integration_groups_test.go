@@ -9,6 +9,28 @@ import (
 	"testing"
 )
 
+// itItemKeepsItsPlace puts two videos in a group through the videos, which
+// gives both the place 0, and titles the second.
+func itItemKeepsItsPlace(t *testing.T, c *Client, vs []Video) {
+	t.Helper()
+	ctx := context.Background()
+	g := must(c.CreateGroup(ctx, GroupCreate{Name: "cove-go-it-" + randHex(3)}))(t)
+	t.Cleanup(func() { _ = c.DeleteGroup(context.Background(), g.ID) })
+	for _, v := range vs {
+		var in []VideoGroupMember
+		for _, r := range must(c.GetVideo(ctx, v.ID))(t).Groups {
+			in = append(in, VideoGroupMember{GroupID: r.ID, Index: r.VideoIndex})
+		}
+		_ = must(c.UpdateVideo(ctx, v.ID, VideoUpdate{Groups: append(in, VideoGroupMember{GroupID: g.ID})}))(t)
+	}
+	before := must(c.GroupItems(ctx, g.ID))(t)
+	_ = must(c.UpdateGroupItem(ctx, g.ID, before[1].ID, GroupItemUpdate{Title: ptr("second")}))(t)
+	after := must(c.GroupItems(ctx, g.ID))(t)
+	if len(after) != 2 || after[1].ID != before[1].ID || *after[1].Title != "second" {
+		t.Errorf("items after titling the second = %+v, before %+v", after, before)
+	}
+}
+
 func TestIntegrationGroups(t *testing.T) {
 	ctx := context.Background()
 	c := writeClient(t)
@@ -44,7 +66,7 @@ func TestIntegrationGroups(t *testing.T) {
 	if cl.Aliases != nil || cl.Date != nil || cl.StudioID != nil || cl.Director != nil || cl.Description != nil {
 		t.Errorf("cleared group = %+v", cl)
 	}
-	noErr(t, c.BulkUpdateGroups(ctx, []int{g.ID, sub.ID}, GroupBulkUpdate{Director: ptr("F"), TagIDs: []int{tag.ID}, TagMode: BulkAdd}))
+	_ = must(c.BulkUpdateGroups(ctx, []int{g.ID, sub.ID}, GroupBulkUpdate{Director: ptr("F"), TagIDs: []int{tag.ID}, TagMode: BulkAdd}))(t)
 	if got := must(c.GetGroup(ctx, sub.ID))(t); got.Director == nil || *got.Director != "F" || len(got.Tags) != 1 {
 		t.Errorf("bulk-updated sub = %+v", got)
 	}
@@ -57,6 +79,7 @@ func TestIntegrationGroups(t *testing.T) {
 	if err != nil || len(vs) < 2 {
 		t.Fatalf("two rig videos: %v, %v", vs, err)
 	}
+	itItemKeepsItsPlace(t, c, vs) // changes the videos' groups, so before they have items here
 	a := must(c.AddGroupItem(ctx, g.ID, GroupItemCreate{Kind: GroupItemVideo, HostID: vs[0].ID, Notes: "n"}))(t)
 	r := must(c.AddGroupItem(ctx, g.ID, GroupItemCreate{Kind: GroupItemVideoRange, HostID: vs[1].ID, StartSec: ptr(0.0), EndSec: ptr(1.0), Title: "range"}))(t)
 	if r.OrderIndex != 1 || *r.Title != "range" || r.HostType != KindVideo {

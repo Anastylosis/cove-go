@@ -133,6 +133,9 @@ func (c *Client) StartFileHealth(ctx context.Context, o FileHealthOptions) (runI
 		RunID string `json:"runId"`
 		JobID string `json:"jobId"`
 	}
+	if err := checkPaths(o.Paths); err != nil {
+		return "", "", err
+	}
 	err = c.do(ctx, http.MethodPost, "/api/file-health/runs", o, &out)
 	return out.RunID, out.JobID, err
 }

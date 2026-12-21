@@ -85,10 +85,30 @@ func (c *Client) DeleteUser(ctx context.Context, id int) error {
 	return c.do(ctx, http.MethodDelete, userPath(id, ""), nil, nil)
 }
 
-// SetUserRoles replaces an account's roles, by name, and returns it. No
-// roles leaves it able to do nothing.
+// SetUserRoles replaces an account's roles, by name, and returns it. None is
+// refused: see [Client.ClearUserRoles]. Cove lets the owner lose their role.
 func (c *Client) SetUserRoles(ctx context.Context, id int, roles ...string) (*User, error) {
-	return itemCall[User](ctx, c, http.MethodPost, userPath(id, "/roles"), map[string][]string{"roles": append([]string{}, roles...)})
+	if len(roles) == 0 {
+		return nil, errors.New("cove: no roles named; ClearUserRoles takes them all away")
+	}
+	return c.setRoles(ctx, id, roles)
+}
+
+// ClearUserRoles takes every role from an account, which can then do nothing.
+func (c *Client) ClearUserRoles(ctx context.Context, id int) (*User, error) {
+	return c.setRoles(ctx, id, []string{})
+}
+
+func (c *Client) setRoles(ctx context.Context, id int, roles []string) (*User, error) {
+	u, err := c.postRoles(ctx, id, roles)
+	if err == nil && u.ID == 0 { // Cove answers a missing account with nothing
+		return nil, fmt.Errorf("cove: user %d: %w", id, ErrNotFound)
+	}
+	return u, err
+}
+
+func (c *Client) postRoles(ctx context.Context, id int, roles []string) (*User, error) {
+	return itemCall[User](ctx, c, http.MethodPost, userPath(id, "/roles"), map[string][]string{"roles": roles})
 }
 
 // SetUserPassword sets another account's password; [Client.ChangePassword]

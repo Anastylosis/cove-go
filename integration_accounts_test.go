@@ -74,7 +74,7 @@ func TestIntegrationUsersAndRoles(t *testing.T) {
 	itContentRules(t, c, role.ID)
 	itOwnAccount(t, c, u, pw)
 
-	if got := must(c.SetUserRoles(ctx, u.ID))(t); len(got.Roles) != 0 {
+	if got := must(c.ClearUserRoles(ctx, u.ID))(t); len(got.Roles) != 0 {
 		t.Errorf("roles after emptying = %v", got.Roles)
 	}
 	es, total, err := c.AuditEvents(ctx, AuditFilter{ActionPrefix: "user."}, 1, 5)

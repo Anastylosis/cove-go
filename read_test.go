@@ -105,7 +105,7 @@ func TestVideoFilterRequest(t *testing.T) {
 		`"performersCriterion":{"modifier":"includes","value":[3]}`,
 		`"studiosCriterion":{"modifier":"includes","value":[4]}`,
 		`"remoteIdCountCriterion":{"modifier":"equals","value":0}`,
-		`"findFilter":{"direction":"asc","page":2,"perPage":1000,"sort":"created_at"}`,
+		`"findFilter":{"direction":"asc","page":2,"perPage":1000,"seed":`,
 	} {
 		if !strings.Contains(string(b), want) {
 			t.Errorf("request %s\nlacks %s", b, want)

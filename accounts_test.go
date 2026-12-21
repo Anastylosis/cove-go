@@ -2,6 +2,7 @@ package cove
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"strings"
@@ -29,7 +30,7 @@ func TestUserRequests(t *testing.T) {
 	}
 	_ = must(c.CreateUser(ctx, UserCreate{Username: "ann", Password: "pw", Roles: []string{"Member"}}))(t)
 	_ = must(c.UpdateUser(ctx, 7, UserUpdate{Email: ptr(""), IsActive: ptr(false)}))(t)
-	_ = must(c.SetUserRoles(ctx, 7))(t)
+	_ = must(c.ClearUserRoles(ctx, 7))(t)
 	_ = must(c.SetUserRoles(ctx, 7, "Admin"))(t)
 	noErr(t, c.SetUserPassword(ctx, 7, "pw2"))
 	noErr(t, c.UnlockUser(ctx, 7))
@@ -54,6 +55,13 @@ func TestUserRequests(t *testing.T) {
 	})
 	if _, err := c.CreateUser(ctx, UserCreate{Username: "ann"}); err == nil {
 		t.Error("a user without a password accepted")
+	}
+	if _, err := c.SetUserRoles(ctx, 7); err == nil {
+		t.Error("no roles accepted")
+	}
+	none, _ := replier(t, 204, "")
+	if _, err := none.ClearUserRoles(ctx, 9); !errors.Is(err, ErrNotFound) {
+		t.Errorf("roles of a missing user = %v", err)
 	}
 
 	l, gotL := replier(t, 200, `[{"id":7,"username":"ann","providerLabel":"P"}]`)

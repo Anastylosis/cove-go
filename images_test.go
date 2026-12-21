@@ -18,7 +18,7 @@ func TestImageRequests(t *testing.T) {
 	_ = must(c.CreateImage(ctx, ImageCreate{Title: "T", Date: "2026-03", TagIDs: []int{1}, Groups: []VideoGroupMember{{GroupID: 2}}}))(t)
 	_ = must(c.UpdateImage(ctx, 7, ImageUpdate{Title: ptr("U"), Organized: ptr(false), TagIDs: []int{}, Rating: ptr(80), GalleryIDs: []int{5}}))(t)
 	_ = must(c.ClearImageFields(ctx, 7, ImageFieldTitle, ImageFieldDate, ImageFieldStudio))(t)
-	noErr(t, c.BulkUpdateImages(ctx, []int{7, 8}, ImageBulkUpdate{Code: ptr("C"), TagIDs: []int{3}, TagMode: BulkAdd, Rating: ptr(0), Favorite: ptr(true), GalleryIDs: []int{5}, GalleryMode: BulkRemove, Clear: []ImageField{ImageFieldDetails}}))
+	_ = must(c.BulkUpdateImages(ctx, []int{7, 8}, ImageBulkUpdate{Code: ptr("C"), TagIDs: []int{3}, TagMode: BulkAdd, Rating: ptr(0), Favorite: ptr(true), GalleryIDs: []int{5}, GalleryMode: BulkRemove, Clear: []ImageField{ImageFieldDetails}}))(t)
 	its, total, err := c.FindImages(ctx, ImageFilter{PathIncludes: "p", TitleIncludes: "t", StudioIDs: []int{1}, PerformerIDs: []int{2}, TagIDs: []int{3}, GalleryIDs: []int{5},
 		Criteria: map[string]any{"organizedCriterion": map[string]any{"value": true}}}, 2, 10)
 	if err != nil || total != 1 || len(its) != 1 {
@@ -65,9 +65,9 @@ func TestImageRequests(t *testing.T) {
 	for i, err := range []error{
 		func() error { _, err := c.UpdateImage(ctx, 7, ImageUpdate{Title: ptr(" ")}); return err }(),
 		func() error { _, err := c.ClearImageFields(ctx, 7, "organized"); return err }(),
-		c.BulkUpdateImages(ctx, nil, ImageBulkUpdate{}),
-		c.BulkUpdateImages(ctx, []int{7}, ImageBulkUpdate{Clear: []ImageField{ImageFieldTitle}}),
-		c.BulkUpdateImages(ctx, []int{7}, ImageBulkUpdate{Details: ptr("")}),
+		second(c.BulkUpdateImages(ctx, nil, ImageBulkUpdate{})),
+		second(c.BulkUpdateImages(ctx, []int{7}, ImageBulkUpdate{Clear: []ImageField{ImageFieldTitle}})),
+		second(c.BulkUpdateImages(ctx, []int{7}, ImageBulkUpdate{Details: ptr("")})),
 		func() error { _, err := c.CreateImageFromFile(ctx, " "); return err }(),
 		func() error { _, err := c.DeleteImages(ctx, nil, MediaDeletion{}); return err }(),
 	} {

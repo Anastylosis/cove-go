@@ -15,13 +15,13 @@ func TestBulkRequests(t *testing.T) {
 		body         string
 	}{
 		{func() error {
-			return c.BulkUpdateTags(ctx, []int{1, 2}, TagBulkUpdate{Description: &desc, ParentIDs: []int{5}, ParentMode: BulkAdd, Clear: []TagField{TagFieldTagGroup}})
+			return second(c.BulkUpdateTags(ctx, []int{1, 2}, TagBulkUpdate{Description: &desc, ParentIDs: []int{5}, ParentMode: BulkAdd, Clear: []TagField{TagFieldTagGroup}}))
 		}, "POST", "/api/tags/bulk", `{"clearFields":["tagGroupId"],"description":"d","ids":[1,2],"parentIds":[5],"parentMode":"add"}`},
 		{func() error {
-			return c.BulkUpdatePerformers(ctx, []int{3}, PerformerBulkUpdate{Favorite: &yes, TagIDs: []int{}, Clear: []PerformerField{PerformerFieldCountry}, ClearCustomFields: []string{"eyes"}})
+			return second(c.BulkUpdatePerformers(ctx, []int{3}, PerformerBulkUpdate{Favorite: &yes, TagIDs: []int{}, Clear: []PerformerField{PerformerFieldCountry}, ClearCustomFields: []string{"eyes"}}))
 		}, "POST", "/api/performers/bulk", `{"clearFields":["country","customFields.eyes"],"favorite":true,"ids":[3],"tagIds":[]}`},
 		{func() error {
-			return c.BulkUpdateStudios(ctx, []int{4}, StudioBulkUpdate{Rating: &r, TagIDs: []int{6}, TagMode: BulkRemove})
+			return second(c.BulkUpdateStudios(ctx, []int{4}, StudioBulkUpdate{Rating: &r, TagIDs: []int{6}, TagMode: BulkRemove}))
 		}, "POST", "/api/studios/bulk", `{"ids":[4],"rating":70,"tagIds":[6],"tagMode":"remove"}`},
 		{func() error { _, err := c.DeleteTags(ctx, 1, 2); return err }, "DELETE", "/api/tags/bulk", `{"ids":[1,2]}`},
 		{func() error { _, err := c.DeletePerformers(ctx, 3); return err }, "DELETE", "/api/performers/bulk", `{"ids":[3]}`},
@@ -45,10 +45,10 @@ func TestBulkRequests(t *testing.T) {
 	n := len(*got)
 	blank := ""
 	for _, err := range []error{
-		c.BulkUpdateTags(ctx, nil, TagBulkUpdate{}),
-		c.BulkUpdateTags(ctx, []int{1}, TagBulkUpdate{Clear: []TagField{TagFieldDescription}}),
-		c.BulkUpdatePerformers(ctx, []int{1}, PerformerBulkUpdate{Details: &blank}),
-		c.BulkUpdateStudios(ctx, []int{1}, StudioBulkUpdate{Clear: []StudioField{"name"}}),
+		second(c.BulkUpdateTags(ctx, nil, TagBulkUpdate{})),
+		second(c.BulkUpdateTags(ctx, []int{1}, TagBulkUpdate{Clear: []TagField{TagFieldDescription}})),
+		second(c.BulkUpdatePerformers(ctx, []int{1}, PerformerBulkUpdate{Details: &blank})),
+		second(c.BulkUpdateStudios(ctx, []int{1}, StudioBulkUpdate{Clear: []StudioField{"name"}})),
 		func() error { _, err := c.DeleteStudios(ctx); return err }(),
 		func() error { _, err := c.MergeTags(ctx, 1, nil); return err }(),
 		func() error { _, err := c.AddTagAlias(ctx, 1, " "); return err }(),

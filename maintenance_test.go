@@ -27,7 +27,7 @@ func TestMaintenanceRequests(t *testing.T) {
 			_, err := c.StartClean(ctx, CleanOptions{Paths: []string{"/media"}, DryRun: true})
 			return err
 		}, "POST", "/api/metadata/clean", `{"paths":["/media"],"dryRun":true}`},
-		{func() error { _, err := c.StartClean(ctx, CleanOptions{}); return err }, "POST", "/api/metadata/clean", `{}`},
+		{func() error { _, err := c.StartClean(ctx, CleanOptions{WholeLibrary: true}); return err }, "POST", "/api/metadata/clean", `{}`},
 		{func() error { _, err := c.StartCleanGenerated(ctx); return err }, "POST", "/api/metadata/clean-generated", ""},
 		{func() error { _, err := c.StartExport(ctx, ExportOptions{SkipGroups: true}); return err }, "POST", "/api/metadata/export",
 			`{"includeGalleries":true,"includeGroups":false,"includePerformers":true,"includeStudios":true,"includeTags":true,"includeVideos":true}`},

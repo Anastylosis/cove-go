@@ -196,14 +196,14 @@ func (c *Client) ClearGalleryFields(ctx context.Context, id int, fields ...Galle
 	return c.galleryCall(ctx, http.MethodPut, itemPath(KindGallery, id), body)
 }
 
-// BulkUpdateGalleries applies u to every gallery in ids. An id that does not exist
-// is skipped.
-func (c *Client) BulkUpdateGalleries(ctx context.Context, ids []int, u GalleryBulkUpdate) error {
+// BulkUpdateGalleries applies u to every gallery in ids and returns how many
+// there were: an id that does not exist is skipped.
+func (c *Client) BulkUpdateGalleries(ctx context.Context, ids []int, u GalleryBulkUpdate) (int, error) {
 	if err := refuseBlank("Clear", map[string]*string{"code": u.Code, "details": u.Details, "date": u.Date, "photographer": u.Photographer}); err != nil {
-		return err
+		return 0, err
 	}
 	if _, err := clearBody("gallery (bulk)", galleryClearable[1:], u.Clear); err != nil {
-		return err
+		return 0, err
 	}
 	return c.bulkUpdate(ctx, "galleries", ids, u)
 }

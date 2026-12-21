@@ -199,14 +199,14 @@ func (c *Client) ClearTextFields(ctx context.Context, id int, fields ...TextFiel
 	return c.textCall(ctx, http.MethodPut, itemPath(KindText, id), body)
 }
 
-// BulkUpdateTexts applies u to every text in ids. An id that does not exist
-// is skipped.
-func (c *Client) BulkUpdateTexts(ctx context.Context, ids []int, u TextBulkUpdate) error {
+// BulkUpdateTexts applies u to every text in ids and returns how many
+// there were: an id that does not exist is skipped.
+func (c *Client) BulkUpdateTexts(ctx context.Context, ids []int, u TextBulkUpdate) (int, error) {
 	if err := refuseBlank("Clear", map[string]*string{"code": u.Code, "details": u.Details, "date": u.Date}); err != nil {
-		return err
+		return 0, err
 	}
 	if _, err := clearBody("text (bulk)", textClearable[1:], u.Clear); err != nil {
-		return err
+		return 0, err
 	}
 	return c.bulkUpdate(ctx, "texts", ids, u)
 }
@@ -248,18 +248,23 @@ func (c *Client) FindTextsByPath(ctx context.Context, substring string) ([]Text,
 }
 
 // FindTextByPath returns the text owning the file at path exactly; no match
-// gives [ErrNotFound].
+// gives [ErrNotFound]; a token that cannot read paths, [ErrNoFilePaths].
 func (c *Client) FindTextByPath(ctx context.Context, path string) (*Text, error) {
 	ts, err := c.FindTextsByPath(ctx, path)
 	if err != nil {
 		return nil, err
 	}
+	blank := false
 	for i := range ts {
 		for _, f := range ts[i].Files {
 			if f.Path == path {
 				return &ts[i], nil
 			}
+			blank = blank || f.Path == ""
 		}
+	}
+	if blank {
+		return nil, ErrNoFilePaths
 	}
 	return nil, ErrNotFound
 }

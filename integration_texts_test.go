@@ -54,7 +54,7 @@ func TestIntegrationTexts(t *testing.T) {
 
 	rec := must(c.CreateText(ctx, TextCreate{Title: name + " record", Code: "R"}))(t)
 	t.Cleanup(func() { _ = c.DeleteText(context.Background(), rec.ID, MediaDeletion{}) })
-	noErr(t, c.BulkUpdateTexts(ctx, []int{rec.ID}, TextBulkUpdate{Details: ptr("bulk"), Clear: []TextField{TextFieldCode}}))
+	_ = must(c.BulkUpdateTexts(ctx, []int{rec.ID}, TextBulkUpdate{Details: ptr("bulk"), Clear: []TextField{TextFieldCode}}))(t)
 	if got := must(c.GetText(ctx, rec.ID))(t); *got.Details != "bulk" || got.Code != nil {
 		t.Errorf("bulk-updated text = %+v", got)
 	}

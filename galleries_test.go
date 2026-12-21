@@ -17,7 +17,7 @@ func TestGalleryRequests(t *testing.T) {
 	_ = must(c.CreateGallery(ctx, GalleryCreate{Title: "T", Date: "2026-03", TagIDs: []int{1}, VideoIDs: []int{4}}))(t)
 	_ = must(c.UpdateGallery(ctx, 7, GalleryUpdate{Title: ptr("U"), Organized: ptr(false), TagIDs: []int{}, Photographer: ptr("P")}))(t)
 	_ = must(c.ClearGalleryFields(ctx, 7, GalleryFieldTitle, GalleryFieldDate, GalleryFieldStudio))(t)
-	noErr(t, c.BulkUpdateGalleries(ctx, []int{7, 8}, GalleryBulkUpdate{Code: ptr("C"), TagIDs: []int{3}, TagMode: BulkAdd, Clear: []GalleryField{GalleryFieldDetails}}))
+	_ = must(c.BulkUpdateGalleries(ctx, []int{7, 8}, GalleryBulkUpdate{Code: ptr("C"), TagIDs: []int{3}, TagMode: BulkAdd, Clear: []GalleryField{GalleryFieldDetails}}))(t)
 	its, total, err := c.FindGalleries(ctx, GalleryFilter{PathIncludes: "p", TitleIncludes: "t", StudioIDs: []int{1}, PerformerIDs: []int{2}, TagIDs: []int{3},
 		Criteria: map[string]any{"organizedCriterion": map[string]any{"value": true}}}, 2, 10)
 	if err != nil || total != 1 || len(its) != 1 || *its[0].CoverPath != "/c" {
@@ -56,9 +56,9 @@ func TestGalleryRequests(t *testing.T) {
 	for i, err := range []error{
 		func() error { _, err := c.UpdateGallery(ctx, 7, GalleryUpdate{Title: ptr(" ")}); return err }(),
 		func() error { _, err := c.ClearGalleryFields(ctx, 7, "organized"); return err }(),
-		c.BulkUpdateGalleries(ctx, nil, GalleryBulkUpdate{}),
-		c.BulkUpdateGalleries(ctx, []int{7}, GalleryBulkUpdate{Clear: []GalleryField{GalleryFieldTitle}}),
-		c.BulkUpdateGalleries(ctx, []int{7}, GalleryBulkUpdate{Details: ptr("")}),
+		second(c.BulkUpdateGalleries(ctx, nil, GalleryBulkUpdate{})),
+		second(c.BulkUpdateGalleries(ctx, []int{7}, GalleryBulkUpdate{Clear: []GalleryField{GalleryFieldTitle}})),
+		second(c.BulkUpdateGalleries(ctx, []int{7}, GalleryBulkUpdate{Details: ptr("")})),
 		func() error { _, err := c.DeleteGalleries(ctx); return err }(),
 		func() error { _, err := c.AddGalleryImages(ctx, 7); return err }(),
 		func() error { _, err := c.CreateGalleryChapter(ctx, 7, "", 0); return err }(),

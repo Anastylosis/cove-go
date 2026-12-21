@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"strings"
 	"testing"
 )
 
@@ -25,15 +26,13 @@ func TestGroupRequests(t *testing.T) {
 	if j := must(c.DeleteGroups(ctx, 7, 8))(t); j != "j-1" {
 		t.Errorf("DeleteGroups = %q", j)
 	}
-	noErr(t, c.BulkUpdateGroups(ctx, []int{7, 8}, GroupBulkUpdate{Director: ptr("D"), TagIDs: []int{3}, TagMode: BulkAdd, Clear: []GroupField{GroupFieldDate}}))
+	_ = must(c.BulkUpdateGroups(ctx, []int{7, 8}, GroupBulkUpdate{Director: ptr("D"), TagIDs: []int{3}, TagMode: BulkAdd, Clear: []GroupField{GroupFieldDate}}))(t)
 	gs, total, err := c.FindGroups(ctx, GroupFilter{NameIncludes: "G", Kind: GroupStatic, StudioIDs: []int{2}, TagIDs: []int{3},
 		Criteria: map[string]any{"favoriteCriterion": map[string]any{"value": true}}}, 2, 10)
 	if err != nil || total != 1 || len(gs) != 1 {
 		t.Errorf("FindGroups = %v, %d, %v", gs, total, err)
 	}
 	noErr(t, c.ReorderGroups(ctx, 3, 8, 7))
-	_ = must(c.DynamicGroupSources(ctx))
-	noErr(t, c.SetGroupQuery(ctx, 7, GroupQuery{SourceKey: "filter", JSON: `{"mode":"videos"}`, CacheTTL: ptr(60)}))
 	noErr(t, c.SnapshotGroup(ctx, 7))
 	noErr(t, c.AddSubGroup(ctx, 7, 8, SubGroupOptions{Position: ptr(0), Description: "first"}))
 	noErr(t, c.AddSubGroup(ctx, 7, 9, SubGroupOptions{}))
@@ -50,8 +49,6 @@ func TestGroupRequests(t *testing.T) {
 		{"POST", "/api/groups/bulk", `{"clearFields":["date"],"director":"D","ids":[7,8],"tagIds":[3],"tagMode":"add"}`},
 		{"POST", "/api/groups/find", `{"findFilter":{"page":2,"perPage":10,"sort":"created_at","direction":"asc"},"objectFilter":{"favoriteCriterion":{"value":true},"kindCriterion":{"value":"static","modifier":"equals"},"nameCriterion":{"value":"G","modifier":"includes"},"studiosCriterion":{"value":[2],"modifier":"includes"},"tagsCriterion":{"value":[3],"modifier":"includes"}}}`},
 		{"PUT", "/api/groups/reorder", `{"ids":[8,7],"startIndex":3}`},
-		{"GET", "/api/groups/dynamic-sources", ""},
-		{"PUT", "/api/groups/7/query", `{"querySourceKey":"filter","queryJson":"{\"mode\":\"videos\"}","cacheTtlSec":60}`},
 		{"POST", "/api/groups/7/snapshot", ""},
 		{"POST", "/api/groups/7/subgroups", `{"description":"first","orderIndex":0,"subGroupId":8}`},
 		{"POST", "/api/groups/7/subgroups", `{"subGroupId":9}`},
@@ -66,8 +63,10 @@ func TestGroupRequests(t *testing.T) {
 		func() error { _, err := c.CreateGroup(ctx, GroupCreate{Name: " "}); return err }(),
 		func() error { _, err := c.UpdateGroup(ctx, 7, GroupUpdate{Director: ptr("")}); return err }(),
 		func() error { _, err := c.ClearGroupFields(ctx, 7, "name"); return err }(),
-		c.BulkUpdateGroups(ctx, []int{7}, GroupBulkUpdate{Clear: []GroupField{GroupFieldAliases}}),
-		c.BulkUpdateGroups(ctx, nil, GroupBulkUpdate{}),
+		second(c.BulkUpdateGroups(ctx, []int{7}, GroupBulkUpdate{Clear: []GroupField{GroupFieldAliases}})),
+		second(c.BulkUpdateGroups(ctx, nil, GroupBulkUpdate{})),
+		second(c.BulkUpdateGroups(ctx, []int{7}, GroupBulkUpdate{Date: ptr(" ")})),
+		second(c.FindAllGroups(ctx, GroupFilter{Kind: "Static"})),
 		func() error { _, err := c.DeleteGroups(ctx); return err }(),
 		func() error { _, err := c.FindGroupByName(ctx, ""); return err }(),
 		c.ReorderGroups(ctx, 0),
@@ -124,8 +123,8 @@ func TestGroupItemRequests(t *testing.T) {
 	_ = must(c.ClearGroupItemFields(ctx, 7, 3, GroupItemFieldNotes))(t)
 	wantReq(t, got, 0, "GET", "/api/groups/7/items", "")
 	wantReq(t, got, 1, "GET", "/api/groups/7/items", "")
-	wantReq(t, got, 2, "PUT", "/api/groups/7/items/3", `{"orderIndex":1,"kind":"videoRange","startSec":1.5,"endSec":4,"title":"U","notes":"N"}`)
-	wantReq(t, got, 4, "PUT", "/api/groups/7/items/3", `{"orderIndex":1,"kind":"videoRange","startSec":1.5,"endSec":3,"title":"T","notes":null}`)
+	wantReq(t, got, 3, "PUT", "/api/groups/7/items/3", `{"orderIndex":0,"kind":"videoRange","startSec":1.5,"endSec":4,"title":"U","notes":"N"}`)
+	wantReq(t, got, 6, "PUT", "/api/groups/7/items/3", `{"orderIndex":0,"kind":"videoRange","startSec":1.5,"endSec":3,"title":"T","notes":null}`)
 	if _, err := c.UpdateGroupItem(ctx, 7, 99, GroupItemUpdate{Title: ptr("x")}); !errors.Is(err, ErrNotFound) {
 		t.Errorf("update of a missing item = %v", err)
 	}
@@ -158,8 +157,8 @@ func TestGroupItemRequests(t *testing.T) {
 	}
 
 	s, gotS := replier(t, 200, items)
-	_ = must(s.AddGroupSpans(ctx, 7, GroupSpan{VideoID: 4, StartSec: ptr(0.0), EndSec: ptr(2.5), Title: "S"}, GroupSpan{SpanKey: "k", ProfileID: 2, DerivedQuery: &SpanQuery{Operator: SpanUnion, Operands: []SpanOperand{{Kind: "face"}}}}))(t)
-	wantReq(t, *gotS, 0, "POST", "/api/groups/7/items/from-spans", `{"spans":[{"videoId":4,"startSec":0,"endSec":2.5,"title":"S"},{"spanKey":"k","profileId":2,"derivedQuery":{"operator":"union","operands":[{"kind":"face"}]}}]}`)
+	_ = must(s.AddGroupSpans(ctx, 7, GroupSpan{VideoID: 4, StartSec: ptr(0.0), EndSec: ptr(2.5), Title: "S"}, GroupSpan{VideoID: 4, SpanKey: "k", ProfileID: 2, DerivedQuery: &SpanQuery{Operator: SpanUnion, Operands: []SpanOperand{{Kind: "face"}}}}))(t)
+	wantReq(t, *gotS, 0, "POST", "/api/groups/7/items/from-spans", `{"spans":[{"videoId":4,"startSec":0,"endSec":2.5,"title":"S"},{"spanKey":"k","videoId":4,"profileId":2,"derivedQuery":{"operator":"union","operands":[{"kind":"face"}]}}]}`)
 
 	m, gotM := replier(t, 200, `{"items":[{"groupItemId":3,"hostType":"video","hostId":4,"videoId":4,"src":"/api/stream/video/4?access_token=s","startSec":0,"posterPath":"/p?access_token=s","hasVideoTrack":true}]}`)
 	pm := must(m.GroupPlaybackManifest(ctx, 7))(t)
@@ -181,6 +180,7 @@ func TestGroupItemRequests(t *testing.T) {
 		w.ReorderGroupItems(ctx, 7, 0),
 		w.ReorderGroupContents(ctx, 7),
 		func() error { _, err := w.AddGroupSpans(ctx, 7); return err }(),
+		second(w.AddGroupSpans(ctx, 7, GroupSpan{SpanKey: "k", ProfileID: 1})),
 	} {
 		if err == nil {
 			t.Error("refusal accepted")
@@ -189,4 +189,49 @@ func TestGroupItemRequests(t *testing.T) {
 	if len(*gotW) != n {
 		t.Error("refused calls sent requests")
 	}
+}
+
+// The stored places of items can repeat; Cove reads the one sent as a rank, so
+// an update that does not move an item has to send where it is.
+func TestGroupItemUpdateKeepsItsPlace(t *testing.T) {
+	ctx := context.Background()
+	var put string
+	c := serve(t, func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.Method == http.MethodPut:
+			b, _ := io.ReadAll(r.Body)
+			put = string(b)
+			_, _ = w.Write([]byte(`{"id":3}`))
+		case strings.HasSuffix(r.URL.Path, "/subgroups"):
+			_, _ = w.Write([]byte(`[{"id":8,"orderIndexInParent":0},{"id":9,"orderIndexInParent":2}]`))
+		default:
+			_, _ = w.Write([]byte(`[{"id":1,"orderIndex":0,"kind":"video"},{"id":2,"orderIndex":0,"kind":"video"},{"id":3,"orderIndex":2,"kind":"video"},{"id":4,"orderIndex":7,"kind":"video"}]`))
+		}
+	})
+	for id, want := range map[int]string{2: `"orderIndex":1,`, 3: `"orderIndex":3,`, 4: `"orderIndex":5,`} {
+		_ = must(c.UpdateGroupItem(ctx, 7, id, GroupItemUpdate{Title: ptr("T")}))(t)
+		if !strings.Contains(put, want) {
+			t.Errorf("item %d: sent %s, want %s", id, put, want)
+		}
+	}
+	_ = must(c.UpdateGroupItem(ctx, 7, 4, GroupItemUpdate{Position: ptr(0)}))(t)
+	if !strings.Contains(put, `"orderIndex":0,`) {
+		t.Errorf("moved to 0: sent %s", put)
+	}
+}
+
+func TestSetGroupQueryChecksTheSource(t *testing.T) {
+	ctx := context.Background()
+	c, got := replier(t, 200, `[{"key":"filter","displayName":"F"}]`)
+	_ = must(c.DynamicGroupSources(ctx))(t)
+	noErr(t, c.SetGroupQuery(ctx, 7, GroupQuery{SourceKey: "filter", JSON: `{"mode":"videos"}`, CacheTTL: ptr(60)}))
+	if err := c.SetGroupQuery(ctx, 7, GroupQuery{SourceKey: "filtr"}); err == nil {
+		t.Error("an unknown source accepted")
+	}
+	wantReqs(t, *got, []reqCase{
+		{"GET", "/api/groups/dynamic-sources", ""},
+		{"GET", "/api/groups/dynamic-sources", ""},
+		{"PUT", "/api/groups/7/query", `{"querySourceKey":"filter","queryJson":"{\"mode\":\"videos\"}","cacheTtlSec":60}`},
+		{"GET", "/api/groups/dynamic-sources", ""},
+	})
 }

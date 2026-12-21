@@ -273,6 +273,7 @@ type BatchDownloads struct {
 // without that it skips them, and only the job's text says so.
 func (b BatchDownload) MarshalJSON() ([]byte, error) {
 	type plain BatchDownload
+	b.Entity = Kind(strings.ToLower(string(b.Entity))) // Cove's matches say "Video"
 	return json.Marshal(struct {
 		plain
 		Create bool `json:"createEntityIfMissing,omitempty"`
@@ -431,9 +432,12 @@ func (c *Client) PreviewStashImport(ctx context.Context, dbPath string) (*StashP
 
 // StashImport is a Stash library to import.
 type StashImport struct {
-	DBPath        string // on the server
-	GeneratedPath string // Stash's generated folder, when not next to it
-	SkipGenerated bool   // leave out covers, previews and the like
+	DBPath string // on the server
+	// CoveGeneratedPath changes Cove's own generated folder, and saves it,
+	// before the import; leave it empty to keep the one it has. Stash's is
+	// read from the config.yml beside the database, through PathMappings.
+	CoveGeneratedPath string
+	SkipGenerated     bool // leave out covers, previews and the like
 	// PathMappings turn the paths Stash knew (keys) into Cove's (values).
 	PathMappings map[string]string
 }
@@ -453,7 +457,7 @@ func (s StashImport) MarshalJSON() ([]byte, error) {
 		GeneratedPath string    `json:"generatedPath,omitempty"`
 		Generated     bool      `json:"migrateGeneratedContent"`
 		Mappings      []mapping `json:"pathMappings,omitempty"`
-	}{s.DBPath, s.GeneratedPath, !s.SkipGenerated, ms})
+	}{s.DBPath, s.CoveGeneratedPath, !s.SkipGenerated, ms})
 }
 
 // StartStashImport imports a Stash library in a background job and returns

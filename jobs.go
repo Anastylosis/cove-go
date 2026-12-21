@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -71,9 +72,18 @@ func (c *Client) GetJob(ctx context.Context, id string) (*Job, error) {
 	return &j, nil
 }
 
+// ErrJobLost says a job Cove was running is gone without a result, which
+// happens when the server restarts.
+var ErrJobLost = errors.New("cove: job lost, was the server restarted?")
+
+// waitGrace is how long WaitJob rides out a server that does not answer.
+const waitGrace = 2 * time.Minute
+
 // WaitJob polls a job every poll (one second if not positive) until it stops;
-// one that failed or was cancelled gives a [*JobError]. Ending ctx stops the
-// wait, not the job.
+// one that failed or was cancelled gives a [*JobError], and one that vanishes
+// meanwhile [ErrJobLost]. Errors that [IsRetryable] accepts are ridden out for
+// two minutes. Ending ctx stops the wait, not the job. An empty id, from a call
+// that found nothing to do, is a completed job.
 func (c *Client) WaitJob(ctx context.Context, id string, poll time.Duration) (*Job, error) {
 	if id == "" {
 		return &Job{Status: "completed"}, nil
@@ -83,12 +93,21 @@ func (c *Client) WaitJob(ctx context.Context, id string, poll time.Duration) (*J
 	}
 	t := time.NewTicker(poll)
 	defer t.Stop()
+	var last *Job
+	answered := time.Now()
 	for {
 		j, err := c.GetJob(ctx, id)
-		if err != nil {
-			return nil, err
+		switch {
+		case err == nil:
+			last, answered = j, time.Now()
+		case ctx.Err() != nil:
+			return last, ctx.Err()
+		case last != nil && errors.Is(err, ErrNotFound):
+			return last, fmt.Errorf("%w (%w)", ErrJobLost, err)
+		case !IsRetryable(err) || time.Since(answered) > waitGrace:
+			return last, err
 		}
-		if j.Done() {
+		if err == nil && j.Done() {
 			if j.Status != "completed" {
 				return j, &JobError{Job: *j}
 			}
@@ -96,7 +115,7 @@ func (c *Client) WaitJob(ctx context.Context, id string, poll time.Duration) (*J
 		}
 		select {
 		case <-ctx.Done():
-			return j, ctx.Err()
+			return last, ctx.Err()
 		case <-t.C:
 		}
 	}
@@ -141,6 +160,9 @@ func (c *Client) StartScan(ctx context.Context, o ScanOptions) (string, error) {
 	if len(o.Paths) == 0 {
 		return "", errors.New("cove: a scan needs paths; none would scan the whole library")
 	}
+	if err := checkPaths(o.Paths); err != nil {
+		return "", err
+	}
 	return c.startJob(ctx, "/api/metadata/scan", o)
 }
 
@@ -148,8 +170,10 @@ func (c *Client) StartScan(ctx context.Context, o ScanOptions) (string, error) {
 // Every switch is sent, so an unset one is off (Cove's own default turns
 // thumbnails on).
 type GenerateOptions struct {
-	// The scope: ids of each kind and server paths. One is required: Cove
-	// generates for the whole library when it gets none.
+	// The scope: ids of each kind, or server paths. Ids limit their own kind
+	// only, so without paths a switch needs ids of its kind (galleries have
+	// none: they need paths); anything else would cover the whole library and
+	// is refused.
 	VideoIDs []int    `json:"videoIds,omitempty"`
 	ImageIDs []int    `json:"imageIds,omitempty"`
 	AudioIDs []int    `json:"audioIds,omitempty"`
@@ -177,15 +201,49 @@ type GenerateOptions struct {
 	Overwrite bool `json:"overwrite"`
 }
 
-func (o GenerateOptions) scoped() bool {
-	return len(o.VideoIDs)+len(o.ImageIDs)+len(o.AudioIDs)+len(o.TextIDs)+len(o.Paths) > 0
+// check refuses what would cover more than the scope: Cove limits each kind
+// only by its own ids or by the paths.
+func (o GenerateOptions) check() error {
+	if len(o.VideoIDs)+len(o.ImageIDs)+len(o.AudioIDs)+len(o.TextIDs)+len(o.Paths) == 0 {
+		return errors.New("cove: generate needs ids or paths; none would cover the whole library")
+	}
+	if len(o.Paths) > 0 {
+		return checkPaths(o.Paths)
+	}
+	for _, k := range []struct {
+		kind string
+		on   bool
+		ids  int
+	}{
+		{"video", o.Thumbnails || o.Previews || o.Sprites || o.VRStereo || o.SegmentCovers || o.Phashes || o.MD5, len(o.VideoIDs)},
+		{"image", o.ImageThumbnails || o.ImagePhashes, len(o.ImageIDs)},
+		{"audio", o.AudioPhashes, len(o.AudioIDs)},
+		{"text", o.TextPhashes, len(o.TextIDs)},
+		{"gallery (which only paths limit)", o.GalleryThumbnails, 0},
+	} {
+		if k.on && k.ids == 0 {
+			return fmt.Errorf("cove: generate has a switch on for every %s: name the ones meant, or paths", k.kind)
+		}
+	}
+	return nil
+}
+
+// checkPaths refuses a blank path or the root, which Cove drops: a list left
+// empty covers the whole library.
+func checkPaths(paths []string) error {
+	for _, p := range paths {
+		if strings.Trim(p, " \t\r\n/\\") == "" {
+			return fmt.Errorf("cove: path %q would cover the whole library", p)
+		}
+	}
+	return nil
 }
 
 // StartGenerate generates fingerprints or images for the given scope and
 // returns the job id.
 func (c *Client) StartGenerate(ctx context.Context, o GenerateOptions) (string, error) {
-	if !o.scoped() {
-		return "", errors.New("cove: generate needs ids or paths; none would cover the whole library")
+	if err := o.check(); err != nil {
+		return "", err
 	}
 	return c.startJob(ctx, "/api/metadata/generate", o)
 }
@@ -222,7 +280,7 @@ type IdentifyOptions struct {
 	SkipSingleNamePerformers *bool `json:"skipSingleNamePerformers,omitempty"`
 	// FieldStrategies maps a field to how it is written; unnamed fields
 	// merge.
-	FieldStrategies map[string]MetadataStrategy `json:"fieldStrategies,omitempty"`
+	FieldStrategies MetadataStrategies `json:"fieldStrategies"`
 	// PerformerGenders keeps only performers of these genders, as for
 	// [VideoImport].
 	PerformerGenders []string `json:"performerGenders,omitzero"`

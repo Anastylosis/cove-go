@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -23,6 +24,9 @@ func replier(t *testing.T, status int, body string) (*Client, *[]recorded) {
 	return c, &got
 }
 
+// seedRE is the random part of a video find; see findVideoPage.
+var seedRE = regexp.MustCompile(`,"seed":[1-9][0-9]*`)
+
 func wantReq(t *testing.T, got []recorded, i int, method, path, body string) {
 	t.Helper()
 	if len(got) <= i {
@@ -34,8 +38,9 @@ func wantReq(t *testing.T, got []recorded, i int, method, path, body string) {
 		p, _, _ = strings.Cut(p, "_cg=")
 		p = strings.TrimRight(p, "?&")
 	}
-	if r.method != method || p != path || (body != "" && string(r.body) != body) {
-		t.Errorf("request %d = %s %s %s\nwant      %s %s %s", i, r.method, p, r.body, method, path, body)
+	sent := seedRE.ReplaceAllString(string(r.body), "")
+	if r.method != method || p != path || (body != "" && sent != body) {
+		t.Errorf("request %d = %s %s %s\nwant      %s %s %s", i, r.method, p, sent, method, path, body)
 	}
 }
 
@@ -398,7 +403,7 @@ func TestStartJobs(t *testing.T) {
 	wantReq(t, *got, 0, "POST", "/api/metadata/scan", `{"paths":["/m/a"],"rescan":true,"scanGeneratePhashes":true}`)
 	wantReq(t, *got, 1, "POST", "/api/metadata/generate", `{"videoIds":[1,2],"thumbnails":false,"previews":false,"sprites":false,"vrStereo":false,"segmentCovers":false,"phashes":true,"md5":false,"imageThumbnails":false,"imagePhashes":false,"galleryThumbnails":false,"audioPhashes":false,"textPhashes":false,"overwrite":false}`)
 	wantReq(t, *got, 2, "POST", "/api/jobs/generate-video-phashes", "")
-	wantReq(t, *got, 3, "POST", "/api/metadata/identify", `{"videoIds":[4],"minConfidence":70,"dryRun":true}`)
+	wantReq(t, *got, 3, "POST", "/api/metadata/identify", `{"videoIds":[4],"fieldStrategies":{},"minConfidence":70,"dryRun":true}`)
 
 	// Without ids or paths Cove would work on the whole library.
 	n := len(*got)
@@ -483,5 +488,99 @@ func TestMetadataServers(t *testing.T) {
 	var he *HTTPError
 	if _, err := c.FetchMetadataServerVideos(ctx, "x", []string{"u1"}); !errors.As(err, &he) || he.StatusCode != 500 {
 		t.Errorf("unconfigured = %v", err)
+	}
+}
+
+// Cove takes a scope it cannot read, or one of another kind, as everything.
+func TestScopesAreNotWidened(t *testing.T) {
+	ctx := context.Background()
+	c, got := replier(t, 200, `{"jobId":"j","runId":"r"}`)
+	for i, err := range []error{
+		second(c.StartGenerate(ctx, GenerateOptions{Paths: []string{""}, Phashes: true, Overwrite: true})),
+		second(c.StartGenerate(ctx, GenerateOptions{ImageIDs: []int{5}, Thumbnails: true})),
+		second(c.StartGenerate(ctx, GenerateOptions{ImageIDs: []int{5}, ImagePhashes: true, AudioPhashes: true})),
+		second(c.StartGenerate(ctx, GenerateOptions{AudioIDs: []int{5}, GalleryThumbnails: true})),
+		second(c.EstimateGenerate(ctx, GenerateOptions{Paths: []string{"/"}})),
+		second(c.StartScan(ctx, ScanOptions{Paths: []string{" "}})),
+		second(c.StartClean(ctx, CleanOptions{})),
+		second(c.StartClean(ctx, CleanOptions{Paths: []string{"/media/a", ""}})),
+		second(c.StartClean(ctx, CleanOptions{Paths: []string{"/media/a"}, WholeLibrary: true})),
+		second(c.ReplaceCustomFields(ctx, nil)),
+		func() error {
+			_, _, err := c.StartFileHealth(ctx, FileHealthOptions{Paths: []string{"//"}})
+			return err
+		}(),
+	} {
+		if err == nil {
+			t.Errorf("refusal %d accepted", i)
+		}
+	}
+	if len(*got) != 0 {
+		t.Errorf("refused calls sent %d requests", len(*got))
+	}
+	_ = must(c.StartGenerate(ctx, GenerateOptions{ImageIDs: []int{5}, AudioIDs: []int{6}, ImagePhashes: true, AudioPhashes: true}))(t)
+	_ = must(c.StartGenerate(ctx, GenerateOptions{Paths: []string{"/media/a"}, GalleryThumbnails: true, Phashes: true}))(t)
+}
+
+func TestWaitJobRidesOutTroubleAndTellsALostJob(t *testing.T) {
+	ctx := context.Background()
+	n := 0
+	c := serve(t, func(w http.ResponseWriter, _ *http.Request) {
+		n++
+		switch {
+		case n == 1:
+			_, _ = w.Write([]byte(`{"id":"j","status":"running"}`))
+		case n < 5:
+			w.WriteHeader(503)
+		default:
+			_, _ = w.Write([]byte(`{"id":"j","status":"completed"}`))
+		}
+	})
+	if j, err := c.WaitJob(ctx, "j", time.Millisecond); err != nil || !j.Done() {
+		t.Errorf("through 503s = %+v, %v", j, err)
+	}
+	seen := false
+	lost := serve(t, func(w http.ResponseWriter, _ *http.Request) {
+		if seen {
+			w.WriteHeader(404)
+			return
+		}
+		seen = true
+		_, _ = w.Write([]byte(`{"id":"j","status":"running"}`))
+	})
+	if _, err := lost.WaitJob(ctx, "j", time.Millisecond); !errors.Is(err, ErrJobLost) || !errors.Is(err, ErrNotFound) {
+		t.Errorf("a job gone meanwhile = %v", err)
+	}
+	if _, err := lost.WaitJob(ctx, "j", time.Millisecond); errors.Is(err, ErrJobLost) || !errors.Is(err, ErrNotFound) {
+		t.Errorf("a job never seen = %v", err)
+	}
+}
+
+func TestDuplicateGroupStatusAndMatchTypes(t *testing.T) {
+	ctx := context.Background()
+	const sid = "6f1c2a9e-3b4d-4e5f-8a7b-0c1d2e3f4a5b"
+	c, got := replier(t, 200, `{"items":[],"totalCount":0}`)
+	_ = must(c.DuplicateGroups(ctx, sid))(t)
+	_ = must(c.DuplicateGroups(ctx, sid, "ignored"))(t)
+	_ = must(c.StartDuplicateSearch(ctx, DuplicateSearchOptions{MatchType: MatchFiles}))(t)
+	noErr(t, c.SetDuplicateKeepers(ctx, sid, 4, nil, []int{7}))
+	wantReqs(t, *got, []reqCase{
+		{"GET", "/api/videos/duplicate-searches/" + sid + "/groups?page=1&perPage=100", ""},
+		{"GET", "/api/videos/duplicate-searches/" + sid + "/groups?page=1&perPage=100&status=ignored", ""},
+		{"POST", "/api/videos/duplicate-searches", `{"matchType":"files","distance":0,"durationDiff":0}`},
+		{"PATCH", "/api/videos/duplicate-searches/" + sid + "/groups/4", `{"keepFileIds":[7],"keepVideoIds":[]}`},
+	})
+	if second(c.DuplicateGroups(ctx, sid, "ignord")) == nil {
+		t.Error("an unknown status accepted")
+	}
+}
+
+func TestExactNamesAreTrimmed(t *testing.T) {
+	c, got := replier(t, 200, `{"items":[{"id":1,"name":"AC\\DC"}],"totalCount":1}`)
+	if tg := must(c.FindTagByName(context.Background(), ` AC\DC `))(t); tg.ID != 1 {
+		t.Errorf("FindTagByName = %+v", tg)
+	}
+	if b := string((*got)[0].body); !strings.Contains(b, `"name":"AC\\DC"`) {
+		t.Errorf("sent %s", b)
 	}
 }

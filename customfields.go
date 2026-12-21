@@ -2,9 +2,11 @@ package cove
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 )
 
@@ -96,8 +98,10 @@ func (c *Client) CreateCustomField(ctx context.Context, f CustomFieldCreate) (*C
 
 // UpdateCustomField changes a custom field's definition.
 func (c *Client) UpdateCustomField(ctx context.Context, id int, u CustomFieldUpdate) (*CustomField, error) {
-	if err := refuseBlank("ReplaceCustomFields", map[string]*string{"key": u.Key, "label": u.Label, "type": u.Type}); err != nil {
-		return nil, err
+	for name, v := range map[string]*string{"key": u.Key, "label": u.Label, "type": u.Type} {
+		if v != nil && strings.TrimSpace(*v) == "" {
+			return nil, fmt.Errorf("cove: a custom field needs a %s", name)
+		}
 	}
 	var out CustomField
 	if err := c.do(ctx, http.MethodPut, fmt.Sprintf("/api/custom-fields/%d", id), u, &out); err != nil {
@@ -107,11 +111,12 @@ func (c *Client) UpdateCustomField(ctx context.Context, id int, u CustomFieldUpd
 }
 
 // ReplaceCustomFields makes defs the whole set of custom fields: those with
-// an ID are updated, those without are created, and **every field not named
-// is deleted with its values**. It returns the new set.
+// an ID are updated, those without are created, and **every field whose ID is
+// not there is deleted with its values**, one of the same key included. An
+// empty set is refused. It returns the new set.
 func (c *Client) ReplaceCustomFields(ctx context.Context, defs []CustomFieldDefinition) ([]CustomField, error) {
-	if defs == nil {
-		defs = []CustomFieldDefinition{}
+	if len(defs) == 0 {
+		return nil, errors.New("cove: an empty set would delete every custom field with its values; use DeleteCustomField")
 	}
 	var out []CustomField
 	return out, c.do(ctx, http.MethodPut, "/api/custom-fields", defs, &out)

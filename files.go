@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 )
 
@@ -30,6 +31,7 @@ func (c *Client) MoveFiles(ctx context.Context, fileIDs []int, destinationDir st
 	if strings.TrimSpace(destinationDir) == "" {
 		return r, errors.New("cove: move needs a destination directory")
 	}
+	fileIDs = unique(fileIDs)
 	body := map[string]any{"fileIds": fileIDs, "destinationPath": destinationDir}
 	if err := c.do(ctx, http.MethodPost, "/api/files/move", body, &r); err != nil {
 		return r, err
@@ -50,6 +52,7 @@ func (c *Client) DeleteFiles(ctx context.Context, fileIDs []int) (int, error) {
 	var r struct {
 		Deleted int `json:"deleted"`
 	}
+	fileIDs = unique(fileIDs)
 	body := map[string]any{"fileIds": fileIDs, "deleteFromDisk": true}
 	if err := c.do(ctx, http.MethodPost, "/api/files/delete", body, &r); err != nil {
 		return 0, err
@@ -77,4 +80,11 @@ func (c *Client) Browse(ctx context.Context, dir string) ([]DirEntry, error) {
 		return nil, err
 	}
 	return out, nil
+}
+
+// unique drops repeated ids, which Cove counts once.
+func unique(ids []int) []int {
+	ids = slices.Clone(ids)
+	slices.Sort(ids)
+	return slices.Compact(ids)
 }

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"time"
 )
@@ -229,12 +230,34 @@ func (c *Client) putGroupItem(ctx context.Context, groupID, id int, edit func(*g
 	if p == nil {
 		return nil, fmt.Errorf("cove: group %d item %d: %w", groupID, id, ErrNotFound)
 	}
+	stored := p.OrderIndex
 	edit(p)
+	if p.OrderIndex == stored {
+		// Cove reads the position as a rank among everything in the group, but
+		// the stored numbers can repeat or skip: send the item's rank.
+		if p.OrderIndex, err = c.groupItemRank(ctx, groupID, id, stored, items); err != nil {
+			return nil, err
+		}
+	}
 	var out GroupItem
 	if err := c.do(ctx, http.MethodPut, fmt.Sprintf("/api/groups/%d/items/%d", groupID, id), p, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil
+}
+
+func (c *Client) groupItemRank(ctx context.Context, groupID, id, stored int, items []GroupItem) (int, error) {
+	rank := slices.IndexFunc(items, func(it GroupItem) bool { return it.ID == id })
+	subs, err := c.SubGroups(ctx, groupID)
+	if err != nil {
+		return 0, err
+	}
+	for _, s := range subs {
+		if s.OrderIndexInParent != nil && *s.OrderIndexInParent < stored { // an item comes first on a tie
+			rank++
+		}
+	}
+	return rank, nil
 }
 
 // DeleteGroupItem removes an item from a static group.
@@ -291,9 +314,9 @@ func (c *Client) ReorderGroupContents(ctx context.Context, groupID int, entries 
 	return c.do(ctx, http.MethodPut, fmt.Sprintf("/api/groups/%d/contents/reorder", groupID), map[string]any{"entries": refs}, nil)
 }
 
-// GroupSpan is a part of a video to add as a [GroupItemVideoRange]: by
-// VideoID, StartSec and EndSec, or by a segment span's SpanKey and the
-// display ProfileID it comes from.
+// GroupSpan is a part of the video VideoID to add as a [GroupItemVideoRange]:
+// from StartSec to EndSec (the whole video without them), or a segment span by
+// its SpanKey and the display ProfileID it comes from.
 type GroupSpan struct {
 	SpanKey   string   `json:"spanKey,omitempty"`
 	VideoID   int      `json:"videoId,omitempty"`
@@ -310,6 +333,11 @@ type GroupSpan struct {
 func (c *Client) AddGroupSpans(ctx context.Context, groupID int, spans ...GroupSpan) ([]GroupItem, error) {
 	if len(spans) == 0 {
 		return nil, errors.New("cove: adding spans needs spans")
+	}
+	for _, s := range spans {
+		if s.VideoID == 0 {
+			return nil, errors.New("cove: a span needs its video")
+		}
 	}
 	var out []GroupItem
 	if err := c.do(ctx, http.MethodPost, fmt.Sprintf("/api/groups/%d/items/from-spans", groupID), map[string]any{"spans": spans}, &out); err != nil {

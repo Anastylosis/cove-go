@@ -27,6 +27,7 @@ const (
 	KindTag       Kind = "tag"
 	KindSegment   Kind = "segment"
 	KindFace      Kind = "face"
+	KindFile      Kind = "file" // only in content rules and access overrides
 )
 
 // plural is the kind's collection in Cove's paths.

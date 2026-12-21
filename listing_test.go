@@ -82,7 +82,7 @@ func TestStartIdentifyChecksSources(t *testing.T) {
 		t.Fatalf("id %q, err %v", id, err)
 	}
 	last := paths[len(paths)-1]
-	if last != `POST /api/metadata/identify {"videoIds":[3],"sources":["https://box/graphql"]}` {
+	if last != `POST /api/metadata/identify {"videoIds":[3],"sources":["https://box/graphql"],"fieldStrategies":{}}` {
 		t.Errorf("sent %s", last)
 	}
 }

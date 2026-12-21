@@ -18,7 +18,7 @@ func TestTextRequests(t *testing.T) {
 	_ = must(c.CreateText(ctx, TextCreate{Title: "T", Date: "2026-03", TagIDs: []int{1}, Groups: []VideoGroupMember{{GroupID: 2}}}))(t)
 	_ = must(c.UpdateText(ctx, 7, TextUpdate{Title: ptr("U"), Organized: ptr(false), TagIDs: []int{}}))(t)
 	_ = must(c.ClearTextFields(ctx, 7, TextFieldTitle, TextFieldDate, TextFieldStudio))(t)
-	noErr(t, c.BulkUpdateTexts(ctx, []int{7, 8}, TextBulkUpdate{Code: ptr("C"), TagIDs: []int{3}, TagMode: BulkAdd, Clear: []TextField{TextFieldDetails}}))
+	_ = must(c.BulkUpdateTexts(ctx, []int{7, 8}, TextBulkUpdate{Code: ptr("C"), TagIDs: []int{3}, TagMode: BulkAdd, Clear: []TextField{TextFieldDetails}}))(t)
 	its, total, err := c.FindTexts(ctx, TextFilter{PathIncludes: "p", TitleIncludes: "t", StudioIDs: []int{1}, PerformerIDs: []int{2}, TagIDs: []int{3}, GroupIDs: []int{4},
 		Criteria: map[string]any{"organizedCriterion": map[string]any{"value": true}}}, 2, 10)
 	if err != nil || total != 1 || len(its) != 1 || *its[0].ImagePath != "/i" {
@@ -61,9 +61,9 @@ func TestTextRequests(t *testing.T) {
 	for i, err := range []error{
 		func() error { _, err := c.UpdateText(ctx, 7, TextUpdate{Title: ptr(" ")}); return err }(),
 		func() error { _, err := c.ClearTextFields(ctx, 7, "organized"); return err }(),
-		c.BulkUpdateTexts(ctx, nil, TextBulkUpdate{}),
-		c.BulkUpdateTexts(ctx, []int{7}, TextBulkUpdate{Clear: []TextField{TextFieldTitle}}),
-		c.BulkUpdateTexts(ctx, []int{7}, TextBulkUpdate{Details: ptr("")}),
+		second(c.BulkUpdateTexts(ctx, nil, TextBulkUpdate{})),
+		second(c.BulkUpdateTexts(ctx, []int{7}, TextBulkUpdate{Clear: []TextField{TextFieldTitle}})),
+		second(c.BulkUpdateTexts(ctx, []int{7}, TextBulkUpdate{Details: ptr("")})),
 		func() error { _, err := c.CreateTextFromFile(ctx, " "); return err }(),
 		func() error { _, err := c.DeleteTexts(ctx, nil, MediaDeletion{}); return err }(),
 	} {

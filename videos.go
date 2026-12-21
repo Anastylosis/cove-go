@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
+	mrand "math/rand/v2"
 	"net/http"
 	"strings"
 	"time"
@@ -272,6 +274,7 @@ type findFilter struct {
 	PerPage   int    `json:"perPage"`
 	Sort      string `json:"sort"`
 	Direction string `json:"direction"`
+	Seed      int32  `json:"seed,omitempty"`
 }
 
 type filteredQuery[F any] struct {
@@ -361,6 +364,9 @@ func (c *Client) findVideoPage(ctx context.Context, o videoObjectFilter, pageNum
 		FindFilter:   findFilter{Page: pageNum, PerPage: perPage, Sort: "created_at", Direction: "asc"},
 		ObjectFilter: o,
 	}
+	// Cove keeps this answer for a second, whatever was rated or played since.
+	// The seed, unused by this order, makes each request its own.
+	q.FindFilter.Seed = 1 + mrand.Int32N(math.MaxInt32)
 	if err := c.do(ctx, http.MethodPost, "/api/videos/find", q, &p); err != nil {
 		return nil, 0, err
 	}

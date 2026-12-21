@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strings"
 )
 
 func scrubImage(p **string) {
@@ -65,6 +66,8 @@ type nameFilter struct {
 	AliasesCriterion *stringCriterion `json:"aliasesCriterion,omitempty"`
 }
 
+// Cove puts the name in a LIKE pattern that has no escape character, so % and
+// _ can only match more, and a backslash is itself.
 func byName(name string) nameFilter { return nameFilter{Name: name} }
 
 func byAlias(alias string) nameFilter {
@@ -118,6 +121,7 @@ func pickNamed[T any](items []T, want string, names func(T) []string) (*T, bool)
 // FindTagByName returns the tag with this name, case-insensitively; no
 // match gives [ErrNotFound].
 func (c *Client) FindTagByName(ctx context.Context, name string) (*Tag, error) {
+	name = strings.TrimSpace(name) // as Cove saves it
 	tags, err := findAll[Tag](ctx, c, "/api/tags/find", byName(name))
 	if err != nil {
 		return nil, fmt.Errorf("cove: find tag %q: %w", name, err)
@@ -143,6 +147,7 @@ func (c *Client) FindTagByAlias(ctx context.Context, alias string) (*Tag, error)
 // FindPerformersByName returns every performer with this exact name,
 // case-insensitively; they differ by Disambiguation.
 func (c *Client) FindPerformersByName(ctx context.Context, name string) ([]Performer, error) {
+	name = strings.TrimSpace(name) // as Cove saves it
 	ps, err := findAll[Performer](ctx, c, "/api/performers/find", byName(name))
 	if err != nil {
 		return nil, fmt.Errorf("cove: find performer %q: %w", name, err)
@@ -175,6 +180,7 @@ func (c *Client) FindPerformerByName(ctx context.Context, name string) (*Perform
 
 // FindStudioByName returns the studio with this name, case-insensitively.
 func (c *Client) FindStudioByName(ctx context.Context, name string) (*Studio, error) {
+	name = strings.TrimSpace(name) // as Cove saves it
 	ss, err := findAll[Studio](ctx, c, "/api/studios/find", byName(name))
 	if err != nil {
 		return nil, fmt.Errorf("cove: find studio %q: %w", name, err)

@@ -151,8 +151,8 @@ type TagImport struct {
 	AlsoOn []MatchServerRecord `json:"alsoOn,omitempty"`
 }
 
-// ImportTagFromMetadataServer fills the tag from a metadata-server entry and
-// links it, and returns the tag as saved.
+// ImportTagFromMetadataServer fills the tag from a metadata-server entry,
+// takes the entry's name, links it, and returns the tag as saved.
 func (c *Client) ImportTagFromMetadataServer(ctx context.Context, id int, imp TagImport) (*Tag, error) {
 	var t Tag
 	if err := c.importRemote(ctx, "tags", id, imp.Endpoint, imp.RemoteID, imp, &t); err != nil {
@@ -161,14 +161,27 @@ func (c *Client) ImportTagFromMetadataServer(ctx context.Context, id int, imp Ta
 	return &t, nil
 }
 
+// MetadataStrategies says how to import each field, by name. It is sent as {} when nil: without it Cove overwrites every
+// field instead of merging.
+type MetadataStrategies map[string]MetadataStrategy
+
+// MarshalJSON sends an object even for nil.
+func (f MetadataStrategies) MarshalJSON() ([]byte, error) {
+	if f == nil {
+		return []byte("{}"), nil
+	}
+	return json.Marshal(map[string]MetadataStrategy(f))
+}
+
 // PerformerImport says what [Client.ImportPerformerFromMetadataServer]
 // takes from a metadata-server entry.
 type PerformerImport struct {
 	Endpoint string `json:"endpoint"`
 	RemoteID string `json:"performerId"`
 	// FieldStrategies maps a field name ("name", "image", "details", …) to
-	// how it is imported; a field not named is merged.
-	FieldStrategies map[string]MetadataStrategy `json:"fieldStrategies,omitempty"`
+	// how it is imported; a field not named is merged: it keeps what it has
+	// and is filled when empty.
+	FieldStrategies MetadataStrategies `json:"fieldStrategies"`
 	// ImageURL picks one of the entry's ImageURLs; anything else falls back
 	// to its first image.
 	ImageURL string `json:"imageUrl,omitempty"`
@@ -199,9 +212,11 @@ func (c *Client) ImportPerformerFromMetadataServer(ctx context.Context, id int, 
 // StudioImport says what [Client.ImportStudioFromMetadataServer] takes from
 // a metadata-server entry.
 type StudioImport struct {
-	Endpoint        string                      `json:"endpoint"`
-	RemoteID        string                      `json:"studioId"`
-	FieldStrategies map[string]MetadataStrategy `json:"fieldStrategies,omitempty"`
+	Endpoint string `json:"endpoint"`
+	RemoteID string `json:"studioId"`
+	// FieldStrategies is as in [PerformerImport], except that the name and
+	// the image are replaced unless [MetadataIgnore] is given for them.
+	FieldStrategies MetadataStrategies `json:"fieldStrategies"`
 	// AlsoOn links the same studio's entries on other servers.
 	AlsoOn []MatchServerRecord `json:"alsoOn,omitempty"`
 }
@@ -229,8 +244,8 @@ type EntityOverride struct {
 }
 
 // VideoImport says what [Client.ImportVideoFromMetadataServer] takes from a
-// metadata-server entry. The zero value imports what Cove imports by
-// default: cover, tags, performers and studio, creating what is missing.
+// metadata-server entry. The zero value fills the fields the video leaves
+// empty and adds cover, tags, performers and studio, creating what is missing.
 type VideoImport struct {
 	Endpoint string `json:"endpoint"`
 	RemoteID string `json:"videoId"`
@@ -254,8 +269,9 @@ type VideoImport struct {
 	PerformerOverrides     []EntityOverride `json:"performerOverrides,omitempty"`
 	TagOverrides           []EntityOverride `json:"tagOverrides,omitempty"`
 	// FieldStrategies maps a field name ("title", "date", …) to how it is
-	// imported; a field not named is merged.
-	FieldStrategies map[string]MetadataStrategy `json:"fieldStrategies,omitempty"`
+	// imported; a field not named is merged: it keeps what it has and is
+	// filled when empty.
+	FieldStrategies MetadataStrategies `json:"fieldStrategies"`
 	// PerformerGenders keeps only performers of these genders, as the server
 	// spells them ("Unknown" for none stated). Nil keeps all; an empty,
 	// non-nil list keeps none.

@@ -10,7 +10,8 @@ import (
 // BulkMode says how a bulk update applies a list to each entity.
 type BulkMode string
 
-// Bulk modes. The zero value sends none, which Cove takes as [BulkSet].
+// Bulk modes. The zero value sends none, which Cove takes as [BulkAdd]: to
+// replace or empty a list, say [BulkSet].
 const (
 	BulkSet    BulkMode = "set"
 	BulkAdd    BulkMode = "add"
@@ -66,27 +67,27 @@ type StudioBulkUpdate struct {
 	Clear     []StudioField `json:"clearFields,omitempty"`
 }
 
-// BulkUpdateTags applies u to every tag in ids. An id that does not exist is
-// skipped.
-func (c *Client) BulkUpdateTags(ctx context.Context, ids []int, u TagBulkUpdate) error {
+// BulkUpdateTags applies u to every tag in ids and returns how many
+// there were: an id that does not exist is skipped.
+func (c *Client) BulkUpdateTags(ctx context.Context, ids []int, u TagBulkUpdate) (int, error) {
 	if err := refuseBlank("Clear", map[string]*string{"description": u.Description, "color": u.Color}); err != nil {
-		return err
+		return 0, err
 	}
 	if _, err := clearBody("tag (bulk)", []TagField{TagFieldTagGroup}, u.Clear); err != nil {
-		return err
+		return 0, err
 	}
 	return c.bulkUpdate(ctx, "tags", ids, u)
 }
 
 // BulkUpdatePerformers applies u to every performer in ids. An id that does
 // not exist is skipped.
-func (c *Client) BulkUpdatePerformers(ctx context.Context, ids []int, u PerformerBulkUpdate) error {
+func (c *Client) BulkUpdatePerformers(ctx context.Context, ids []int, u PerformerBulkUpdate) (int, error) {
 	if err := refuseBlank("Clear", map[string]*string{"gender": u.Gender, "country": u.Country, "details": u.Details}); err != nil {
-		return err
+		return 0, err
 	}
 	body, err := clearBody("performer (bulk)", []PerformerField{PerformerFieldCountry}, u.Clear)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	names := body["clearFields"].([]string)
 	for _, k := range u.ClearCustomFields {
@@ -99,30 +100,34 @@ func (c *Client) BulkUpdatePerformers(ctx context.Context, ids []int, u Performe
 	}{plain(u), names})
 }
 
-// BulkUpdateStudios applies u to every studio in ids. An id that does not
-// exist is skipped.
-func (c *Client) BulkUpdateStudios(ctx context.Context, ids []int, u StudioBulkUpdate) error {
+// BulkUpdateStudios applies u to every studio in ids and returns how many
+// there were: an id that does not exist is skipped.
+func (c *Client) BulkUpdateStudios(ctx context.Context, ids []int, u StudioBulkUpdate) (int, error) {
 	if err := refuseBlank("Clear", map[string]*string{"details": u.Details}); err != nil {
-		return err
+		return 0, err
 	}
 	if _, err := clearBody("studio (bulk)", []StudioField{StudioFieldParent, StudioFieldDetails}, u.Clear); err != nil {
-		return err
+		return 0, err
 	}
 	return c.bulkUpdate(ctx, "studios", ids, u)
 }
 
-func (c *Client) bulkUpdate(ctx context.Context, kind string, ids []int, u any) error {
+func (c *Client) bulkUpdate(ctx context.Context, kind string, ids []int, u any) (int, error) {
 	if len(ids) == 0 {
-		return errors.New("cove: bulk update needs ids")
+		return 0, errors.New("cove: bulk update needs ids")
 	}
 	type withIDs struct {
 		IDs []int `json:"ids"`
 	}
 	body, err := mergeJSON(withIDs{ids}, u)
 	if err != nil {
-		return err
+		return 0, err
 	}
-	return c.do(ctx, http.MethodPost, "/api/"+kind+"/bulk", body, nil)
+	var out struct {
+		Updated int `json:"updated"`
+	}
+	err = c.do(ctx, http.MethodPost, "/api/"+kind+"/bulk", body, &out)
+	return out.Updated, err
 }
 
 // DeleteTags deletes the tags in a background job and returns its id; wait

@@ -18,7 +18,7 @@ func TestAudioRequests(t *testing.T) {
 	_ = must(c.CreateAudio(ctx, AudioCreate{Title: "T", Date: "2026-03", TagIDs: []int{1}, Groups: []VideoGroupMember{{GroupID: 2}}}))(t)
 	_ = must(c.UpdateAudio(ctx, 7, AudioUpdate{Title: ptr("U"), Organized: ptr(false), TagIDs: []int{}}))(t)
 	_ = must(c.ClearAudioFields(ctx, 7, AudioFieldTitle, AudioFieldDate, AudioFieldStudio))(t)
-	noErr(t, c.BulkUpdateAudios(ctx, []int{7, 8}, AudioBulkUpdate{Code: ptr("C"), TagIDs: []int{3}, TagMode: BulkAdd, CustomFields: map[string]any{"k": 1}, CustomFieldMode: BulkSet, ClearCustomFields: []string{"old"}, Clear: []AudioField{AudioFieldDetails}}))
+	_ = must(c.BulkUpdateAudios(ctx, []int{7, 8}, AudioBulkUpdate{Code: ptr("C"), TagIDs: []int{3}, TagMode: BulkAdd, CustomFields: map[string]any{"k": 1}, CustomFieldMode: BulkSet, ClearCustomFields: []string{"old"}, Clear: []AudioField{AudioFieldDetails}}))(t)
 	its, total, err := c.FindAudios(ctx, AudioFilter{PathIncludes: "p", TitleIncludes: "t", StudioIDs: []int{1}, PerformerIDs: []int{2}, TagIDs: []int{3}, GroupIDs: []int{4},
 		Criteria: map[string]any{"organizedCriterion": map[string]any{"value": true}}}, 2, 10)
 	if err != nil || total != 1 || len(its) != 1 || *its[0].ImagePath != "/i" {
@@ -61,9 +61,9 @@ func TestAudioRequests(t *testing.T) {
 	for i, err := range []error{
 		func() error { _, err := c.UpdateAudio(ctx, 7, AudioUpdate{Title: ptr(" ")}); return err }(),
 		func() error { _, err := c.ClearAudioFields(ctx, 7, "organized"); return err }(),
-		c.BulkUpdateAudios(ctx, nil, AudioBulkUpdate{}),
-		c.BulkUpdateAudios(ctx, []int{7}, AudioBulkUpdate{Clear: []AudioField{AudioFieldTitle}}),
-		c.BulkUpdateAudios(ctx, []int{7}, AudioBulkUpdate{Details: ptr("")}),
+		second(c.BulkUpdateAudios(ctx, nil, AudioBulkUpdate{})),
+		second(c.BulkUpdateAudios(ctx, []int{7}, AudioBulkUpdate{Clear: []AudioField{AudioFieldTitle}})),
+		second(c.BulkUpdateAudios(ctx, []int{7}, AudioBulkUpdate{Details: ptr("")})),
 		func() error { _, err := c.CreateAudioFromFile(ctx, " "); return err }(),
 		func() error { _, err := c.DeleteAudios(ctx, nil, MediaDeletion{}); return err }(),
 	} {

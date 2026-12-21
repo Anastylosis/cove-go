@@ -205,14 +205,14 @@ func (c *Client) ClearImageFields(ctx context.Context, id int, fields ...ImageFi
 	return c.imageCall(ctx, http.MethodPut, itemPath(KindImage, id), body)
 }
 
-// BulkUpdateImages applies u to every image in ids. An id that does not exist
-// is skipped.
-func (c *Client) BulkUpdateImages(ctx context.Context, ids []int, u ImageBulkUpdate) error {
+// BulkUpdateImages applies u to every image in ids and returns how many
+// there were: an id that does not exist is skipped.
+func (c *Client) BulkUpdateImages(ctx context.Context, ids []int, u ImageBulkUpdate) (int, error) {
 	if err := refuseBlank("Clear", map[string]*string{"code": u.Code, "details": u.Details, "date": u.Date, "photographer": u.Photographer}); err != nil {
-		return err
+		return 0, err
 	}
 	if _, err := clearBody("image (bulk)", imageClearable[1:], u.Clear); err != nil {
-		return err
+		return 0, err
 	}
 	return c.bulkUpdate(ctx, "images", ids, u)
 }

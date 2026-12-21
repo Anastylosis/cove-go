@@ -100,7 +100,11 @@ func (c *Client) BackupConfig(ctx context.Context) (*BackupInfo, error) {
 // LatestConfigBackup returns the server path of the newest configuration
 // backup; none gives [ErrNotFound].
 func (c *Client) LatestConfigBackup(ctx context.Context) (string, error) {
-	return c.path(ctx, "/api/database/config/latest-backup")
+	p, err := c.path(ctx, "/api/database/config/latest-backup")
+	if err == nil && p == "" {
+		return "", fmt.Errorf("cove: configuration backup: %w", ErrNotFound)
+	}
+	return p, err
 }
 
 func (c *Client) path(ctx context.Context, p string) (string, error) {
@@ -130,8 +134,11 @@ func (c *Client) StartMissingImagePhashes(ctx context.Context) (string, error) {
 
 // CleanOptions says what [Client.StartClean] checks.
 type CleanOptions struct {
-	// Paths limits the clean to server paths; empty cleans every library.
+	// Paths limits the clean to server paths. One is required, or
+	// WholeLibrary.
 	Paths []string `json:"paths,omitempty"`
+	// WholeLibrary cleans every library, also one whose disk is not there now.
+	WholeLibrary bool `json:"-"`
 	// DryRun reports what would go without removing anything.
 	DryRun bool `json:"dryRun,omitempty"`
 }
@@ -139,6 +146,12 @@ type CleanOptions struct {
 // StartClean removes from the library the files no longer on disk, and the
 // entities left with none, in a background job, and returns its id.
 func (c *Client) StartClean(ctx context.Context, o CleanOptions) (string, error) {
+	if (len(o.Paths) == 0) != o.WholeLibrary {
+		return "", errors.New("cove: a clean needs paths or WholeLibrary, not both")
+	}
+	if err := checkPaths(o.Paths); err != nil {
+		return "", err
+	}
 	return c.startJob(ctx, "/api/metadata/clean", o)
 }
 
@@ -230,6 +243,9 @@ type GenerateEstimate struct {
 // EstimateGenerate says how much is missing in o's scope, without making
 // anything. An unscoped o estimates for the whole library.
 func (c *Client) EstimateGenerate(ctx context.Context, o GenerateOptions) (*GenerateEstimate, error) {
+	if err := checkPaths(o.Paths); err != nil {
+		return nil, err
+	}
 	var out GenerateEstimate
 	if err := c.do(ctx, http.MethodPost, "/api/metadata/generate/estimate", o, &out); err != nil {
 		return nil, err

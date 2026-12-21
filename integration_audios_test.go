@@ -72,7 +72,7 @@ func TestIntegrationAudios(t *testing.T) {
 
 	rec := must(c.CreateAudio(ctx, AudioCreate{Title: name + " record", Code: "R"}))(t)
 	t.Cleanup(func() { _ = c.DeleteAudio(context.Background(), rec.ID, MediaDeletion{}) })
-	noErr(t, c.BulkUpdateAudios(ctx, []int{rec.ID}, AudioBulkUpdate{Details: ptr("bulk"), Clear: []AudioField{AudioFieldCode}}))
+	_ = must(c.BulkUpdateAudios(ctx, []int{rec.ID}, AudioBulkUpdate{Details: ptr("bulk"), Clear: []AudioField{AudioFieldCode}}))(t)
 	if got := must(c.GetAudio(ctx, rec.ID))(t); *got.Details != "bulk" || got.Code != nil {
 		t.Errorf("bulk-updated audio = %+v", got)
 	}

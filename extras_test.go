@@ -14,8 +14,8 @@ func TestTagExtras(t *testing.T) {
 		t.Errorf("TagGraph = %+v, %v", g, err)
 	}
 	_, _ = c.TagGraph(ctx, nil)
-	wantReq(t, *got, 0, "POST", "/api/tags/graph", `{"objectFilter":{"favorite":true}}`)
-	wantReq(t, *got, 1, "POST", "/api/tags/graph", `{}`)
+	wantReq(t, *got, 0, "POST", "/api/tags/graph", `{"findFilter":{"perPage":5000},"objectFilter":{"favorite":true}}`)
+	wantReq(t, *got, 1, "POST", "/api/tags/graph", `{"findFilter":{"perPage":5000}}`)
 
 	l, gotL := replier(t, 200, `[]`)
 	_, _ = l.TagSegments(ctx, 4, 10)

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 )
@@ -162,6 +163,9 @@ func (f GroupFilter) object() (map[string]any, error) {
 	if f.NameIncludes != "" {
 		o["nameCriterion"] = stringCriterion{Value: f.NameIncludes, Modifier: "includes"}
 	}
+	if f.Kind != "" && f.Kind != GroupStatic && f.Kind != GroupDynamic {
+		return nil, fmt.Errorf("cove: unknown group kind %q", f.Kind) // Cove would match every group
+	}
 	if f.Kind != "" {
 		o["kindCriterion"] = stringCriterion{Value: string(f.Kind), Modifier: "equals"}
 	}
@@ -230,11 +234,14 @@ func (c *Client) DeleteGroups(ctx context.Context, ids ...int) (string, error) {
 	return c.bulkDelete(ctx, "groups", ids)
 }
 
-// BulkUpdateGroups applies u to every group in ids. An id that does not
-// exist is skipped.
-func (c *Client) BulkUpdateGroups(ctx context.Context, ids []int, u GroupBulkUpdate) error {
+// BulkUpdateGroups applies u to every group in ids and returns how many
+// there were: an id that does not exist is skipped.
+func (c *Client) BulkUpdateGroups(ctx context.Context, ids []int, u GroupBulkUpdate) (int, error) {
+	if err := refuseBlank("Clear", map[string]*string{"date": u.Date, "director": u.Director, "description": u.Description}); err != nil {
+		return 0, err
+	}
 	if _, err := clearBody("group", groupClearable[1:], u.Clear); err != nil {
-		return err
+		return 0, err
 	}
 	return c.bulkUpdate(ctx, "groups", ids, u)
 }
@@ -287,6 +294,7 @@ func (c *Client) FindGroupByName(ctx context.Context, name string) (*Group, erro
 	if strings.TrimSpace(name) == "" {
 		return nil, errors.New("cove: group lookup needs a name")
 	}
+	name = strings.TrimSpace(name)
 	gs, err := c.FindAllGroups(ctx, GroupFilter{NameIncludes: name})
 	if err != nil {
 		return nil, fmt.Errorf("cove: find group %q: %w", name, err)
@@ -326,27 +334,39 @@ type GroupQuery struct {
 	CacheTTL *int `json:"cacheTtlSec,omitempty"`
 }
 
-// SetGroupQuery makes the group dynamic with this query.
+// SetGroupQuery makes the group dynamic with this query. The group keeps the
+// items it had, unseen, until [Client.SnapshotGroup] replaces them. A source
+// key not in [Client.DynamicGroupSources] is refused: Cove would take it and
+// find nothing.
 func (c *Client) SetGroupQuery(ctx context.Context, id int, q GroupQuery) error {
 	if strings.TrimSpace(q.SourceKey) == "" {
 		return errors.New("cove: a group query needs a source key")
+	}
+	sources, err := c.DynamicGroupSources(ctx)
+	if err != nil {
+		return err
+	}
+	if !slices.ContainsFunc(sources, func(s DynamicGroupSource) bool { return s.Key == q.SourceKey }) {
+		return fmt.Errorf("cove: no dynamic group source %q", q.SourceKey)
 	}
 	return c.do(ctx, http.MethodPut, fmt.Sprintf("/api/groups/%d/query", id), q, nil)
 }
 
 // SnapshotGroup turns a dynamic group into a static one holding the items
-// its query resolves to now.
+// its query resolves to now. Items added by hand before it became dynamic are
+// gone. A static or missing group is left as it is, without an error.
 func (c *Client) SnapshotGroup(ctx context.Context, id int) error {
 	return c.do(ctx, http.MethodPost, fmt.Sprintf("/api/groups/%d/snapshot", id), nil, nil)
 }
 
 // SubGroups returns the groups the group contains, in their order, each
-// with [Group.OrderIndexInParent].
+// with [Group.OrderIndexInParent]. A missing group has none.
 func (c *Client) SubGroups(ctx context.Context, id int) ([]Group, error) {
 	return c.groupList(ctx, fmt.Sprintf("/api/groups/%d/subgroups", id))
 }
 
-// ContainingGroups returns the groups that contain the group.
+// ContainingGroups returns the groups that contain the group. A missing
+// group has none.
 func (c *Client) ContainingGroups(ctx context.Context, id int) ([]Group, error) {
 	return c.groupList(ctx, fmt.Sprintf("/api/groups/%d/containinggroups", id))
 }
@@ -362,8 +382,9 @@ func (c *Client) groupList(ctx context.Context, path string) ([]Group, error) {
 	return out, nil
 }
 
-// SubGroupOptions place a sub-group: at Position among the group's items
-// and sub-groups (nil appends), with an optional Description.
+// SubGroupOptions place a sub-group, with an optional Description. Position
+// (nil appends) is stored as it is, moving nothing: where an item has the same
+// place, the item comes first. [Client.ReorderGroupContents] puts them in order.
 type SubGroupOptions struct {
 	Position    *int   `json:"orderIndex,omitempty"`
 	Description string `json:"description,omitempty"`

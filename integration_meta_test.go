@@ -240,7 +240,7 @@ func TestIntegrationBulkMergeAlias(t *testing.T) {
 		}
 	})
 	yes := true
-	noErr(t, c.BulkUpdateTags(ctx, tags[:2], TagBulkUpdate{Organized: &yes, ParentIDs: []int{tags[3]}, ParentMode: BulkAdd}))
+	_ = must(c.BulkUpdateTags(ctx, tags[:2], TagBulkUpdate{Organized: &yes, ParentIDs: []int{tags[3]}, ParentMode: BulkAdd}))(t)
 	for _, id := range tags[:2] {
 		if tg := must(c.GetTag(ctx, id))(t); !tg.Organized || len(tg.Parents) != 1 {
 			t.Errorf("bulk-updated tag = %+v", tg)
@@ -272,7 +272,7 @@ func TestIntegrationBulkMergeAlias(t *testing.T) {
 		_ = c.DeletePerformer(context.Background(), p1.ID)
 		_ = c.DeletePerformer(context.Background(), p2.ID)
 	})
-	noErr(t, c.BulkUpdatePerformers(ctx, []int{p1.ID, p2.ID}, PerformerBulkUpdate{Favorite: &yes, Clear: []PerformerField{PerformerFieldCountry}}))
+	_ = must(c.BulkUpdatePerformers(ctx, []int{p1.ID, p2.ID}, PerformerBulkUpdate{Favorite: &yes, Clear: []PerformerField{PerformerFieldCountry}}))(t)
 	if got := must(c.GetPerformer(ctx, p1.ID))(t); !got.Favorite || got.Country != nil {
 		t.Errorf("bulk-updated performer = %+v", got)
 	}
@@ -286,7 +286,7 @@ func TestIntegrationBulkMergeAlias(t *testing.T) {
 		_ = c.DeleteStudio(context.Background(), s1.ID)
 		_ = c.DeleteStudio(context.Background(), s2.ID)
 	})
-	noErr(t, c.BulkUpdateStudios(ctx, []int{s1.ID}, StudioBulkUpdate{Organized: &yes, Clear: []StudioField{StudioFieldDetails}}))
+	_ = must(c.BulkUpdateStudios(ctx, []int{s1.ID}, StudioBulkUpdate{Organized: &yes, Clear: []StudioField{StudioFieldDetails}}))(t)
 	if got := must(c.GetStudio(ctx, s1.ID))(t); !got.Organized || got.Details != nil {
 		t.Errorf("bulk-updated studio = %+v", got)
 	}
@@ -645,6 +645,32 @@ func TestIntegrationTaxonomy(t *testing.T) {
 	}
 	app = must(c.CreateTagApplication(ctx, TagApplicationCreate{HostType: KindVideo, HostID: video, TagID: tag.ID}))(t)
 	noErr(t, c.DeleteTagApplication(ctx, app.ID))
+}
+
+func TestIntegrationAwkwardNames(t *testing.T) {
+	ctx := context.Background()
+	c := writeClient(t)
+	name := `cove-go-it A\B_100%\` + randHex(3) + `\`
+	tag := must(c.CreateTag(ctx, TagCreate{Name: name}))(t)
+	t.Cleanup(func() { _ = c.DeleteTag(context.Background(), tag.ID) })
+	studio := must(c.CreateStudio(ctx, StudioCreate{Name: name}))(t)
+	t.Cleanup(func() { _ = c.DeleteStudio(context.Background(), studio.ID) })
+	perf := must(c.CreatePerformer(ctx, PerformerCreate{Name: name}))(t)
+	t.Cleanup(func() { _ = c.DeletePerformer(context.Background(), perf.ID) })
+	group := must(c.CreateGroup(ctx, GroupCreate{Name: name}))(t)
+	t.Cleanup(func() { _ = c.DeleteGroup(context.Background(), group.ID) })
+	if x := must(c.FindTagByName(ctx, " "+name))(t); x.ID != tag.ID {
+		t.Errorf("tag %d, want %d", x.ID, tag.ID)
+	}
+	if x := must(c.FindStudioByName(ctx, name))(t); x.ID != studio.ID {
+		t.Errorf("studio %d, want %d", x.ID, studio.ID)
+	}
+	if x := must(c.FindPerformerByName(ctx, name))(t); x.ID != perf.ID {
+		t.Errorf("performer %d, want %d", x.ID, perf.ID)
+	}
+	if x := must(c.FindGroupByName(ctx, name))(t); x.ID != group.ID {
+		t.Errorf("group %d, want %d", x.ID, group.ID)
+	}
 }
 
 func TestIntegrationTokensAndSessions(t *testing.T) {

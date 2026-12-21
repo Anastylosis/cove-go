@@ -75,16 +75,16 @@ type MergeOptions struct {
 type MergeMetadata struct {
 	// Fields picks, per scalar, whose value survives: "source" or "target".
 	// Names: title, code, details, director, date, studioId, organized,
-	// productionDate, isVr.
+	// productionDate, isVr, captions, cover.
 	Fields       map[string]string `json:"fields,omitempty"`
 	TagIDs       []int             `json:"tagIds,omitzero"`
 	PerformerIDs []int             `json:"performerIds,omitzero"`
 	GalleryIDs   []int             `json:"galleryIds,omitzero"`
 	URLs         []string          `json:"urls,omitzero"`
 	RemoteIDs    []RemoteID        `json:"remoteIds,omitzero"`
-	// CustomFields sets the merged video's custom fields; nil keeps Cove's
-	// combination.
-	CustomFields map[string]any `json:"customFields,omitzero"`
+	// CustomFields picks, per custom field, whose value survives, as Fields;
+	// nil keeps Cove's combination.
+	CustomFields map[string]string `json:"customFields,omitzero"`
 }
 
 type mergeFiles struct {

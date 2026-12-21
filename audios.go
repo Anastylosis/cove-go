@@ -213,15 +213,15 @@ func (c *Client) ClearAudioFields(ctx context.Context, id int, fields ...AudioFi
 	return c.audioCall(ctx, http.MethodPut, itemPath(KindAudio, id), body)
 }
 
-// BulkUpdateAudios applies u to every audio in ids. An id that does not exist
-// is skipped.
-func (c *Client) BulkUpdateAudios(ctx context.Context, ids []int, u AudioBulkUpdate) error {
+// BulkUpdateAudios applies u to every audio in ids and returns how many
+// there were: an id that does not exist is skipped.
+func (c *Client) BulkUpdateAudios(ctx context.Context, ids []int, u AudioBulkUpdate) (int, error) {
 	if err := refuseBlank("Clear", map[string]*string{"code": u.Code, "details": u.Details, "date": u.Date}); err != nil {
-		return err
+		return 0, err
 	}
 	body, err := clearBody("audio (bulk)", audioClearable[1:], u.Clear)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	names := body["clearFields"].([]string)
 	for _, k := range u.ClearCustomFields {

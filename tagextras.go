@@ -46,7 +46,7 @@ type TagGraphLink struct {
 // [VideoFilter.Criteria]; nil for all), at most 5000, and the links among
 // them.
 func (c *Client) TagGraph(ctx context.Context, criteria map[string]any) (*TagGraph, error) {
-	body := map[string]any{}
+	body := map[string]any{"findFilter": map[string]int{"perPage": 5000}} // 25 without
 	if criteria != nil {
 		body["objectFilter"] = criteria
 	}

@@ -138,9 +138,18 @@ func TestIntegrationImages(t *testing.T) {
 
 	rec := must(c.CreateImage(ctx, ImageCreate{Title: name + " record", TagIDs: []int{tag.ID}, Code: "R"}))(t)
 	t.Cleanup(func() { _ = c.DeleteImage(context.Background(), rec.ID, MediaDeletion{}) })
-	noErr(t, c.BulkUpdateImages(ctx, []int{im.ID, rec.ID}, ImageBulkUpdate{Details: ptr("bulk"), TagIDs: []int{tag.ID}, TagMode: BulkRemove, Clear: []ImageField{ImageFieldCode}}))
+	_ = must(c.BulkUpdateImages(ctx, []int{im.ID, rec.ID}, ImageBulkUpdate{Details: ptr("bulk"), TagIDs: []int{tag.ID}, TagMode: BulkRemove, Clear: []ImageField{ImageFieldCode}}))(t)
 	if got := must(c.GetImage(ctx, rec.ID))(t); *got.Details != "bulk" || got.Code != nil || len(got.Tags) != 0 {
 		t.Errorf("bulk-updated image = %+v", got)
+	}
+	if n := must(c.BulkUpdateImages(ctx, []int{im.ID, 1 << 30}, ImageBulkUpdate{TagIDs: []int{tag.ID}}))(t); n != 1 {
+		t.Errorf("bulk update of one image and a missing one = %d", n)
+	}
+	if n := must(c.BulkUpdateImages(ctx, []int{im.ID}, ImageBulkUpdate{TagIDs: []int{}}))(t); n != 1 {
+		t.Errorf("bulk update = %d", n)
+	}
+	if got := must(c.GetImage(ctx, im.ID))(t); len(got.Tags) != 1 {
+		t.Errorf("tags after a bulk update with no mode = %+v, want them added to", got.Tags)
 	}
 	job, err := c.RescanImage(ctx, im.ID)
 	waitJob(t, c, job, err)
