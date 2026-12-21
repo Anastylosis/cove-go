@@ -153,7 +153,7 @@ func TestInputTypesCoverTheSpec(t *testing.T) {
 		{"FileHealthRunRequest", sentKeys[FileHealthOptions](t), nil},
 		{"FileHealthIssueFilter", sentKeys[FileHealthFilter](t), nil},
 		{"DownloaderStartRequestDto", sentKeys[Download](t), nil},
-		{"DownloaderBatchItemDto", sentKeys[BatchDownload](t), nil},
+		{"DownloaderBatchItemDto", sentKeys[BatchDownload](t), []string{"createEntityIfMissing"}},
 		{"DownloaderBatchFollowUpDto", sentKeys[DownloadFollowUp](t), nil},
 		{"ImportRequest", sentKeys[StashImport](t), nil},
 		{"UpdatesConfigDto", sentKeys[UpdateSettings](t), nil},

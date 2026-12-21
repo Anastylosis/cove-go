@@ -156,6 +156,16 @@ func twDownloads(t *testing.T, c *Client) {
 		t.Errorf("a batch of a duplicate = %+v", r)
 	}
 	noErr(t, c.DeleteImage(ctx, ims[0].ID, MediaDeletion{Files: true, Generated: true}))
+	r = must(c.StartDownloads(ctx, []BatchDownload{{URL: url, Entity: KindImage}}, DownloadFollowUp{}))(t)
+	if r.JobID == nil {
+		t.Fatalf("a batch of a new image = %+v", r)
+	}
+	waitJob(t, c, *r.JobID, nil)
+	ims, _, err = c.FindImages(ctx, ImageFilter{PathIncludes: "/scratch/"}, 1, 10)
+	if err != nil || len(ims) != 1 {
+		t.Fatalf("image downloaded in a batch = %+v, %v", ims, err)
+	}
+	noErr(t, c.DeleteImage(ctx, ims[0].ID, MediaDeletion{Files: true, Generated: true}))
 }
 
 func twCounts(t *testing.T, c *Client) {

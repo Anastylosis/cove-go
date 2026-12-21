@@ -239,12 +239,10 @@ type BatchDownload struct {
 	URL          string `json:"url"`
 	SourceURL    string `json:"sourceUrl,omitempty"`
 	Entity       Kind   `json:"entity"`
-	EntityID     int    `json:"entityId,omitempty"`
+	EntityID     int    `json:"entityId,omitempty"` // the item to add it to; 0: a new one
 	QualityID    string `json:"qualityId,omitempty"`
 	Label        string `json:"label,omitempty"`
 	Title        string `json:"title,omitempty"`
-	// CreateEntity makes the item before its file is fetched.
-	CreateEntity bool `json:"createEntityIfMissing,omitempty"`
 	DownloadMetadata
 	GalleryIDs []int `json:"galleryIds,omitempty"`
 	// Groups is sent under Cove's name for it.
@@ -269,6 +267,16 @@ type BatchDownloads struct {
 		Label  string `json:"label"`
 		Reason string `json:"reason"`
 	} `json:"issues"`
+}
+
+// MarshalJSON asks Cove to make the item for a new video, image or gallery:
+// without that it skips them, and only the job's text says so.
+func (b BatchDownload) MarshalJSON() ([]byte, error) {
+	type plain BatchDownload
+	return json.Marshal(struct {
+		plain
+		Create bool `json:"createEntityIfMissing,omitempty"`
+	}{plain(b), b.EntityID == 0 && (b.Entity == KindVideo || b.Entity == KindImage || b.Entity == KindGallery)})
 }
 
 // StartDownloads fetches many items in one background job, leaving out first
@@ -328,12 +336,14 @@ type RestoredDatabase struct {
 // server path from [Client.Backup]. Everything since is lost, but for the
 // backup Cove makes first. It runs inside the request. With Cove 1.9.0's own
 // Docker image it fails halfway and leaves the database empty: see
-// docs/usage.md#running-the-server before using it.
+// docs/usage.md#running-the-server before using it. The HTTP client's timeout
+// does not apply, and ctx must not end early: cut off halfway, the database
+// stays that way.
 func (c *Client) RestoreDatabase(ctx context.Context, path string) (*RestoredDatabase, error) {
 	if strings.TrimSpace(path) == "" {
 		return nil, errors.New("cove: a restore needs a backup's path")
 	}
-	return itemCall[RestoredDatabase](ctx, c, http.MethodPost, "/api/database/restore", map[string]string{"backupPath": path})
+	return itemCall[RestoredDatabase](context.WithValue(ctx, noTimeout{}, true), c, http.MethodPost, "/api/database/restore", map[string]string{"backupPath": path})
 }
 
 // RestoreConfig replaces Cove's configuration with a backup at path, a
@@ -371,9 +381,11 @@ type WipedDatabase struct {
 	Timestamp        string  `json:"timestamp"`
 }
 
-// WipeDatabase deletes the whole library, everything but the media files,
-// and Cove's configuration, after backing both up on the server. There is no
-// undo but [Client.RestoreDatabase] and [Client.RestoreConfig].
+// WipeDatabase deletes the whole library and Cove's saved configuration, after
+// backing both up on the server. Media files, accounts, roles, API tokens,
+// share links, custom field definitions and tag groups stay, and Cove goes on
+// with the configuration it has until it restarts or saves it again. There is
+// no undo but [Client.RestoreDatabase] and [Client.RestoreConfig].
 func (c *Client) WipeDatabase(ctx context.Context) (*WipedDatabase, error) {
 	return itemCall[WipedDatabase](ctx, c, http.MethodPost, "/api/database/wipe", nil)
 }

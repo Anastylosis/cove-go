@@ -2,8 +2,10 @@ package cove
 
 import (
 	"context"
+	"net/http"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestServerRequests(t *testing.T) {
@@ -97,14 +99,14 @@ func TestDownloaderRequests(t *testing.T) {
 	if j := must(c.StartDownload(ctx, Download{DownloaderID: "d/image", URL: "https://a.test/x.jpg", Entity: KindImage, DownloadMetadata: DownloadMetadata{Apply: true, CreateTags: ptr(false)}}))(t); j != "j-1" {
 		t.Errorf("StartDownload = %q", j)
 	}
-	b := must(c.StartDownloads(ctx, []BatchDownload{{URL: "https://a.test/y.jpg", Entity: KindImage, GalleryIDs: []int{4}}}, DownloadFollowUp{ScrapeVideos: true, Generate: &GenerateOptions{Phashes: true}}))(t)
+	b := must(c.StartDownloads(ctx, []BatchDownload{{URL: "https://a.test/y.jpg", Entity: KindImage, GalleryIDs: []int{4}}, {URL: "https://a.test/z.mp3", Entity: KindAudio}}, DownloadFollowUp{ScrapeVideos: true, AllowDuplicates: true}))(t)
 	if *b.JobID != "j-1" || b.Queued != 1 || b.Issues[0].Reason != "r" {
 		t.Errorf("StartDownloads = %+v", b)
 	}
 	wantReqs(t, *got, []reqCase{
 		{"POST", "/api/system/downloaders/preflight", `{"entity":"image","entityId":3,"url":"https://a.test/x.jpg"}`},
 		{"POST", "/api/system/downloaders/download", `{"downloaderId":"d/image","url":"https://a.test/x.jpg","entity":"image","autoApplyMetadata":true,"createMissingTags":false}`},
-		{"POST", "/api/system/downloaders/download-batch", ""},
+		{"POST", "/api/system/downloaders/download-batch", `{"followUp":{"scrapeVideos":true,"allowDuplicateDownloads":true},"items":[{"url":"https://a.test/y.jpg","entity":"image","galleryIds":[4],"createEntityIfMissing":true},{"url":"https://a.test/z.mp3","entity":"audio"}],"preflightBeforeQueue":true}`},
 	})
 	if second(c.StartDownload(ctx, Download{URL: "x"})) == nil || second(c.StartDownloads(ctx, nil, DownloadFollowUp{})) == nil {
 		t.Error("an empty download accepted")
@@ -166,4 +168,19 @@ func TestVideoListRequests(t *testing.T) {
 		t.Errorf("VideosWithGroups = %+v, %d, %v", es, total, err)
 	}
 	wantReqs(t, *gotP, []reqCase{{"GET", "/api/videos/with-compilations?direction=asc&galleryId=6&groupId=5&isVr=false&organized=true&page=1&perPage=1000&performerIds=4&q=a&rating=60&sort=created_at&studioId=1&tagIds=2%2C3&title=t", ""}})
+}
+
+// Cut off halfway, a restore leaves the database empty.
+func TestRestoreOutlastsTheClientTimeout(t *testing.T) {
+	srv := serve(t, func(w http.ResponseWriter, _ *http.Request) {
+		time.Sleep(150 * time.Millisecond)
+		_, _ = w.Write([]byte(`{"backupPath":"/b"}`))
+	})
+	c := NewClient(srv.baseURL, WithHTTPClient(&http.Client{Timeout: 30 * time.Millisecond}))
+	if _, err := c.RestoreDatabase(context.Background(), "/b"); err != nil {
+		t.Errorf("a slow restore = %v", err)
+	}
+	if err := c.Health(context.Background()); !IsRetryable(err) {
+		t.Errorf("a slow health check = %v, want the timeout", err)
+	}
 }

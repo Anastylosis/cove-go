@@ -371,10 +371,12 @@ func (c *Client) FixFileHealthIssues(ctx context.Context, fixID string, issueIDs
 }
 
 // FixAllFileHealthIssues applies a fix to every issue matching f, whose zero
-// value is all open ones. That is refused for [FixRemoveRecord], which would
-// delete every record with a problem: name a check, a code or an entity.
+// value is all open ones. For [FixRemoveRecord], which would then delete every
+// record with a problem, f must name a check, a code, a kind, an entity or a
+// text to look for.
 func (c *Client) FixAllFileHealthIssues(ctx context.Context, fixID string, f FileHealthFilter) (*FileHealthFixResult, error) {
-	if fixID == FixRemoveRecord && f == (FileHealthFilter{}) {
+	// Cove drops blank criteria.
+	if strings.EqualFold(strings.TrimSpace(fixID), FixRemoveRecord) && f.EntityID <= 0 && strings.TrimSpace(f.CheckID+f.Code+f.EntityKind+f.Query) == "" {
 		return nil, errors.New("cove: removing every record with an issue needs a filter")
 	}
 	return c.fixFileHealth(ctx, fixID, map[string]any{"all": true, "filter": f})

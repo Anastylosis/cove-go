@@ -65,6 +65,9 @@ func TestFileHealthRequests(t *testing.T) {
 		second(c.FixFileHealthIssues(ctx, FixReprobe)),
 		second(c.FixFileHealthIssues(ctx, "", 5)),
 		second(c.FixAllFileHealthIssues(ctx, FixRemoveRecord, FileHealthFilter{})),
+		second(c.FixAllFileHealthIssues(ctx, "Remove-Record", FileHealthFilter{})),
+		second(c.FixAllFileHealthIssues(ctx, FixRemoveRecord, FileHealthFilter{Status: IssueOpen, IncludeDisabled: true})),
+		second(c.FixAllFileHealthIssues(ctx, FixRemoveRecord, FileHealthFilter{CheckID: " ", Fixable: ptr(true)})),
 	} {
 		if err == nil {
 			t.Errorf("refusal %d accepted", i)
