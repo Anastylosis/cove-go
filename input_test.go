@@ -130,6 +130,10 @@ func TestInputTypesCoverTheSpec(t *testing.T) {
 		{"TextDocumentUpdateDto", sentKeys[TextUpdate](t), []string{"clearFields"}}, // ClearTextFields
 		{"BulkTextDocumentUpdateDto", sentKeys[TextBulkUpdate](t), []string{"ids"}}, // the ids argument
 		{"GalleryChapterUpdateDto", sentKeys[GalleryChapterUpdate](t), nil},
+		{"SegmentCreateDto", sentKeys[SegmentCreate](t), nil},
+		{"SegmentUpdateDto", sentKeys[segmentPut](t), nil},
+		{"SegmentSpanDerivedQueryDto", sentKeys[SpanQuery](t), nil},
+		{"SegmentSpanOperandDto", sentKeys[SpanOperand](t), nil},
 		{"VideoCutRequestDto", sentKeys[EncodeOptions](t), []string{"videos"}}, // the cuts argument
 		{"VideoCutItemDto", sentKeys[VideoCut](t), nil},
 		{"VideoConversionRequestDto", sentKeys[ConversionOptions](t), []string{"videoIds"}}, // the videoIDs argument

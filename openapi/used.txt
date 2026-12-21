@@ -481,6 +481,43 @@ schema TextDocumentFilter
 schema TextAggregate
 schema TextContentDto
 DELETE /api/texts/{id}
+POST /api/segments/find
+POST /api/segments/aggregate
+GET /api/segments/{id}
+POST /api/segments/bulk/remove-tag
+GET /api/segments/source-keys/distinct
+GET /api/segments/kinds/distinct
+POST /api/segments/spans/search
+POST /api/segments/spans/count
+GET /api/videos/{videoId}/segments
+POST /api/videos/{videoId}/segments
+GET /api/videos/{videoId}/segments/spans
+POST /api/videos/{videoId}/segments/spans/query
+GET /api/videos/{videoId}/spans/{spanKey}
+GET /api/videos/{videoId}/segments/{id}
+PUT /api/videos/{videoId}/segments/{id}
+DELETE /api/videos/{videoId}/segments/{id}
+schema SegmentDto
+schema SegmentRecordDto
+schema SegmentCreateDto
+schema SegmentUpdateDto
+schema SegmentFilter
+schema SegmentAggregate
+schema SegmentTagBulkRemoveRequest
+schema SegmentDistinctValueDto
+schema VideoResolvedSpansDto
+schema ResolvedSpan
+schema ResolvedSpanDetailDto
+schema ResolvedSpanIntervalDto
+schema ResolvedSpanListDto
+schema SegmentSpanQueryRequestDto
+schema SegmentSpanDerivedQueryDto
+schema SegmentSpanOperandDto
+schema SegmentSpanSearchRequestDto
+schema SegmentSpanSearchResponseDto
+schema SegmentSpanSearchResultItemDto
+schema SegmentSpanReferenceDto
+schema SegmentSpanCountResponseDto
 # Not wrapped, each with the reason: the operation duplicates one above, or
 # Cove has retired it. The request check rejects them.
 # = POST /api/videos/find
@@ -514,3 +551,5 @@ GET /api/galleries
 GET /api/audios
 # = POST /api/texts/find
 GET /api/texts
+# = POST /api/segments/find
+GET /api/segments

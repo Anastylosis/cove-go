@@ -158,8 +158,8 @@ func TestGroupItemRequests(t *testing.T) {
 	}
 
 	s, gotS := replier(t, 200, items)
-	_ = must(s.AddGroupSpans(ctx, 7, GroupSpan{VideoID: 4, StartSec: ptr(0.0), EndSec: ptr(2.5), Title: "S"}, GroupSpan{SpanKey: "k", ProfileID: 2, DerivedQuery: map[string]any{"operator": "and", "operands": []any{}}}))(t)
-	wantReq(t, *gotS, 0, "POST", "/api/groups/7/items/from-spans", `{"spans":[{"videoId":4,"startSec":0,"endSec":2.5,"title":"S"},{"spanKey":"k","profileId":2,"derivedQuery":{"operands":[],"operator":"and"}}]}`)
+	_ = must(s.AddGroupSpans(ctx, 7, GroupSpan{VideoID: 4, StartSec: ptr(0.0), EndSec: ptr(2.5), Title: "S"}, GroupSpan{SpanKey: "k", ProfileID: 2, DerivedQuery: &SpanQuery{Operator: SpanUnion, Operands: []SpanOperand{{Kind: "face"}}}}))(t)
+	wantReq(t, *gotS, 0, "POST", "/api/groups/7/items/from-spans", `{"spans":[{"videoId":4,"startSec":0,"endSec":2.5,"title":"S"},{"spanKey":"k","profileId":2,"derivedQuery":{"operator":"union","operands":[{"kind":"face"}]}}]}`)
 
 	m, gotM := replier(t, 200, `{"items":[{"groupItemId":3,"hostType":"video","hostId":4,"videoId":4,"src":"/api/stream/video/4?access_token=s","startSec":0,"posterPath":"/p?access_token=s","hasVideoTrack":true}]}`)
 	pm := must(m.GroupPlaybackManifest(ctx, 7))(t)

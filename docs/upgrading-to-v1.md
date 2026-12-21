@@ -189,6 +189,17 @@ cove.DuplicateResolution{GroupIDs: ids}
 cove.DuplicateResolution{GroupIDs: ids, KeepGenerated: true}
 ```
 
+### `GroupSpan.DerivedQuery` is a `SpanQuery`
+
+From v0.6.0 the query of a span to add is typed, as `QueryVideoSpans` takes it:
+
+```go
+// v0.5
+cove.GroupSpan{SpanKey: key, DerivedQuery: map[string]any{"operator": "union", "operands": ops}}
+// v0.6
+cove.GroupSpan{SpanKey: key, DerivedQuery: &cove.SpanQuery{Operator: cove.SpanUnion, Operands: ops}}
+```
+
 ### `Group.Kind` and `Group.AllowedHostTypes` are typed
 
 From v0.5.0, `Group.Kind` is a `GroupKind` (`GroupStatic`, `GroupDynamic`)

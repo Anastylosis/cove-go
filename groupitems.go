@@ -301,8 +301,9 @@ type GroupSpan struct {
 	EndSec    *float64 `json:"endSec,omitempty"`
 	Title     string   `json:"title,omitempty"`
 	ProfileID int      `json:"profileId,omitempty"`
-	// DerivedQuery is Cove's SegmentSpanDerivedQueryDto, as it is.
-	DerivedQuery map[string]any `json:"derivedQuery,omitempty"`
+	// DerivedQuery is the query the span comes from, when it is not a
+	// profile's.
+	DerivedQuery *SpanQuery `json:"derivedQuery,omitempty"`
 }
 
 // AddGroupSpans adds video ranges to a static group and returns the items.
