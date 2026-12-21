@@ -10,6 +10,10 @@ import (
 // fill sets every exported field, so that encoding shows every key a Go
 // input type can send.
 func fill(v reflect.Value) {
+	if v.Type() == reflect.TypeFor[json.RawMessage]() {
+		v.SetBytes([]byte("1"))
+		return
+	}
 	switch v.Kind() {
 	case reflect.Pointer:
 		v.Set(reflect.New(v.Type().Elem()))
@@ -113,7 +117,10 @@ func TestInputTypesCoverTheSpec(t *testing.T) {
 		{"GroupItemSpanInputDto", sentKeys[GroupSpan](t), nil},
 		{"GroupQueryUpdateDto", sentKeys[GroupQuery](t), nil},
 		{"AddSubGroupDto", sentKeys[SubGroupOptions](t), []string{"subGroupId"}}, // the subID argument
-		{"VideoCutRequestDto", sentKeys[EncodeOptions](t), []string{"videos"}},   // the cuts argument
+		{"ImageCreateDto", sentKeys[ImageCreate](t), nil},
+		{"ImageUpdateDto", sentKeys[ImageUpdate](t), []string{"clearFields"}},  // ClearImageFields
+		{"BulkImageUpdateDto", sentKeys[ImageBulkUpdate](t), []string{"ids"}},  // the ids argument
+		{"VideoCutRequestDto", sentKeys[EncodeOptions](t), []string{"videos"}}, // the cuts argument
 		{"VideoCutItemDto", sentKeys[VideoCut](t), nil},
 		{"VideoConversionRequestDto", sentKeys[ConversionOptions](t), []string{"videoIds"}}, // the videoIDs argument
 		{"ReviewVideoAlignment", sentKeys[AlignmentReview](t), nil},

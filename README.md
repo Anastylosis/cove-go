@@ -42,8 +42,8 @@ videos, err := c.FindAllVideos(ctx, cove.VideoFilter{PathIncludes: "/media/studi
 
 ## What it covers
 
-It wraps 277 of the 611 operations in Cove 1.9.0's OpenAPI document, and
-lists 12 more it leaves out on purpose (duplicates of a wrapped one, and one
+It wraps 294 of the 611 operations in Cove 1.9.0's OpenAPI document, and
+lists 13 more it leaves out on purpose (duplicates of a wrapped one, and one
 Cove has retired). A test keeps this count honest.
 
 - **Videos:** reading, filtering (typed fields and any criterion Cove has),

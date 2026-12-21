@@ -51,7 +51,8 @@ type VideoVR struct {
 	Inferred bool `json:"inferred,omitempty"`
 }
 
-// VideoGroupMember places a video in a group, at Index (0-based).
+// VideoGroupMember places a video, image, audio or text in a group, at Index
+// (0-based).
 type VideoGroupMember struct {
 	GroupID int `json:"groupId"`
 	Index   int `json:"videoIndex"`

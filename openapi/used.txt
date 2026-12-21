@@ -375,6 +375,33 @@ POST /api/galleries/{id}/image/back
 GET /api/galleries/{id}/image/back
 DELETE /api/galleries/{id}/image/back
 PUT /api/galleries/{id}/image/back/source
+POST /api/images
+POST /api/images/find
+POST /api/images/find-ids
+POST /api/images/aggregate
+GET /api/images/{id}
+PUT /api/images/{id}
+DELETE /api/images/{id}
+POST /api/images/from-file
+POST /api/images/{id}/rescan
+POST /api/images/{id}/like
+DELETE /api/images/{id}/like
+POST /api/images/{id}/like/historical
+GET /api/images/{id}/history
+DELETE /api/images/{id}/like/history
+POST /api/images/{id}/like/reset
+DELETE /api/images/bulk
+POST /api/images/bulk
+schema ImageDto
+schema ImageFileDto
+schema ImageCreateDto
+schema ImageUpdateDto
+schema BulkImageUpdateDto
+schema ImageFilter
+schema ImageIdsDto
+schema ImageAggregate
+schema VideoGroupInputDto
+schema FileBackedCreateDto
 # Called only by the integration tests, to clean up.
 DELETE /api/texts/{id}
 # Not wrapped, each with the reason: the operation duplicates one above, or
@@ -402,3 +429,5 @@ POST /api/jobs/scan
 POST /api/jobs/clean
 # always 410 Gone: replaced by the duplicate searches
 GET /api/videos/duplicates
+# = POST /api/images/find
+GET /api/images

@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-func TestImageRequests(t *testing.T) {
+func TestEntityImageRequests(t *testing.T) {
 	ctx := context.Background()
 	c, got := replier(t, 200, `{}`)
 	for _, k := range []Kind{KindTag, KindPerformer, KindStudio} {
