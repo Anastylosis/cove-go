@@ -1,6 +1,14 @@
 package cove
 
-import "time"
+import (
+	"context"
+	"errors"
+	"fmt"
+	"math"
+	"net/http"
+	"strings"
+	"time"
+)
 
 // Group is a Cove group: an ordered set of videos and other items, static
 // or, when Kind is "dynamic", filled by a saved query.
@@ -15,10 +23,10 @@ type Group struct {
 	Description          *string        `json:"description"`
 	URLs                 []string       `json:"urls"`
 	Tags                 []Tag          `json:"tags"`
-	Kind                 string         `json:"kind"` // static or dynamic
+	Kind                 GroupKind      `json:"kind"`
 	IsCompilation        bool           `json:"isCompilation"`
 	ShowInVideoLists     bool           `json:"showInVideoLists"`
-	AllowedHostTypes     []string       `json:"allowedHostTypes"`
+	AllowedHostTypes     []Kind         `json:"allowedHostTypes"`
 	SortOrder            int            `json:"sortOrder"`
 	QuerySourceKey       *string        `json:"querySourceKey"`
 	QueryJSON            *string        `json:"queryJson"`
@@ -51,3 +59,337 @@ func (g *Group) scrub() {
 	scrubImage(&g.FrontImagePath)
 	scrubImage(&g.BackImagePath)
 }
+
+// GroupKind says how a group gets its items.
+type GroupKind string
+
+// Group kinds.
+const (
+	GroupStatic  GroupKind = "static"  // items added by hand
+	GroupDynamic GroupKind = "dynamic" // items from a saved query
+)
+
+// GroupCreate is a new group. Empty fields are not sent.
+type GroupCreate struct {
+	Name         string         `json:"name"`
+	Aliases      string         `json:"aliases,omitempty"` // one string, as Cove stores it
+	Date         string         `json:"date,omitempty"`
+	StudioID     int            `json:"studioId,omitempty"`
+	Director     string         `json:"director,omitempty"`
+	Description  string         `json:"description,omitempty"`
+	Rating       int            `json:"rating,omitempty"` // 1 to 100; 0 is not sent
+	URLs         []string       `json:"urls,omitempty"`
+	TagIDs       []int          `json:"tagIds,omitempty"`
+	CustomFields map[string]any `json:"customFields,omitempty"`
+	// Kind is static unless set; a dynamic group takes its items from
+	// QuerySourceKey (see [Client.DynamicGroupSources]) and QueryJSON.
+	Kind             GroupKind `json:"kind,omitempty"`
+	QuerySourceKey   string    `json:"querySourceKey,omitempty"`
+	QueryJSON        string    `json:"queryJson,omitempty"`
+	ShowInVideoLists bool      `json:"showInVideoLists,omitempty"`
+	// AllowedHostTypes limits the kinds of item the group takes.
+	AllowedHostTypes []Kind `json:"allowedHostTypes,omitempty"`
+	SortOrder        int    `json:"sortOrder,omitempty"`
+}
+
+// GroupUpdate changes a group, by the rules of [VideoUpdate]: nil leaves a
+// field, a set list replaces it, blank strings are refused and clearing goes
+// through [Client.ClearGroupFields].
+type GroupUpdate struct {
+	Name        *string `json:"name,omitempty"`
+	Aliases     *string `json:"aliases,omitempty"`
+	Date        *string `json:"date,omitempty"`
+	StudioID    *int    `json:"studioId,omitempty"`
+	Director    *string `json:"director,omitempty"`
+	Description *string `json:"description,omitempty"`
+	// Rating is 1 to 100, the rating of the user behind the token or login.
+	Rating *int `json:"rating,omitempty"`
+	// Setting Kind to static drops the query.
+	Kind             *GroupKind `json:"kind,omitempty"`
+	QuerySourceKey   *string    `json:"querySourceKey,omitempty"`
+	QueryJSON        *string    `json:"queryJson,omitempty"`
+	ShowInVideoLists *bool      `json:"showInVideoLists,omitempty"`
+	SortOrder        *int       `json:"sortOrder,omitempty"`
+
+	URLs             []string       `json:"urls,omitzero"`
+	TagIDs           []int          `json:"tagIds,omitzero"`
+	AllowedHostTypes []Kind         `json:"allowedHostTypes,omitzero"`
+	CustomFields     map[string]any `json:"customFields,omitzero"`
+}
+
+// GroupField names a field [Client.ClearGroupFields] can empty.
+type GroupField string
+
+// Clearable group fields. All but aliases can be cleared in bulk too.
+const (
+	GroupFieldAliases     GroupField = "aliases"
+	GroupFieldDate        GroupField = "date"
+	GroupFieldStudio      GroupField = "studioId"
+	GroupFieldDirector    GroupField = "director"
+	GroupFieldDescription GroupField = "description"
+)
+
+// GroupBulkUpdate changes many groups at once, by the rules of
+// [TagBulkUpdate].
+type GroupBulkUpdate struct {
+	StudioID         *int         `json:"studioId,omitempty"`
+	Date             *string      `json:"date,omitempty"`
+	Director         *string      `json:"director,omitempty"`
+	Description      *string      `json:"description,omitempty"`
+	ShowInVideoLists *bool        `json:"showInVideoLists,omitempty"`
+	Rating           *int         `json:"rating,omitempty"` // 1 to 100, per user
+	TagIDs           []int        `json:"tagIds,omitzero"`
+	TagMode          BulkMode     `json:"tagMode,omitempty"`
+	Clear            []GroupField `json:"clearFields,omitempty"`
+}
+
+// GroupFilter picks groups for [Client.FindGroups]. The zero value matches
+// every group.
+type GroupFilter struct {
+	NameIncludes string    // a substring of the name, case-insensitively
+	Kind         GroupKind // static or dynamic
+	StudioIDs    []int     // from any of these studios
+	TagIDs       []int     // with any of these tags
+	// Criteria passes any of Cove's group criteria as they are, merged in
+	// last, as for [VideoFilter.Criteria].
+	Criteria map[string]any
+}
+
+func (f GroupFilter) object() (map[string]any, error) {
+	o := map[string]any{}
+	if f.NameIncludes != "" {
+		o["nameCriterion"] = stringCriterion{Value: f.NameIncludes, Modifier: "includes"}
+	}
+	if f.Kind != "" {
+		o["kindCriterion"] = stringCriterion{Value: string(f.Kind), Modifier: "equals"}
+	}
+	if len(f.StudioIDs) > 0 {
+		o["studiosCriterion"] = multiIDCriterion{Value: f.StudioIDs, Modifier: "includes"}
+	}
+	if len(f.TagIDs) > 0 {
+		o["tagsCriterion"] = multiIDCriterion{Value: f.TagIDs, Modifier: "includes"}
+	}
+	for k, v := range f.Criteria {
+		o[k] = v
+	}
+	return o, nil
+}
+
+// GetGroup returns one group by id; a missing id gives [ErrNotFound].
+func (c *Client) GetGroup(ctx context.Context, id int) (*Group, error) {
+	return c.groupCall(ctx, http.MethodGet, fmt.Sprintf("/api/groups/%d", id), nil)
+}
+
+// CreateGroup creates a group and returns it as saved.
+func (c *Client) CreateGroup(ctx context.Context, g GroupCreate) (*Group, error) {
+	if strings.TrimSpace(g.Name) == "" {
+		return nil, errors.New("cove: a group needs a name")
+	}
+	return c.groupCall(ctx, http.MethodPost, "/api/groups", g)
+}
+
+// UpdateGroup applies u and returns the group as Cove saved it.
+func (c *Client) UpdateGroup(ctx context.Context, id int, u GroupUpdate) (*Group, error) {
+	if err := refuseBlank("ClearGroupFields", map[string]*string{"name": u.Name, "aliases": u.Aliases,
+		"date": u.Date, "director": u.Director, "description": u.Description}); err != nil {
+		return nil, err
+	}
+	return c.groupCall(ctx, http.MethodPut, fmt.Sprintf("/api/groups/%d", id), u)
+}
+
+var groupClearable = []GroupField{GroupFieldAliases, GroupFieldDate, GroupFieldStudio, GroupFieldDirector, GroupFieldDescription}
+
+// ClearGroupFields empties the named fields in one request.
+func (c *Client) ClearGroupFields(ctx context.Context, id int, fields ...GroupField) (*Group, error) {
+	body, err := clearBody("group", groupClearable, fields)
+	if err != nil {
+		return nil, err
+	}
+	return c.groupCall(ctx, http.MethodPut, fmt.Sprintf("/api/groups/%d", id), body)
+}
+
+func (c *Client) groupCall(ctx context.Context, method, path string, body any) (*Group, error) {
+	var g Group
+	if err := c.do(ctx, method, path, body, &g); err != nil {
+		return nil, err
+	}
+	g.scrub()
+	return &g, nil
+}
+
+// DeleteGroup deletes a group, not its items' media. A built-in group gives
+// [ErrConflict].
+func (c *Client) DeleteGroup(ctx context.Context, id int) error {
+	return c.do(ctx, http.MethodDelete, fmt.Sprintf("/api/groups/%d", id), nil, nil)
+}
+
+// DeleteGroups deletes groups in a background job and returns its id.
+func (c *Client) DeleteGroups(ctx context.Context, ids ...int) (string, error) {
+	return c.bulkDelete(ctx, "groups", ids)
+}
+
+// BulkUpdateGroups applies u to every group in ids. An id that does not
+// exist is skipped.
+func (c *Client) BulkUpdateGroups(ctx context.Context, ids []int, u GroupBulkUpdate) error {
+	if _, err := clearBody("group", groupClearable[1:], u.Clear); err != nil {
+		return err
+	}
+	return c.bulkUpdate(ctx, "groups", ids, u)
+}
+
+// FindGroups returns one page of groups (1-based, at most [MaxPerPage]) plus
+// the total count, oldest first.
+func (c *Client) FindGroups(ctx context.Context, f GroupFilter, pageNum, perPage int) ([]Group, int, error) {
+	o, err := f.object()
+	if err != nil {
+		return nil, 0, err
+	}
+	if pageNum < 1 {
+		pageNum = 1
+	}
+	if perPage < 1 || perPage > MaxPerPage {
+		perPage = MaxPerPage
+	}
+	var p page[Group]
+	q := filteredQuery[map[string]any]{
+		FindFilter:   findFilter{Page: pageNum, PerPage: perPage, Sort: "created_at", Direction: "asc"},
+		ObjectFilter: o,
+	}
+	if err := c.do(ctx, http.MethodPost, "/api/groups/find", q, &p); err != nil {
+		return nil, 0, err
+	}
+	for i := range p.Items {
+		p.Items[i].scrub()
+	}
+	return p.Items, p.TotalCount, nil
+}
+
+// FindAllGroups returns every group matching f, oldest first.
+func (c *Client) FindAllGroups(ctx context.Context, f GroupFilter) ([]Group, error) {
+	var out []Group
+	for pageNum := 1; ; pageNum++ {
+		items, total, err := c.FindGroups(ctx, f, pageNum, MaxPerPage)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, items...)
+		if len(items) == 0 || len(out) >= total {
+			return out, nil
+		}
+	}
+}
+
+// FindGroupByName returns the group with exactly this name, ignoring case.
+// No match gives [ErrNotFound].
+func (c *Client) FindGroupByName(ctx context.Context, name string) (*Group, error) {
+	if strings.TrimSpace(name) == "" {
+		return nil, errors.New("cove: group lookup needs a name")
+	}
+	gs, err := c.FindAllGroups(ctx, GroupFilter{NameIncludes: name})
+	if err != nil {
+		return nil, fmt.Errorf("cove: find group %q: %w", name, err)
+	}
+	if g, ok := pickNamed(gs, name, func(g Group) []string { return []string{g.Name} }); ok {
+		return g, nil
+	}
+	return nil, ErrNotFound
+}
+
+// ReorderGroups gives the groups consecutive sort orders from start, in
+// the order listed.
+func (c *Client) ReorderGroups(ctx context.Context, start int, ids ...int) error {
+	if len(ids) == 0 {
+		return errors.New("cove: reordering needs groups")
+	}
+	return c.do(ctx, http.MethodPut, "/api/groups/reorder", map[string]any{"ids": ids, "startIndex": start}, nil)
+}
+
+// DynamicGroupSource is a query a dynamic group can take its items from.
+type DynamicGroupSource struct {
+	Key         string `json:"key"`
+	DisplayName string `json:"displayName"`
+}
+
+// DynamicGroupSources returns the queries dynamic groups can use.
+func (c *Client) DynamicGroupSources(ctx context.Context) ([]DynamicGroupSource, error) {
+	var out []DynamicGroupSource
+	return out, c.do(ctx, http.MethodGet, "/api/groups/dynamic-sources", nil, &out)
+}
+
+// GroupQuery is a dynamic group's query.
+type GroupQuery struct {
+	SourceKey string `json:"querySourceKey"`
+	JSON      string `json:"queryJson,omitempty"`
+	// CacheTTL is how long, in seconds, Cove keeps the resolved items.
+	CacheTTL *int `json:"cacheTtlSec,omitempty"`
+}
+
+// SetGroupQuery makes the group dynamic with this query.
+func (c *Client) SetGroupQuery(ctx context.Context, id int, q GroupQuery) error {
+	if strings.TrimSpace(q.SourceKey) == "" {
+		return errors.New("cove: a group query needs a source key")
+	}
+	return c.do(ctx, http.MethodPut, fmt.Sprintf("/api/groups/%d/query", id), q, nil)
+}
+
+// SnapshotGroup turns a dynamic group into a static one holding the items
+// its query resolves to now.
+func (c *Client) SnapshotGroup(ctx context.Context, id int) error {
+	return c.do(ctx, http.MethodPost, fmt.Sprintf("/api/groups/%d/snapshot", id), nil, nil)
+}
+
+// SubGroups returns the groups the group contains, in their order, each
+// with [Group.OrderIndexInParent].
+func (c *Client) SubGroups(ctx context.Context, id int) ([]Group, error) {
+	return c.groupList(ctx, fmt.Sprintf("/api/groups/%d/subgroups", id))
+}
+
+// ContainingGroups returns the groups that contain the group.
+func (c *Client) ContainingGroups(ctx context.Context, id int) ([]Group, error) {
+	return c.groupList(ctx, fmt.Sprintf("/api/groups/%d/containinggroups", id))
+}
+
+func (c *Client) groupList(ctx context.Context, path string) ([]Group, error) {
+	var out []Group
+	if err := c.do(ctx, http.MethodGet, path, nil, &out); err != nil {
+		return nil, err
+	}
+	for i := range out {
+		out[i].scrub()
+	}
+	return out, nil
+}
+
+// SubGroupOptions place a sub-group: at Position among the group's items
+// and sub-groups (nil appends), with an optional Description.
+type SubGroupOptions struct {
+	Position    *int   `json:"orderIndex,omitempty"`
+	Description string `json:"description,omitempty"`
+}
+
+// AddSubGroup puts subID in the group. A group already holding it gives
+// [ErrConflict]; Cove refuses a group in itself and a direct cycle.
+func (c *Client) AddSubGroup(ctx context.Context, id, subID int, o SubGroupOptions) error {
+	body, err := mergeJSON(o, map[string]int{"subGroupId": subID})
+	if err != nil {
+		return err
+	}
+	return c.do(ctx, http.MethodPost, fmt.Sprintf("/api/groups/%d/subgroups", id), body, nil)
+}
+
+// RemoveSubGroup takes subID out of the group.
+func (c *Client) RemoveSubGroup(ctx context.Context, id, subID int) error {
+	return c.do(ctx, http.MethodDelete, fmt.Sprintf("/api/groups/%d/subgroups/%d", id, subID), nil, nil)
+}
+
+// ReorderSubGroups puts the listed sub-groups in this order among the places
+// sub-groups hold; items stay where they are.
+func (c *Client) ReorderSubGroups(ctx context.Context, id int, subIDs ...int) error {
+	if len(subIDs) == 0 {
+		return errors.New("cove: reordering needs sub-groups")
+	}
+	return c.do(ctx, http.MethodPut, fmt.Sprintf("/api/groups/%d/subgroups/reorder", id), map[string]any{"subGroupIds": subIDs}, nil)
+}
+
+// appendIndex asks Cove to put a new item last: it clamps positions.
+const appendIndex = math.MaxInt32

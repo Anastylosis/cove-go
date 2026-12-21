@@ -876,6 +876,44 @@ extension still refers to a source. Adding an alias appends it on the
 server, so an alias another client adds at the same time is kept, which
 replacing the whole list through an update would not do.
 
+## Groups
+
+A group is an ordered set of items: whole videos, ranges of a video, and
+images, audio, texts, galleries, performers, studios, tags, faces or segments.
+A group can also hold other groups. A static group's items are added by
+hand; a dynamic group takes them from a query.
+
+```go
+g, err := c.CreateGroup(ctx, cove.GroupCreate{Name: "Trip", Date: "2026-03", TagIDs: []int{tagID}})
+it, err := c.AddGroupItem(ctx, g.ID, cove.GroupItemCreate{Kind: cove.GroupItemVideo, HostID: videoID})
+_, err = c.AddGroupItem(ctx, g.ID, cove.GroupItemCreate{
+    Kind: cove.GroupItemVideoRange, HostID: videoID, StartSec: &start, EndSec: &end, Title: "the best part",
+})
+err = c.AddSubGroup(ctx, g.ID, otherID, cove.SubGroupOptions{})
+items, err := c.GroupItems(ctx, g.ID)     // in order; FindGroupItems pages and searches
+manifest, err := c.GroupPlaybackManifest(ctx, g.ID) // sub-groups expanded
+```
+
+`GetGroup`, `FindGroups` (by name, kind, studios, tags or any `Criteria`),
+`FindAllGroups` and `FindGroupByName` read groups. `UpdateGroup`,
+`ClearGroupFields`, `BulkUpdateGroups`, `DeleteGroup` and `DeleteGroups` follow
+the rules of the other entities. Items and sub-groups share one sequence:
+`GroupItemCreate.Position` and `SubGroupOptions.Position` are places in it, and
+nil appends. `ReorderGroupContents` orders items and sub-groups together,
+`ReorderGroupItems` and `ReorderSubGroups` one kind at a time, and
+`ReorderGroups` the groups themselves.
+
+Cove replaces an item whole when it is changed, so `UpdateGroupItem` reads the
+item first and sends it back with your changes; `ClearGroupItemFields` empties
+its title or notes. `RemoveGroupHosts` removes every item holding given
+videos, images or other entities. `AddGroupSpans` adds video ranges, by times
+or from a segment span.
+
+`SetGroupQuery` makes a group dynamic, with a source from
+`DynamicGroupSources`; `SnapshotGroup` turns it back into a static group
+holding what the query finds now. Cove refuses item changes in a dynamic group
+(400).
+
 ## Custom fields, tag groups and tag applications
 
 ```go

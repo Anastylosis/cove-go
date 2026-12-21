@@ -262,6 +262,52 @@ schema EntityResearchQueuedDto
 schema MatchSignalDto
 schema MatchSourceErrorDto
 schema MatchServerRecordDto
+GET /api/groups/{id}
+POST /api/groups
+PUT /api/groups/{id}
+DELETE /api/groups/{id}
+POST /api/groups/find
+POST /api/groups/bulk
+DELETE /api/groups/bulk
+PUT /api/groups/reorder
+GET /api/groups/dynamic-sources
+PUT /api/groups/{id}/query
+POST /api/groups/{id}/snapshot
+GET /api/groups/{id}/subgroups
+POST /api/groups/{id}/subgroups
+GET /api/groups/{id}/containinggroups
+DELETE /api/groups/{id}/subgroups/{subGroupId}
+PUT /api/groups/{id}/subgroups/reorder
+GET /api/groups/{groupId}/items
+POST /api/groups/{groupId}/items
+GET /api/groups/{groupId}/items/page
+PUT /api/groups/{groupId}/items/{id}
+DELETE /api/groups/{groupId}/items/{id}
+POST /api/groups/{groupId}/items/remove-hosts
+PUT /api/groups/{groupId}/items/reorder
+PUT /api/groups/{groupId}/contents/reorder
+POST /api/groups/{groupId}/items/from-spans
+GET /api/groups/{groupId}/playback-manifest
+schema GroupDto
+schema GroupCreateDto
+schema GroupUpdateDto
+schema BulkGroupUpdateDto
+schema GroupFilter
+schema GroupItemDto
+schema GroupItemCreateDto
+schema GroupItemUpdateDto
+schema GroupItemsRemoveHostsDto
+schema GroupItemsReorderDto
+schema GroupContentsReorderDto
+schema GroupContentRefDto
+schema GroupItemsFromSpansDto
+schema GroupItemSpanInputDto
+schema GroupPlaybackManifestDto
+schema GroupPlaybackManifestItemDto
+schema DynamicGroupSourceDto
+schema GroupQueryUpdateDto
+schema AddSubGroupDto
+schema ReorderSubGroupsDto
 # Called only by the integration tests, to clean up.
 DELETE /api/texts/{id}
 # Not wrapped, each with the reason: the operation duplicates one above, or
@@ -274,6 +320,8 @@ GET /api/tags
 GET /api/performers
 # = POST /api/studios/find
 GET /api/studios
+# = POST /api/groups/find
+GET /api/groups
 # = POST /api/performers/{id}/scrape with a URL
 POST /api/performers/{id}/scrape-url
 # = PUT /api/engagement/{hostType}/{hostId}/rating (ClearRating for DELETE)

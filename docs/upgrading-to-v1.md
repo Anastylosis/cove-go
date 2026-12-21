@@ -181,3 +181,17 @@ cove.DuplicateResolution{GroupIDs: ids}
 // v0.5: keep previews, sprites and the rest
 cove.DuplicateResolution{GroupIDs: ids, KeepGenerated: true}
 ```
+
+### `Group.Kind` and `Group.AllowedHostTypes` are typed
+
+From v0.5.0, `Group.Kind` is a `GroupKind` (`GroupStatic`, `GroupDynamic`)
+and `Group.AllowedHostTypes` a `[]Kind`, as the new group calls take them.
+Comparisons with string constants still compile; a string variable needs
+converting:
+
+```go
+// v0.4
+if g.Kind == kindName { … }
+// v0.5
+if g.Kind == cove.GroupKind(kindName) { … }
+```

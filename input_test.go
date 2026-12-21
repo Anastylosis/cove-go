@@ -105,6 +105,14 @@ func TestInputTypesCoverTheSpec(t *testing.T) {
 		{"MetadataServerPerformerImportRequestDto", sentKeys[PerformerImport](t), nil},
 		{"MetadataServerStudioImportRequestDto", sentKeys[StudioImport](t), nil},
 		{"MetadataServerTagImportRequestDto", sentKeys[TagImport](t), nil},
+		{"GroupCreateDto", sentKeys[GroupCreate](t), nil},
+		{"GroupUpdateDto", sentKeys[GroupUpdate](t), []string{"clearFields"}},                               // ClearGroupFields
+		{"BulkGroupUpdateDto", sentKeys[GroupBulkUpdate](t), []string{"ids"}},                               // the ids argument
+		{"GroupItemCreateDto", sentKeys[GroupItemCreate](t), []string{"orderIndex", "videoId", "hostType"}}, // Position; Cove reads hostId and the kind
+		{"GroupItemUpdateDto", sentKeys[groupItemPut](t), nil},
+		{"GroupItemSpanInputDto", sentKeys[GroupSpan](t), nil},
+		{"GroupQueryUpdateDto", sentKeys[GroupQuery](t), nil},
+		{"AddSubGroupDto", sentKeys[SubGroupOptions](t), []string{"subGroupId"}}, // the subID argument
 		{"MetadataServerTagBatchTagRequestDto", sentKeys[MetadataServerBatch](t), nil},
 		{"MetadataServerPerformerBatchTagRequestDto", sentKeys[MetadataServerBatch](t), nil},
 		{"MetadataServerStudioBatchTagRequestDto", sentKeys[MetadataServerBatch](t), []string{"createParentStudios"}}, // the skipParents argument

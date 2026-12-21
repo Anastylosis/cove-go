@@ -149,6 +149,13 @@ re-checks them.
   `/api/engagement/video/{id}/rating`.
 - `DELETE /api/videos/{id}/play` takes back the latest play and clears
   `lastPlayedAt`, even when an earlier play remains.
+- Groups: a group's items and sub-groups share one sequence of places;
+  positions past the end are clamped, so a large one appends. `PUT
+  /api/groups/{groupId}/items/{id}` replaces the item whole: a missing title
+  or notes clears it. Item writes on a dynamic group answer 400 until it is
+  snapshotted. Adding a group as a sub-group of itself, or of a group it
+  contains (one level), answers 400; adding it twice, 409. Built-in groups
+  (Save for Later, Watch History, Continue Watching) cannot be deleted (409).
 - Metadata-server batch matching (`POST /api/<kind>/metadata-server/batch-tag`)
   accepts an endpoint Cove is not configured for and fails in the job.
 - A performer scrape that finds nothing, including one with no scraper for
