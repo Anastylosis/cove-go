@@ -459,7 +459,27 @@ schema AudioUpdateDto
 schema BulkAudioUpdateDto
 schema AudioFilter
 schema AudioAggregate
-# Called only by the integration tests, to clean up.
+GET /api/texts/{id}/history
+POST /api/texts/{id}/like
+DELETE /api/texts/{id}/like
+POST /api/texts/{id}/like/historical
+DELETE /api/texts/{id}/like/history
+POST /api/texts/{id}/like/reset
+POST /api/texts
+POST /api/texts/aggregate
+GET /api/texts/{id}
+PUT /api/texts/{id}
+GET /api/texts/{id}/content
+POST /api/texts/from-file
+POST /api/texts/{id}/rescan
+POST /api/texts/bulk
+DELETE /api/texts/bulk
+schema TextDocumentCreateDto
+schema TextDocumentUpdateDto
+schema BulkTextDocumentUpdateDto
+schema TextDocumentFilter
+schema TextAggregate
+schema TextContentDto
 DELETE /api/texts/{id}
 # Not wrapped, each with the reason: the operation duplicates one above, or
 # Cove has retired it. The request check rejects them.
@@ -492,3 +512,5 @@ GET /api/images
 GET /api/galleries
 # = POST /api/audios/find
 GET /api/audios
+# = POST /api/texts/find
+GET /api/texts

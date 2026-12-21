@@ -7,8 +7,6 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
-	"fmt"
-	"net/http"
 	"os"
 	"path/filepath"
 	"slices"
@@ -71,7 +69,7 @@ func (s *scratch) forget() {
 	}
 	ts, _ := s.c.FindTextsByPath(ctx, s.box+"/")
 	for _, tx := range ts {
-		_ = s.c.do(ctx, http.MethodDelete, fmt.Sprintf("/api/texts/%d", tx.ID), nil, nil)
+		_ = s.c.DeleteText(ctx, tx.ID, MediaDeletion{})
 	}
 }
 

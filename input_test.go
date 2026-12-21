@@ -126,6 +126,9 @@ func TestInputTypesCoverTheSpec(t *testing.T) {
 		{"AudioCreateDto", sentKeys[AudioCreate](t), nil},
 		{"AudioUpdateDto", sentKeys[AudioUpdate](t), []string{"clearFields"}},                // ClearAudioFields
 		{"BulkAudioUpdateDto", sentKeys[AudioBulkUpdate](t), []string{"ids", "clearFields"}}, // the ids argument; Clear and ClearCustomFields
+		{"TextDocumentCreateDto", sentKeys[TextCreate](t), nil},
+		{"TextDocumentUpdateDto", sentKeys[TextUpdate](t), []string{"clearFields"}}, // ClearTextFields
+		{"BulkTextDocumentUpdateDto", sentKeys[TextBulkUpdate](t), []string{"ids"}}, // the ids argument
 		{"GalleryChapterUpdateDto", sentKeys[GalleryChapterUpdate](t), nil},
 		{"VideoCutRequestDto", sentKeys[EncodeOptions](t), []string{"videos"}}, // the cuts argument
 		{"VideoCutItemDto", sentKeys[VideoCut](t), nil},
