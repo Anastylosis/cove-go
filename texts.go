@@ -11,7 +11,7 @@ import (
 
 // Text is a text item: a document, or a sidecar such as a .srt that a library
 // scan found next to a video. One from a list has TagIDs but no Tags, groups
-// or custom fields; [Client.GetText] fills them.
+// or custom fields; one from [Client.GetText] has those but no TagIDs.
 type Text struct {
 	ID           int            `json:"id"`
 	Title        *string        `json:"title"`
@@ -83,7 +83,8 @@ type TextUpdate struct {
 	PerformerIDs []int    `json:"performerIds,omitzero"`
 	// Groups places the text in groups; the JSON name is Cove's.
 	Groups []VideoGroupMember `json:"groupIds,omitzero"`
-	// CustomFields writes the named custom fields and leaves the others.
+	// CustomFields replaces all the custom fields: Cove deletes the values of
+	// those it does not name.
 	CustomFields map[string]any `json:"customFields,omitzero"`
 }
 

@@ -39,7 +39,8 @@ func (c *Client) uploadImage(ctx context.Context, path string, image io.Reader, 
 
 // DeleteEntityImage removes an uploaded image; a video falls back to its
 // generated cover. For most kinds Cove answers 404, so [ErrNotFound], both for
-// a missing entity and for one with no uploaded image.
+// a missing entity and for one with no uploaded image. For a gallery it is
+// [Client.ResetGalleryCover]: it forgets a chosen cover too.
 func (c *Client) DeleteEntityImage(ctx context.Context, kind Kind, id int) error {
 	return c.do(ctx, http.MethodDelete, imagePath(kind, id), nil, nil)
 }

@@ -220,8 +220,9 @@ A list that is set replaces the video's list, and an empty one empties it:
 remove some without replacing the rest, use the calls under
 [adding and removing](#adding-and-removing-tags-and-performers), which merge
 on the server. `RemoteIDs` has no such call: read `Video.RemoteIDs`, change
-the list, write it back. `CustomFields` writes the fields it names and keeps
-the others.
+the list, write it back. **`CustomFields` replaces all of the entity's custom fields**:
+Cove deletes the values of those the map does not name. To change one, take the
+map from a fresh `Get`, change it and send it whole.
 
 `Rating` is 0 to 100. `ClipStartSec` and `ClipEndSec` only apply to a
 sub-video, a clip Cove cut from another video; on any other video Cove
@@ -972,8 +973,14 @@ err = c.DeleteImage(ctx, im.ID, cove.MediaDeletion{Files: true}) // the file too
 [writing videos](#writing-videos): nil leaves a field, a set list replaces it, a
 blank string is refused. Filters take any other criterion Cove has through
 `Criteria`, as for [videos](#any-criterion). An item from a list has only
-`TagIDs` (a gallery has its `Tags`), and an audio or text from a list also lacks
-its groups and custom fields; the `Get` calls fill them.
+`TagIDs`, and one from a `Get` only `Tags`. An audio or text from a list also lacks
+its groups and custom fields, and a gallery its `URLs`, `VideoIDs`, `FolderPath` and
+`Files`. **Read an item with its `Get` before writing a list back**, or you replace the
+list with a part of it.
+
+Setting `Groups` puts an image, audio or text first in each of those groups and
+drops its notes there: Cove ignores `Index` for them. Use
+[the group calls](#groups) to place one.
 
 - **Images:** `FindImageIDs` returns every matching id in one request.
 - **Audios:** `AudioTotals` adds up the length too.
@@ -1079,7 +1086,9 @@ fields, err := c.CustomFields(ctx, cove.KindPerformer) // "" for all
 ```
 
 A custom field is defined once, then set on entities through their updates'
-`CustomFields`, which write the keys they name and keep the others. Types
+`CustomFields`, which replace the entity's whole set (values not named are
+deleted). `BulkUpdatePerformers` and `BulkUpdateAudios` with `CustomFieldMode`
+`BulkAdd` keep the others. Types
 are `text`, `longText`, `number`, `boolean`, `date`, `timestamp`, `url`,
 `enum`, `json`, `duration`, `percent`, or an entity kind for a reference.
 `UpdateCustomField` changes a definition; Cove refuses a new type while
@@ -1150,8 +1159,8 @@ err = c.ResetActivity(ctx, cove.KindVideo, videoID)      // plays and watching; 
 ```
 
 Plays are for videos, activity resets for videos and audios; likes and
-history for videos, images, audios and texts. A gallery's likes are its images'
-(`GalleryLikes`). Taking back the latest play also clears the
+history for videos, images, audios and texts. `GalleryLikes` adds up those
+of a gallery's images and videos. Taking back the latest play also clears the
 last-played time, even if an earlier play remains. `ResetAllActivity`
 clears the user's watching on everything (ratings, likes and favorites
 stay). `RecordInteraction` and `Interactions` write and read the finer
@@ -1201,7 +1210,13 @@ role, err := c.CreateRole(ctx, "Reviewer", "", "videos.read", "tags.read")  // k
 
 `Users`, `GetUser`, `UpdateUser`, `SetUserPassword`, `UnlockUser` and
 `DeleteUser` manage accounts; `Roles`, `UpdateRole` and `DeleteRole` roles. Cove
-refuses to disable or delete the owner and to delete a built-in role. Someone
+refuses to disable or delete the owner and to delete a built-in role.
+
+**Cove 1.9.0 answers these refusals with a 500 that does not say why**, and the same
+goes for a missing id, a name in use, a short password and an unknown role or
+permission; its log has the reason. So check first (`Users`, `Roles`,
+`Permissions`) instead of relying on `ErrNotFound` or `ErrConflict`. `CreateUser`
+with an unknown role fails *and* leaves the account behind, without roles. Someone
 invited uses `InviteInfo` and `RedeemInvite`.
 
 A content rule narrows what a role reaches (`CreateContentRule`, with the
@@ -1236,7 +1251,8 @@ res, err := c.FixFileHealthIssues(ctx, cove.FixReprobe, issues[0].ID)
 same content; `IgnoreFileHealthIssue` sets an issue aside. **A fix that fails is not
 an error:** the issue is in neither `Applied` nor `Skipped`, and its `LastFix` says
 why. `FixRemoveRecord` deletes records from the library;
-`FixAllFileHealthIssues` refuses it without a filter.
+`FixAllFileHealthIssues` refuses it unless the filter names a check, a code, a
+kind, an entity or a text.
 
 ### Running the server
 
@@ -1252,8 +1268,11 @@ why. `FixRemoveRecord` deletes records from the library;
   `RevertUpdate` handle Cove's own updates. A container cannot update itself.
 
 **These cannot be taken back:** `RestoreDatabase` and `RestoreConfig` replace what is
-there, and `WipeDatabase` deletes the whole library and the configuration. Cove
-backs up first, on the server. `WipeEngagement` deletes, with no backup, what
+there, and `WipeDatabase` deletes the whole library. Cove backs up first, on the
+server. A wipe keeps accounts, roles, tokens, share links, custom field definitions
+and tag groups, and Cove goes on with its configuration until it restarts. A
+restore must not be cut off: it is sent without the client's timeout, so give it a
+context that will not be cancelled. `WipeEngagement` deletes, with no backup, what
 Cove collected about the user (plays, watch time, visits); ratings, likes and
 favorites stay. `Shutdown` stops the server, and `MigrateDatabase` upgrades the
 database when `Status.MigrationRequired`.

@@ -111,10 +111,12 @@ type GroupUpdate struct {
 	ShowInVideoLists *bool      `json:"showInVideoLists,omitempty"`
 	SortOrder        *int       `json:"sortOrder,omitempty"`
 
-	URLs             []string       `json:"urls,omitzero"`
-	TagIDs           []int          `json:"tagIds,omitzero"`
-	AllowedHostTypes []Kind         `json:"allowedHostTypes,omitzero"`
-	CustomFields     map[string]any `json:"customFields,omitzero"`
+	URLs             []string `json:"urls,omitzero"`
+	TagIDs           []int    `json:"tagIds,omitzero"`
+	AllowedHostTypes []Kind   `json:"allowedHostTypes,omitzero"`
+	// CustomFields replaces all the custom fields: Cove deletes the values of
+	// those it does not name.
+	CustomFields map[string]any `json:"customFields,omitzero"`
 }
 
 // GroupField names a field [Client.ClearGroupFields] can empty.

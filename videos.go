@@ -11,7 +11,7 @@ import (
 )
 
 // Video is a Cove video. One from a list has TagIDs but no Tags and no
-// fingerprints; [Client.GetVideo] fills both.
+// fingerprints; one from [Client.GetVideo] has both but no TagIDs.
 type Video struct {
 	ID            int            `json:"id"`
 	Title         *string        `json:"title"`

@@ -86,10 +86,12 @@ type TagUpdate struct {
 	MinOccurrenceSec     *float64 `json:"minOccurrenceSec,omitempty"`
 	MinOccurrencePercent *float64 `json:"minOccurrencePercent,omitempty"`
 
-	Aliases      []string       `json:"aliases,omitzero"`
-	ParentIDs    []int          `json:"parentIds,omitzero"`
-	ChildIDs     []int          `json:"childIds,omitzero"`
-	RemoteIDs    []RemoteID     `json:"remoteIds,omitzero"`
+	Aliases   []string   `json:"aliases,omitzero"`
+	ParentIDs []int      `json:"parentIds,omitzero"`
+	ChildIDs  []int      `json:"childIds,omitzero"`
+	RemoteIDs []RemoteID `json:"remoteIds,omitzero"`
+	// CustomFields replaces all the custom fields: Cove deletes the values of
+	// those it does not name.
 	CustomFields map[string]any `json:"customFields,omitzero"`
 }
 

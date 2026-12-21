@@ -200,6 +200,24 @@ cove.GroupSpan{SpanKey: key, DerivedQuery: map[string]any{"operator": "union", "
 cove.GroupSpan{SpanKey: key, DerivedQuery: &cove.SpanQuery{Operator: cove.SpanUnion, Operands: ops}}
 ```
 
+### `CustomFields` in an update replaces them all
+
+**Behaviour, and not new:** the docs up to v0.5 said an update kept the custom fields
+it did not name. Cove 1.9.0 deletes their values. If you send only the
+fields you change, read the entity first and send the whole map.
+
+### `Me.User.UIPreferences` is a `UIPreferences`
+
+From v0.6.0 the web UI's preferences are a map, as `SetUIPreferences` takes them,
+instead of raw JSON:
+
+```go
+// v0.5
+err = json.Unmarshal(me.User.UIPreferences, &prefs)
+// v0.6
+prefs := me.User.UIPreferences
+```
+
 ### `Group.Kind` and `Group.AllowedHostTypes` are typed
 
 From v0.5.0, `Group.Kind` is a `GroupKind` (`GroupStatic`, `GroupDynamic`)

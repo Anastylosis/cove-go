@@ -38,7 +38,8 @@ type VideoUpdate struct {
 	GalleryIDs   []int              `json:"galleryIds,omitzero"`
 	Groups       []VideoGroupMember `json:"groups,omitzero"`
 	RemoteIDs    []RemoteID         `json:"remoteIds,omitzero"`
-	// CustomFields writes the named custom fields and leaves the others.
+	// CustomFields replaces all the custom fields: Cove deletes the values of
+	// those it does not name.
 	CustomFields map[string]any `json:"customFields,omitzero"`
 }
 
@@ -51,8 +52,8 @@ type VideoVR struct {
 	Inferred bool `json:"inferred,omitempty"`
 }
 
-// VideoGroupMember places a video, image, audio or text in a group, at Index
-// (0-based).
+// VideoGroupMember places an item in a group. Index (0-based) works for videos
+// only: Cove puts an image, audio or text first, and drops its notes there.
 type VideoGroupMember struct {
 	GroupID int `json:"groupId"`
 	Index   int `json:"videoIndex"`

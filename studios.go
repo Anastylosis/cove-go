@@ -68,10 +68,12 @@ type StudioUpdate struct {
 	// login; Cove has no way to unset it here.
 	Rating *int `json:"rating,omitempty"`
 
-	URLs         []string       `json:"urls,omitzero"`
-	Aliases      []string       `json:"aliases,omitzero"`
-	TagIDs       []int          `json:"tagIds,omitzero"`
-	RemoteIDs    []RemoteID     `json:"remoteIds,omitzero"`
+	URLs      []string   `json:"urls,omitzero"`
+	Aliases   []string   `json:"aliases,omitzero"`
+	TagIDs    []int      `json:"tagIds,omitzero"`
+	RemoteIDs []RemoteID `json:"remoteIds,omitzero"`
+	// CustomFields replaces all the custom fields: Cove deletes the values of
+	// those it does not name.
 	CustomFields map[string]any `json:"customFields,omitzero"`
 }
 

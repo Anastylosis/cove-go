@@ -203,3 +203,18 @@ re-checks them.
 - Errors also come as `{"error"}` and as problem details whose `detail` says why.
 - Downloads go to `_downloads` in the first library folder, so a read-only one
   fails the job.
+- Changing users, roles and content rules: a missing id, a duplicate name, a
+  short password, an unknown role or permission and a protected account all throw
+  uncaught exceptions, so 500 with an empty body. `POST /api/users` saves the
+  account before it looks up the roles. A missing studio or tag on a new image or
+  gallery is a 500 too; a malformed date is a 400 validation problem.
+- `customFields` on any create or update replaces the entity's whole set; an empty
+  map, or one with only unknown keys, deletes it. Only the bulk updates with a
+  `customFieldMode` merge.
+- `groupIds` on images, audios and texts ignores `videoIndex` and re-adds the item
+  at the front of each group. Gallery lists leave out URLs, video ids, folder and
+  files. `DELETE /api/galleries/{id}/image` clears a chosen cover as well.
+- `POST /api/system/downloaders/download-batch` skips a new video, image or gallery
+  without `createEntityIfMissing`, and the job still completes.
+- `PUT /api/content-rules/{id}` stores a blank `scopeValue` as it is, which is not
+  JSON: 500. The create turns it into `{}`.

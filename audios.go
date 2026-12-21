@@ -7,7 +7,8 @@ import (
 )
 
 // Audio is an audio item: a song, a recording, a podcast. One from a list has
-// TagIDs but no Tags, groups or custom fields; [Client.GetAudio] fills them.
+// TagIDs but no Tags, groups or custom fields; one from [Client.GetAudio] has
+// those but no TagIDs.
 type Audio struct {
 	ID             int            `json:"id"`
 	Title          *string        `json:"title"`
@@ -93,7 +94,8 @@ type AudioUpdate struct {
 	PerformerIDs []int    `json:"performerIds,omitzero"`
 	// Groups places the audio in groups; the JSON name is Cove's.
 	Groups []VideoGroupMember `json:"groupIds,omitzero"`
-	// CustomFields writes the named custom fields and leaves the others.
+	// CustomFields replaces all the custom fields: Cove deletes the values of
+	// those it does not name.
 	CustomFields map[string]any `json:"customFields,omitzero"`
 }
 

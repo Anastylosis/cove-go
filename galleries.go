@@ -10,7 +10,8 @@ import (
 )
 
 // Gallery is a set of images: a folder or archive a scan found, or one made
-// by hand.
+// by hand. One from a list lacks URLs, VideoIDs, FolderPath and Files;
+// [Client.GetGallery] fills them.
 type Gallery struct {
 	ID    int     `json:"id"`
 	Title *string `json:"title"`
@@ -88,7 +89,8 @@ type GalleryUpdate struct {
 	TagIDs       []int    `json:"tagIds,omitzero"`
 	PerformerIDs []int    `json:"performerIds,omitzero"`
 	VideoIDs     []int    `json:"videoIds,omitzero"`
-	// CustomFields writes the named custom fields and leaves the others.
+	// CustomFields replaces all the custom fields: Cove deletes the values of
+	// those it does not name.
 	CustomFields map[string]any `json:"customFields,omitzero"`
 }
 
@@ -233,7 +235,8 @@ func (c *Client) galleryCall(ctx context.Context, method, path string, body any)
 	return out, nil
 }
 
-// GalleryLikes returns how many likes the user gave the gallery's images.
+// GalleryLikes returns how many likes the user gave the gallery's images and
+// videos.
 func (c *Client) GalleryLikes(ctx context.Context, id int) (int, error) {
 	var n int
 	return n, c.do(ctx, http.MethodGet, itemPath(KindGallery, id)+"/like-count", nil, &n)

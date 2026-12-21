@@ -6,8 +6,8 @@ import (
 	"time"
 )
 
-// Image is an image in the library. One from a list has TagIDs but no Tags;
-// [Client.GetImage] fills both.
+// Image is an image in the library. One from a list has TagIDs but no Tags,
+// one from [Client.GetImage] Tags but no TagIDs.
 type Image struct {
 	ID           int            `json:"id"`
 	Title        *string        `json:"title"`
@@ -81,7 +81,8 @@ type ImageUpdate struct {
 	GalleryIDs   []int    `json:"galleryIds,omitzero"`
 	// Groups places the image in groups; the JSON name is Cove's.
 	Groups []VideoGroupMember `json:"groupIds,omitzero"`
-	// CustomFields writes the named custom fields and leaves the others.
+	// CustomFields replaces all the custom fields: Cove deletes the values of
+	// those it does not name.
 	CustomFields map[string]any `json:"customFields,omitzero"`
 }
 

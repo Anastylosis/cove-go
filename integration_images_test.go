@@ -77,6 +77,21 @@ func waitJob(t *testing.T, c *Client, id string, err error) {
 	}
 }
 
+// itCustomFields checks what docs/usage.md warns of: an update replaces them all.
+func itCustomFields(t *testing.T, c *Client, imageID int) {
+	t.Helper()
+	ctx := context.Background()
+	a, b := "ita"+randHex(3), "itb"+randHex(3)
+	for _, k := range []string{a, b} {
+		f := must(c.CreateCustomField(ctx, CustomFieldCreate{Key: k, Label: k, Type: "text", EntityTypes: []string{"image"}}))(t)
+		t.Cleanup(func() { _ = c.DeleteCustomField(context.Background(), f.ID) })
+	}
+	_ = must(c.UpdateImage(ctx, imageID, ImageUpdate{CustomFields: map[string]any{a: "1", b: "2"}}))(t)
+	if got := must(c.UpdateImage(ctx, imageID, ImageUpdate{CustomFields: map[string]any{a: "3"}}))(t).CustomFields; got[a] != "3" || len(got) != 1 {
+		t.Errorf("custom fields after naming one = %v", got)
+	}
+}
+
 func TestIntegrationImages(t *testing.T) {
 	ctx := context.Background()
 	s := newScratch(t)
@@ -114,6 +129,7 @@ func TestIntegrationImages(t *testing.T) {
 	if tot := must(c.ImageTotals(ctx, f))(t); tot.Count != 1 || tot.FileSize != im.Files[0].Size {
 		t.Errorf("ImageTotals = %+v", tot)
 	}
+	itCustomFields(t, c, im.ID)
 	cl := must(c.ClearImageFields(ctx, im.ID, imageClearable...))(t)
 	if cl.Title != nil || cl.Code != nil || cl.Details != nil || cl.Photographer != nil || cl.Date != nil || cl.StudioID != nil {
 		t.Errorf("cleared image = %+v", cl)
