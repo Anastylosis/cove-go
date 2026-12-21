@@ -330,6 +330,26 @@ schema ReviewVideoAlignment
 schema AlignmentAnchor
 schema VideoSetPrimaryFileDto
 schema VideoTimedDependencyRef
+GET /api/savedfilters
+POST /api/savedfilters
+GET /api/savedfilters/{id}
+PUT /api/savedfilters/{id}
+DELETE /api/savedfilters/{id}
+GET /api/scrape-attempts
+POST /api/scrape-attempts
+GET /api/scrape-attempts/{id}
+POST /api/scrape-attempts/resolve-relations
+POST /api/scrape-attempts/{id}/apply
+schema SavedFilterDto
+schema SavedFilterCreateDto
+schema SavedFilterUpdateDto
+schema ScrapeAttemptDto
+schema CreateScrapeAttemptDto
+schema ResolveScrapeRelationsRequestDto
+schema ResolveScrapeRelationsResultDto
+schema ScrapeRelationMatchDto
+schema ApplyVideoScrapeAttemptDto
+schema ScrapeCollectionItemSelectionDto
 # Called only by the integration tests, to clean up.
 DELETE /api/texts/{id}
 # Not wrapped, each with the reason: the operation duplicates one above, or

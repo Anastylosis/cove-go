@@ -155,6 +155,11 @@ re-checks them.
   `copy`/`hevc`, container `source`/`mp4`, effort `highHardware`) that a
   missing key keeps. Alignment responses are undocumented anonymous objects;
   the client's types follow `VideoAlignmentsController`.
+- Saved filters are per user and store their filters as jsonb: the text
+  comes back re-spaced. Scrape attempts (`/api/scrape-attempts`) take
+  video, audio, text, image, gallery and group only (400 otherwise); one for
+  a scraper Cove does not have is kept as `NoMatch`. Applying one with no
+  result throws an uncaught `InvalidOperationException`: 500.
 - Groups: a group's items and sub-groups share one sequence of places;
   positions past the end are clamped, so a large one appends. `PUT
   /api/groups/{groupId}/items/{id}` replaces the item whole: a missing title

@@ -669,6 +669,32 @@ scraper folder included) whose URL patterns match, and fetches the page
 itself.
 
 
+### Scrape attempts
+
+A scrape attempt scrapes one video, audio, text, image, gallery or group with
+a scraper and keeps the result, to look at before writing it:
+
+```go
+a, err := c.CreateScrapeAttempt(ctx, cove.ScrapeAttemptCreate{
+    ScraperID: id, EntityType: cove.KindVideo, EntityID: videoID, URL: pageURL, // or Name, or Fragment
+})
+if a.Status == "Success" {
+    // a.ResultJSON, and for a name search a.CandidateResultsJSON
+    a, err = c.ApplyScrapeAttempt(ctx, a.ID, cove.ScrapeAttemptApply{ReplaceFields: []string{"title"}})
+}
+list, err := c.ScrapeAttempts(ctx, cove.KindVideo, videoID, 10)
+rel, err := c.ResolveScrapeRelations(ctx, performerNames, tagNames, studioNames)
+```
+
+An attempt is kept whatever happens: `Status` is `Success`, `NoMatch` (also
+for a scraper Cove does not have) or `Failure`. The zero `ScrapeAttemptApply`
+fills empty fields, merges tags, performers and URLs, replaces the studio, and
+creates what the library lacks; `CollectionModes` (`merge`, `replace`,
+`skip`), `ReplaceFields`, the `Skip…` switches and the selections change
+that. Applying an attempt without a result is a 500 from Cove.
+`ResolveScrapeRelations` says which scraped names the library already has,
+by name or alias.
+
 ### Scrapers by hand
 
 ```go
@@ -999,6 +1025,18 @@ there (`SourceKey`, `"user"` by default), a model and confidence, and the
 part of the media it covers. An entity's tags are its applications, so
 creating one tags the entity. `RemoveTagFromEntity` removes the tag
 whatever put it there; `DeleteTagApplication` removes one application.
+
+## Saved filters
+
+```go
+f, err := c.CreateSavedFilter(ctx, cove.SavedFilterCreate{Mode: "videos", Name: "To sort", ObjectFilter: filterJSON})
+fs, err := c.SavedFilters(ctx, "videos") // "" for every list
+```
+
+Saved filters belong to the user behind the token or login; another user's
+are `ErrNotFound`. The filters are JSON text as Cove's interface writes them,
+and come back re-spaced. A name the user already has for the list is
+`ErrConflict`.
 
 ## Ratings, favorites, plays and likes
 

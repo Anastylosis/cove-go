@@ -42,7 +42,7 @@ videos, err := c.FindAllVideos(ctx, cove.VideoFilter{PathIncludes: "/media/studi
 
 ## What it covers
 
-It wraps 242 of the 611 operations in Cove 1.9.0's OpenAPI document, and
+It wraps 252 of the 611 operations in Cove 1.9.0's OpenAPI document, and
 lists 12 more it leaves out on purpose (duplicates of a wrapped one, and one
 Cove has retired). A test keeps this count honest.
 
@@ -62,7 +62,9 @@ Cove has retired). A test keeps this count honest.
   finding; items (videos, ranges of a video and any other kind), sub-groups
   and their order; dynamic groups' queries and snapshots; playback manifests.
 - **Ratings, favorites, plays, likes and history**, per user.
-- **Custom fields, tag groups and tag applications.**
+- **Custom fields, tag groups and tag applications;** saved filters.
+- **Scrape attempts:** scraping a video, audio, text, image, gallery or group
+  with a scraper, keeping the result to review, and applying it.
 - **Files and duplicates:** moves, deletes, fingerprints, sidecar texts,
   browsing the server's disk; duplicate searches with keeper rules and
   resolution.
