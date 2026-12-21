@@ -366,7 +366,9 @@ func (c *Client) SubmitVideoFingerprints(ctx context.Context, id int, endpoint s
 }
 
 // MetadataServerBatch picks the entities a batch match runs over: IDs, or
-// every entity matching Criteria with All set.
+// every entity matching Criteria with All set. Cove ignores a criterion it does
+// not know, so a misspelt one runs over the whole library: count what the same
+// criteria find first.
 type MetadataServerBatch struct {
 	Endpoint string         `json:"endpoint"`
 	IDs      []int          `json:"ids,omitempty"`

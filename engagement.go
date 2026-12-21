@@ -64,7 +64,8 @@ func (c *Client) Engagement(ctx context.Context, kind Kind, id int) (*Engagement
 	return &e, nil
 }
 
-// Engagements returns the user's activity on many entities of one kind.
+// Engagements returns the user's activity on many entities of one kind, once
+// per id, in no given order: match by HostID. A missing entity has a zero one.
 func (c *Client) Engagements(ctx context.Context, kind Kind, ids ...int) ([]Engagement, error) {
 	if len(ids) == 0 {
 		return nil, errors.New("cove: engagements need ids")
@@ -163,7 +164,7 @@ func (c *Client) Interactions(ctx context.Context, hostType string, hostID, limi
 
 // ResetAllActivity removes the user's watch history on every entity: plays,
 // sessions and what Cove derived from them. Ratings, likes and favorites
-// stay. It returns how many records went.
+// stay. It returns how many entities it reset.
 func (c *Client) ResetAllActivity(ctx context.Context) (int, error) {
 	var out struct {
 		Reset int `json:"reset"`

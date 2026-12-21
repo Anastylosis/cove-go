@@ -89,12 +89,24 @@ func (c *Client) UpdateFileHealthSettings(ctx context.Context, checks ...FileHea
 	return out.Checks, err
 }
 
+// Options of the unreadable-media check, for [FileHealthOptions].
+const (
+	// HealthProbeMode is "openIssuesOnly" unless set to [HealthProbeAll].
+	HealthProbeMode = "probeMode"
+	HealthProbeAll  = "full"
+	// HealthReprobeUnchanged, "true", reads again the files read before.
+	HealthReprobeUnchanged = "reprobeUnchanged"
+	// HealthProbeKinds is a list such as "video,audio,image".
+	HealthProbeKinds = "probeKinds"
+)
+
 // FileHealthOptions narrow a run; the zero value runs every enabled check
-// over the whole library.
+// over the whole library. **It does not look for new unreadable media**, only
+// again at the known: that takes [HealthProbeMode] set to [HealthProbeAll].
 type FileHealthOptions struct {
 	CheckIDs []string          `json:"checkIds,omitempty"`
 	Paths    []string          `json:"includePaths,omitempty"` // server folders
-	Options  map[string]string `json:"options,omitempty"`      // the checks' own
+	Options  map[string]string `json:"options,omitempty"`      // see the Health… constants
 }
 
 // FileHealthRun is one run of the checks. Status is "pending", "running",
@@ -365,7 +377,8 @@ func (c *Client) RelinkFileHealthIssue(ctx context.Context, issueID int64, newPa
 }
 
 // FixFileHealthIssues applies a fix, such as [FixReprobe], to the listed
-// issues. [FixRemoveRecord] deletes their records from the library.
+// issues. [FixRemoveRecord] deletes their records from the library, those of
+// ignored issues too.
 func (c *Client) FixFileHealthIssues(ctx context.Context, fixID string, issueIDs ...int64) (*FileHealthFixResult, error) {
 	if len(issueIDs) == 0 {
 		return nil, errors.New("cove: a fix needs issues")
@@ -376,7 +389,8 @@ func (c *Client) FixFileHealthIssues(ctx context.Context, fixID string, issueIDs
 // FixAllFileHealthIssues applies a fix to every issue matching f, whose zero
 // value is all open ones. For [FixRemoveRecord], which would then delete every
 // record with a problem, f must name a check, a code, a kind, an entity or a
-// text to look for.
+// text to look for. One call takes at most 50,000 issues: repeat it until nothing
+// is applied or queued.
 func (c *Client) FixAllFileHealthIssues(ctx context.Context, fixID string, f FileHealthFilter) (*FileHealthFixResult, error) {
 	// Cove drops blank criteria.
 	if strings.EqualFold(strings.TrimSpace(fixID), FixRemoveRecord) && f.EntityID <= 0 && strings.TrimSpace(f.CheckID+f.Code+f.EntityKind+f.Query) == "" {

@@ -42,9 +42,10 @@ func (c *Client) MoveFiles(ctx context.Context, fileIDs []int, destinationDir st
 	return r, nil
 }
 
-// DeleteFiles removes files from their videos and from disk, and returns how
+// DeleteFiles removes files from their items and from disk, and returns how
 // many went ([ErrIncomplete] if fewer than asked). A video's primary or only
-// file gives [ErrConflict].
+// file gives [ErrConflict]; the only file of an image, audio, text or gallery
+// is deleted and leaves the item without one.
 func (c *Client) DeleteFiles(ctx context.Context, fileIDs []int) (int, error) {
 	if len(fileIDs) == 0 {
 		return 0, errors.New("cove: delete needs at least one file id")

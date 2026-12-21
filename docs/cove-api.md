@@ -95,7 +95,8 @@ re-checks them.
   `matchType` silently means `fingerprint`.
 - Jobs: starts answer `{jobId}` (200 or 202); a phash job with nothing to do
   still returns an id. `GET /api/jobs/{id}` has `status`, `progress`, `subTask`
-  and `error`, and works after the job finishes.
+  and `error`, for a queued or running job and the last 100 finished; one that was
+  running when the server stopped is gone.
 - `POST /api/database/backup` is synchronous and writes a `pg_dump` SQL file
   on the server; there is no download.
 - A directory scan imports `.srt` files as text items; a video rescan attaches

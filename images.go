@@ -124,7 +124,7 @@ type ImageBulkUpdate struct {
 // image.
 type ImageFilter struct {
 	PathIncludes  string // a substring of a file's path, case-insensitively
-	TitleIncludes string // a substring of the title, case-insensitively
+	TitleIncludes string // a substring of the title, or of the file name without one
 	StudioIDs     []int  // from any of these studios
 	PerformerIDs  []int  // with any of these performers
 	TagIDs        []int  // with any of these tags
@@ -158,8 +158,8 @@ func (c *Client) FindAllImages(ctx context.Context, f ImageFilter) ([]Image, err
 	})
 }
 
-// ImageTotals counts the images matching f and adds up their file sizes,
-// without listing them.
+// ImageTotals counts the images matching f and adds up the size of the largest
+// file of each, without listing them.
 func (c *Client) ImageTotals(ctx context.Context, f ImageFilter) (*Totals, error) {
 	return c.totals(ctx, KindImage, f.object())
 }
@@ -183,7 +183,9 @@ func (c *Client) CreateImage(ctx context.Context, n ImageCreate) (*Image, error)
 
 // CreateImageFromFile imports the file at path, as Cove sees it, at once,
 // without a scan, and returns its image. A path Cove cannot see is a 400
-// [*HTTPError].
+// [*HTTPError]; one outside the library is imported all the same. A file Cove
+// already has gives the image it had, with nothing to tell so: look it up first
+// if you may delete what you import.
 func (c *Client) CreateImageFromFile(ctx context.Context, path string) (*Image, error) {
 	return itemFromFile[Image](ctx, c, KindImage, path)
 }

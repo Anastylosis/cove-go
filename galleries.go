@@ -129,7 +129,7 @@ type GalleryBulkUpdate struct {
 // GalleryFilter narrows [Client.FindGalleries]. The zero value matches every
 // gallery.
 type GalleryFilter struct {
-	PathIncludes  string // a substring of a file's path, case-insensitively
+	PathIncludes  string // a substring of a file's or its folder's path
 	TitleIncludes string // a substring of the title, case-insensitively
 	StudioIDs     []int  // from any of these studios
 	PerformerIDs  []int  // with any of these performers

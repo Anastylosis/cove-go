@@ -123,7 +123,8 @@ func (c *Client) CreateSegment(ctx context.Context, videoID int, s SegmentCreate
 
 // UpdateSegment applies u and returns the segment as saved. Cove replaces a
 // segment whole, so this reads it first: a change made by someone else in
-// between is lost.
+// between is lost. Cove may then note a payload as edited by the user even if u
+// leaves it.
 func (c *Client) UpdateSegment(ctx context.Context, videoID, id int, u SegmentUpdate) (*Segment, error) {
 	if err := refuseBlank("ClearSegmentFields", map[string]*string{"title": u.Title, "kind": u.Kind,
 		"sourceKey": u.SourceKey, "sourceRunId": u.SourceRunID, "colorHint": u.ColorHint}); err != nil {

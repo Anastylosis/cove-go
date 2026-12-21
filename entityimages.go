@@ -45,8 +45,10 @@ func (c *Client) DeleteEntityImage(ctx context.Context, kind Kind, id int) error
 	return c.do(ctx, http.MethodDelete, imagePath(kind, id), nil, nil)
 }
 
-// EntityImage downloads the entity's image with its content type, at most maxSize
-// pixels on its long side when positive. None gives [ErrNotFound].
+// EntityImage downloads the entity's image with its content type, at most
+// maxSize pixels on its long side when positive. None gives [ErrNotFound]. A
+// video without an upload shows its generated cover and a group its first item:
+// Video.ImagePath and Group.FrontImagePath tell whether there is an upload.
 func (c *Client) EntityImage(ctx context.Context, kind Kind, id, maxSize int) ([]byte, string, error) {
 	return c.downloadImage(ctx, imagePath(kind, id), maxSize)
 }
@@ -70,8 +72,9 @@ type ImageSource struct {
 }
 
 // SetEntityImageFrom makes an image already in the library the entity's image
-// (performers, studios, tags, groups and galleries), without uploading it. A
-// gallery only takes images it holds.
+// (performers, studios, tags, groups and galleries), without uploading it. As
+// with an upload, Cove deletes the one uploaded before for good. A gallery
+// takes only images it holds, or the cover of any video.
 func (c *Client) SetEntityImageFrom(ctx context.Context, kind Kind, id int, src ImageSource) error {
 	return c.imageFrom(ctx, imagePath(kind, id), src)
 }
@@ -102,13 +105,15 @@ func (c *Client) BackImage(ctx context.Context, kind Kind, id, maxSize int) ([]b
 }
 
 // SetGalleryBackImageFrom makes any image already in the library the
-// gallery's back image. Cove has no such call for groups.
+// gallery's back image, deleting the one before for good. Cove has no such
+// call for groups.
 func (c *Client) SetGalleryBackImageFrom(ctx context.Context, id int, src ImageSource) error {
 	return c.imageFrom(ctx, backImagePath(KindGallery, id), src)
 }
 
 // SetSegmentImageFromFrame makes a frame of its video the segment's image,
-// at atSec of the video, kept within the segment (its start when nil).
+// at atSec of the video, kept within the segment (its start when nil), and
+// deletes the one before for good.
 func (c *Client) SetSegmentImageFromFrame(ctx context.Context, id int, atSec *float64) error {
 	return c.do(ctx, http.MethodPost, imagePath(KindSegment, id)+"/from-frame", map[string]*float64{"atSeconds": atSec}, nil)
 }

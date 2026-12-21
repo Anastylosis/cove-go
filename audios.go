@@ -186,7 +186,9 @@ func (c *Client) CreateAudio(ctx context.Context, n AudioCreate) (*Audio, error)
 
 // CreateAudioFromFile imports the file at path, as Cove sees it, at once,
 // without a scan, and returns its audio. A path Cove cannot see is a 400
-// [*HTTPError].
+// [*HTTPError]; one outside the library is imported all the same. A file Cove
+// already has gives the audio it had, with nothing to tell so: look it up first
+// if you may delete what you import.
 func (c *Client) CreateAudioFromFile(ctx context.Context, path string) (*Audio, error) {
 	out, err := itemFromFile[Audio](ctx, c, KindAudio, path)
 	if err != nil {

@@ -87,8 +87,11 @@ func (c *Client) DeleteTagApplication(ctx context.Context, id int) error {
 	return c.do(ctx, http.MethodDelete, fmt.Sprintf("/api/tagapplications/%d", id), nil, nil)
 }
 
-// RemoveTagFromEntity removes every application of the tag on the entity,
-// whatever its source. Nothing to remove gives [ErrNotFound].
+// RemoveTagFromEntity removes the applications of the tag on the entity as a
+// whole, whatever their source. It does not take off a tag set by an update, for
+// which there are the updates and [Client.RemoveVideoTags], nor an application
+// on a segment, face or performer of it. Nothing to remove gives
+// [ErrNotFound].
 func (c *Client) RemoveTagFromEntity(ctx context.Context, kind Kind, hostID, tagID int) error {
 	return c.do(ctx, http.MethodDelete, fmt.Sprintf("/api/tagapplications/host/%s/%d/tag/%d", kind, hostID, tagID), nil, nil)
 }

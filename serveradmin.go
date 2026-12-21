@@ -281,7 +281,8 @@ func (b BatchDownload) MarshalJSON() ([]byte, error) {
 }
 
 // StartDownloads fetches many items in one background job, leaving out first
-// the ones the library has.
+// the ones the library has. The job completes even when downloads fail:
+// [Job.SubTask] counts them.
 func (c *Client) StartDownloads(ctx context.Context, items []BatchDownload, then DownloadFollowUp) (*BatchDownloads, error) {
 	if len(items) == 0 {
 		return nil, errors.New("cove: no downloads to start")
@@ -384,8 +385,10 @@ type WipedDatabase struct {
 
 // WipeDatabase deletes the whole library and Cove's saved configuration, after
 // backing both up on the server. Media files, accounts, roles, API tokens,
-// share links, custom field definitions and tag groups stay, and Cove goes on
-// with the configuration it has until it restarts or saves it again. There is
+// share links, ratings, favorites, custom field definitions and tag groups
+// stay, and Cove goes on with the configuration it has until it restarts or
+// saves it again. Ids start again at 1, so **old share links and ratings then
+// apply to whatever gets their ids**: revoke the links first. There is
 // no undo but [Client.RestoreDatabase] and [Client.RestoreConfig].
 func (c *Client) WipeDatabase(ctx context.Context) (*WipedDatabase, error) {
 	return itemCall[WipedDatabase](ctx, c, http.MethodPost, "/api/database/wipe", nil)
@@ -461,7 +464,11 @@ func (s StashImport) MarshalJSON() ([]byte, error) {
 }
 
 // StartStashImport imports a Stash library in a background job and returns
-// its id. One already going gives [ErrConflict].
+// its id. Do it once, before Cove scans the same media, and back up first: each
+// scene makes a new video, which has no file when Cove already has it. The
+// import also adds Stash's library folders and metadata servers, with their
+// keys, to Cove's configuration. While one runs, the same database gives its job
+// and another one [ErrConflict].
 func (c *Client) StartStashImport(ctx context.Context, s StashImport) (string, error) {
 	if strings.TrimSpace(s.DBPath) == "" {
 		return "", errors.New("cove: a Stash import needs the database's path")
@@ -469,8 +476,9 @@ func (c *Client) StartStashImport(ctx context.Context, s StashImport) (string, e
 	return c.startJob(ctx, "/api/stash-migration/import", s)
 }
 
-// StashImportResult returns what a finished import brought in; one unknown
-// or not finished gives [ErrNotFound].
+// StashImportResult returns how many of each the import took from Stash, those
+// it matched to one in the library included. Cove remembers the last 20 until
+// it restarts; any other gives [ErrNotFound].
 func (c *Client) StashImportResult(ctx context.Context, jobID string) (*StashLibrary, error) {
 	return itemCall[StashLibrary](ctx, c, http.MethodGet, "/api/stash-migration/import/"+url.PathEscape(jobID), nil)
 }
@@ -478,10 +486,10 @@ func (c *Client) StashImportResult(ctx context.Context, jobID string) (*StashLib
 // UpdateSettings are how Cove looks for its own updates.
 type UpdateSettings struct {
 	CheckEnabled       bool   `json:"checkEnabled"`
-	Channel            string `json:"channel"` // "auto", "stable", …
-	CheckIntervalHours int    `json:"checkIntervalHours"`
+	Channel            string `json:"channel"`            // auto, stable, prerelease or nightly
+	CheckIntervalHours int    `json:"checkIntervalHours"` // 1 to 168
 	ShowBanner         bool   `json:"showBanner"`
-	AutoUpdate         string `json:"autoUpdate"`       // "off", …
+	AutoUpdate         string `json:"autoUpdate"`       // off, safe or all
 	AutoUpdateWindow   string `json:"autoUpdateWindow"` // "03:00-05:00"
 }
 
@@ -540,8 +548,14 @@ func (c *Client) CheckForUpdate(ctx context.Context) (*UpdateStatus, error) {
 }
 
 // SaveUpdateSettings replaces the update settings; start from
-// [UpdateStatus.Settings].
+// [UpdateStatus.Settings]. A value Cove would replace with its default without
+// a word is refused.
 func (c *Client) SaveUpdateSettings(ctx context.Context, s UpdateSettings) (*UpdateStatus, error) {
+	if !slices.Contains([]string{"auto", "stable", "prerelease", "nightly"}, s.Channel) ||
+		!slices.Contains([]string{"off", "safe", "all"}, s.AutoUpdate) ||
+		s.CheckIntervalHours < 1 || s.CheckIntervalHours > 168 || s.AutoUpdateWindow == "" {
+		return nil, fmt.Errorf("cove: update settings %+v: a channel, interval, mode or window Cove does not take", s)
+	}
 	return itemCall[UpdateStatus](ctx, c, http.MethodPut, "/api/updates/settings", s)
 }
 
@@ -551,10 +565,12 @@ type UpdateAction struct {
 	Message string  `json:"message"`
 }
 
-// ApplyUpdate installs version (empty: the one on offer) and restarts Cove
-// into it, after a backup. force interrupts running jobs, which otherwise give
-// [ErrConflict]. An install that cannot update itself, such as a container,
-// answers 400.
+// ApplyUpdate installs the version on offer and restarts Cove into it, after a
+// backup. version, when set, must still be the one on offer
+// ([UpdateStatus.Latest]). [ErrConflict] means that it is not, that nothing is on
+// offer, that an update is under way, or that jobs are running, which force
+// interrupts. An install that cannot update itself, such as a container, answers
+// 400.
 func (c *Client) ApplyUpdate(ctx context.Context, version string, force bool) (*UpdateAction, error) {
 	body := map[string]any{"force": force}
 	if version != "" {

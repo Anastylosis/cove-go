@@ -66,8 +66,8 @@ type VideoTotals struct {
 	FileSize    int64   `json:"fileSize"` // bytes
 }
 
-// VideoTotals counts the videos matching f and adds up their length and
-// size, without listing them.
+// VideoTotals counts the videos matching f and adds up the longest and the
+// largest file of each, without listing them.
 func (c *Client) VideoTotals(ctx context.Context, f VideoFilter) (*VideoTotals, error) {
 	var out VideoTotals
 	q := filteredQuery[videoObjectFilter]{FindFilter: findFilter{Page: 1, PerPage: 1, Sort: "created_at", Direction: "asc"}, ObjectFilter: f.object()}

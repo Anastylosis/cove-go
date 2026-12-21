@@ -645,6 +645,28 @@ func TestIntegrationTaxonomy(t *testing.T) {
 	}
 	app = must(c.CreateTagApplication(ctx, TagApplicationCreate{HostType: KindVideo, HostID: video, TagID: tag.ID}))(t)
 	noErr(t, c.DeleteTagApplication(ctx, app.ID))
+
+	// A tag set by an update is a link, which this leaves.
+	noErr(t, c.AddVideoTags(ctx, video, tag.ID))
+	_ = c.RemoveTagFromEntity(ctx, KindVideo, video, tag.ID)
+	if v := must(c.GetVideo(ctx, video))(t); !slices.ContainsFunc(v.Tags, func(x Tag) bool { return x.ID == tag.ID }) {
+		t.Error("RemoveTagFromEntity took off a tag set by an update")
+	}
+	noErr(t, c.RemoveVideoTags(ctx, video, tag.ID))
+}
+
+func TestIntegrationDeletingAVideoDeletesItsClips(t *testing.T) {
+	ctx := context.Background()
+	s := newScratch(t)
+	c := s.c
+	host, box := s.dir("clips")
+	s.clip(host, "parent.mp4")
+	parent := must(c.CreateVideoFromFile(ctx, box+"/parent.mp4"))(t)
+	clip := must(c.CreateVideo(ctx, VideoCreate{Title: "cove-go-it clip", ParentVideoID: parent.ID, ClipStartSec: ptr(0.0), ClipEndSec: ptr(1.0)}))(t)
+	noErr(t, c.DeleteVideo(ctx, parent.ID, VideoDeletion{}))
+	if _, err := c.GetVideo(ctx, clip.ID); !errors.Is(err, ErrNotFound) {
+		t.Errorf("the clip after its parent went = %v", err)
+	}
 }
 
 func TestIntegrationAwkwardNames(t *testing.T) {

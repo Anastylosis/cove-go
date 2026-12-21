@@ -98,7 +98,12 @@ const (
 	ScopeExpression = "expression"
 )
 
-// ContentRule limits which entities of a kind a role reaches.
+// ContentRule denies a role some entities of a kind, or, for reading, allows
+// some to a role without the permission to read them all. Cove looks at the
+// overrides and rules of all of a user's roles together, in this order: a
+// denying [AccessOverride], an allowing one, a denying rule, an allowing one;
+// without any, the permission decides. Nothing here grants writing or deleting
+// without the permission.
 type ContentRule struct {
 	ID         int    `json:"id"`
 	RoleID     int    `json:"roleId"`
@@ -166,8 +171,8 @@ func (c *Client) DeleteContentRule(ctx context.Context, id int) error {
 	return c.do(ctx, http.MethodDelete, fmt.Sprintf("/api/content-rules/%d", id), nil, nil)
 }
 
-// AccessOverride allows or denies a role one entity, whatever its content
-// rules say.
+// AccessOverride allows or denies a role one entity, whatever the content
+// rules say; see [ContentRule] for what goes first.
 type AccessOverride struct {
 	ID         int       `json:"id"`
 	RoleID     int       `json:"roleId"`
@@ -202,8 +207,9 @@ func (c *Client) DeleteAccessOverride(ctx context.Context, id int) error {
 	return c.do(ctx, http.MethodDelete, fmt.Sprintf("/api/content-rules/overrides/%d", id), nil, nil)
 }
 
-// ShareLink opens some entities to whoever holds its token, without an
-// account.
+// ShareLink opens some entities, and what they contain, to whoever holds its
+// token, without an account. Cove takes none while its anonymous share links
+// are turned off.
 type ShareLink struct {
 	ID          string  `json:"id"`
 	CreatedByID *int    `json:"createdByUserId"`
@@ -272,8 +278,9 @@ func (c *Client) CreateShareLink(ctx context.Context, s ShareLinkCreate) (*NewSh
 	return out, nil
 }
 
-// RevokeShareLink ends a share link; a missing one is not an error. It stays
-// in the list as revoked.
+// RevokeShareLink ends a share link. It stays in the list as revoked. A missing
+// one is not an error, and neither is another user's, which stays open: only its
+// maker, or a user who may read users, can revoke it.
 func (c *Client) RevokeShareLink(ctx context.Context, id string) error {
 	return c.do(ctx, http.MethodDelete, "/api/share-links/"+url.PathEscape(id), nil, nil)
 }

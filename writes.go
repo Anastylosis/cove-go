@@ -32,12 +32,15 @@ type VideoUpdate struct {
 	ClipStartSec *float64 `json:"clipStartSec,omitempty"`
 	ClipEndSec   *float64 `json:"clipEndSec,omitempty"`
 
-	URLs         []string           `json:"urls,omitzero"`
-	TagIDs       []int              `json:"tagIds,omitzero"`
-	PerformerIDs []int              `json:"performerIds,omitzero"`
-	GalleryIDs   []int              `json:"galleryIds,omitzero"`
-	Groups       []VideoGroupMember `json:"groups,omitzero"`
-	RemoteIDs    []RemoteID         `json:"remoteIds,omitzero"`
+	URLs         []string `json:"urls,omitzero"`
+	TagIDs       []int    `json:"tagIds,omitzero"`
+	PerformerIDs []int    `json:"performerIds,omitzero"`
+	GalleryIDs   []int    `json:"galleryIds,omitzero"`
+	// Groups replaces the memberships. Any change makes them all anew, without
+	// the titles and notes their items had: [Client.AddGroupItem] and
+	// [Client.DeleteGroupItem] leave the others alone.
+	Groups    []VideoGroupMember `json:"groups,omitzero"`
+	RemoteIDs []RemoteID         `json:"remoteIds,omitzero"`
 	// CustomFields replaces all the custom fields: Cove deletes the values of
 	// those it does not name.
 	CustomFields map[string]any `json:"customFields,omitzero"`

@@ -99,14 +99,14 @@ func TestDownloaderRequests(t *testing.T) {
 	if j := must(c.StartDownload(ctx, Download{DownloaderID: "d/image", URL: "https://a.test/x.jpg", Entity: KindImage, DownloadMetadata: DownloadMetadata{Apply: true, CreateTags: ptr(false)}}))(t); j != "j-1" {
 		t.Errorf("StartDownload = %q", j)
 	}
-	b := must(c.StartDownloads(ctx, []BatchDownload{{URL: "https://a.test/y.jpg", Entity: KindImage, GalleryIDs: []int{4}}, {URL: "https://a.test/z.mp3", Entity: KindAudio}}, DownloadFollowUp{ScrapeVideos: true, AllowDuplicates: true}))(t)
+	b := must(c.StartDownloads(ctx, []BatchDownload{{URL: "https://a.test/y.jpg", Entity: KindImage, GalleryIDs: []int{4}}, {URL: "https://a.test/z.mp3", Entity: "Audio"}, {URL: "https://a.test/w.mp4", Entity: "Video"}}, DownloadFollowUp{ScrapeVideos: true, AllowDuplicates: true}))(t)
 	if *b.JobID != "j-1" || b.Queued != 1 || b.Issues[0].Reason != "r" {
 		t.Errorf("StartDownloads = %+v", b)
 	}
 	wantReqs(t, *got, []reqCase{
 		{"POST", "/api/system/downloaders/preflight", `{"entity":"image","entityId":3,"url":"https://a.test/x.jpg"}`},
 		{"POST", "/api/system/downloaders/download", `{"downloaderId":"d/image","url":"https://a.test/x.jpg","entity":"image","autoApplyMetadata":true,"createMissingTags":false}`},
-		{"POST", "/api/system/downloaders/download-batch", `{"followUp":{"scrapeVideos":true,"allowDuplicateDownloads":true},"items":[{"url":"https://a.test/y.jpg","entity":"image","galleryIds":[4],"createEntityIfMissing":true},{"url":"https://a.test/z.mp3","entity":"audio"}],"preflightBeforeQueue":true}`},
+		{"POST", "/api/system/downloaders/download-batch", `{"followUp":{"scrapeVideos":true,"allowDuplicateDownloads":true},"items":[{"url":"https://a.test/y.jpg","entity":"image","galleryIds":[4],"createEntityIfMissing":true},{"url":"https://a.test/z.mp3","entity":"audio"},{"url":"https://a.test/w.mp4","entity":"video","createEntityIfMissing":true}],"preflightBeforeQueue":true}`},
 	})
 	if second(c.StartDownload(ctx, Download{URL: "x"})) == nil || second(c.StartDownloads(ctx, nil, DownloadFollowUp{})) == nil {
 		t.Error("an empty download accepted")
@@ -133,7 +133,7 @@ func TestStashImportAndUpdateRequests(t *testing.T) {
 		t.Errorf("UpdateStatus = %+v", u)
 	}
 	_ = must(c.CheckForUpdate(ctx))(t)
-	_ = must(c.SaveUpdateSettings(ctx, UpdateSettings{Channel: "stable", AutoUpdate: "off"}))(t)
+	_ = must(c.SaveUpdateSettings(ctx, UpdateSettings{Channel: "stable", CheckIntervalHours: 12, AutoUpdate: "off", AutoUpdateWindow: "03:00-05:00"}))(t)
 	if a := must(c.ApplyUpdate(ctx, "2.0.0", false))(t); a.Message != "m" {
 		t.Errorf("ApplyUpdate = %+v", a)
 	}
@@ -145,13 +145,16 @@ func TestStashImportAndUpdateRequests(t *testing.T) {
 		{"GET", "/api/stash-migration/import/j-1", ""},
 		{"GET", "/api/updates/status", ""},
 		{"POST", "/api/updates/check", ""},
-		{"PUT", "/api/updates/settings", `{"checkEnabled":false,"channel":"stable","checkIntervalHours":0,"showBanner":false,"autoUpdate":"off","autoUpdateWindow":""}`},
+		{"PUT", "/api/updates/settings", `{"checkEnabled":false,"channel":"stable","checkIntervalHours":12,"showBanner":false,"autoUpdate":"off","autoUpdateWindow":"03:00-05:00"}`},
 		{"POST", "/api/updates/apply", `{"force":false,"version":"2.0.0"}`},
 		{"POST", "/api/updates/apply", `{"force":true}`},
 		{"POST", "/api/updates/revert", ""},
 	})
 	if second(c.StartStashImport(ctx, StashImport{})) == nil {
 		t.Error("a Stash import without a database accepted")
+	}
+	if second(c.SaveUpdateSettings(ctx, UpdateSettings{Channel: "auto", AutoUpdate: "all"})) == nil {
+		t.Error("settings Cove would replace with its defaults accepted")
 	}
 }
 

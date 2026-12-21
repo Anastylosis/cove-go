@@ -10,7 +10,9 @@ import (
 	"strconv"
 )
 
-// VideoDeletion says what goes with a deleted video besides the record.
+// VideoDeletion says what goes with a deleted video besides the record and
+// **its sub-videos**, the clips cut from it ([Video.ChildVideoCount]), which
+// always go too.
 type VideoDeletion struct {
 	// Files deletes the video's files from disk, shortly after Cove answers;
 	// without it they stay and a later scan imports them again.
@@ -50,7 +52,10 @@ func (c *Client) DeleteVideos(ctx context.Context, ids []int, d VideoDeletion) (
 const (
 	// MergeAttach moves the sources' files onto the target.
 	MergeAttach = "attach"
-	// MergeRemove drops the sources' files from the merged video.
+	// MergeRemove drops the sources' files from the merged video, and with
+	// them what is timed on them: generated segments always, and markers and
+	// timed group items unless the files are equivalent (see
+	// [MergeAssessment]). Without DeleteFiles a scan imports the files again.
 	MergeRemove = "remove"
 )
 
@@ -62,7 +67,7 @@ type MergeOptions struct {
 	// [MergeRemove]. Cove does it a few seconds after answering.
 	DeleteFiles bool
 	// KeepGenerated keeps the sources' generated files (thumbnails and such);
-	// Cove deletes them by default.
+	// Cove deletes them by default. It matters with [MergeRemove] only.
 	KeepGenerated bool
 	// Metadata overrides how metadata is combined; nil keeps Cove's rules
 	// (see [MergeMetadata]), which also merge play history.
@@ -101,7 +106,8 @@ type mergeRequest struct {
 }
 
 // MergeVideos merges the sources into the target, deleting them, and returns
-// the merged video. It cannot be undone.
+// the merged video. It cannot be undone. A source that does not exist is
+// skipped without an error.
 func (c *Client) MergeVideos(ctx context.Context, targetID int, sourceIDs []int, o MergeOptions) (*Video, error) {
 	if len(sourceIDs) == 0 {
 		return nil, errors.New("cove: merge needs at least one source video")
@@ -136,8 +142,10 @@ type MergeAssessment struct {
 	VideoID int `json:"videoId"`
 	// FilesEquivalent is true when the source's files are the same media as
 	// the target's.
-	FilesEquivalent   bool `json:"filesEquivalent"`
-	TimelineItemCount int  `json:"timelineItemCount"`
+	FilesEquivalent bool `json:"filesEquivalent"`
+	// TimelineItemCount counts the source's segments, markers and timed group
+	// items. Unless FilesEquivalent, a merge with [MergeRemove] loses them.
+	TimelineItemCount int `json:"timelineItemCount"`
 }
 
 // AssessMerge compares each source to the target without changing anything.

@@ -127,8 +127,10 @@ func (c *Client) UnlockUser(ctx context.Context, id int) error {
 
 // UserInvite lets whoever holds it set the password of an account.
 type UserInvite struct {
-	Token     string    `json:"token"`
-	URL       string    `json:"url"` // of Cove's page to redeem it, with the token
+	Token string `json:"token"`
+	// URL is Cove's page to redeem it, with the token, at the address this
+	// client uses for the server.
+	URL       string    `json:"url"`
 	ExpiresAt time.Time `json:"expiresAt"`
 }
 
@@ -148,6 +150,7 @@ func (c *Client) CreateInvite(ctx context.Context, i InviteCreate) (*UserInvite,
 }
 
 // InviteUser makes an invitation for an existing account to set its password.
+// Redeeming it also enables and unlocks the account.
 func (c *Client) InviteUser(ctx context.Context, id int) (*UserInvite, error) {
 	return c.invite(ctx, userPath(id, "/invite"), nil)
 }

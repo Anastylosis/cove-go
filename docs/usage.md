@@ -335,7 +335,8 @@ library path, and neither does the client.
 
 `DeleteFiles` always deletes from disk, a few seconds after Cove answers. A
 video's primary or only file is a 409 (`ErrConflict`): set another primary, or
-use `DeleteVideo`.
+use `DeleteVideo`. The only file of an image, audio, text or gallery is deleted
+and leaves the item without one.
 
 `Browse(ctx, dir)` lists a folder on the server's disk as it is now. The
 library keeps a file deleted or moved behind Cove's back until a clean, so
@@ -398,9 +399,16 @@ its primary file (a merge never changes it) and gains the sources' files, and me
 Cove does: the target wins every non-empty scalar, a source fills the empty
 ones, `organized` is OR-ed, and URLs, tags, performers and remote ids are
 unioned. `MergeOptions.Metadata` overrides that (`Fields["title"] = "source"`,
-or a list that replaces a union, an empty one included). `FileHandling: cove.MergeRemove` drops the
+or a list that replaces a union, an empty one included; `CustomFields` picks a side
+per field, as `Fields`). `FileHandling: cove.MergeRemove` drops the
 sources' files instead, and with `DeleteFiles` deletes them from disk.
-`AssessMerge` compares sources to the target first.
+**`MergeRemove` loses what is timed on the sources' files**: generated segments always,
+markers and timed group items unless the files are equivalent. `AssessMerge`
+tells both beforehand (`FilesEquivalent`, `TimelineItemCount`).
+
+**Deleting a video deletes the clips cut from it too** (`ChildVideoCount`), here and
+when duplicates are resolved. Any change to `VideoUpdate.Groups` makes all the
+video's group items anew, without their titles and notes; `AddGroupItem` does not.
 
 `SetPrimaryFile` needs the primary the caller last saw and gets a 409
 (`ErrConflict`) if it changed. `AssignFile` and `SplitFile` change a video's
@@ -458,10 +466,12 @@ for _, g := range groups { ids := g.VideoIDs() }
 ```
 
 `MatchFingerprint` groups byte-identical files; `MatchPhash` groups by
-perceptual hash within `Distance` bits (at most 16), transitively. Groups
+perceptual hash within `Distance` bits (at most 16), transitively; `MatchTitle`,
+`MatchRemoteID` and `MatchFiles` (files of one video) are the others. Groups
 carry full videos (without fingerprints) and the keeper Cove's rules would
 pick. `DurationDiff` is the duration difference allowed, in seconds, and is
-always sent: 0 means the same length. Searches expire after seven days;
+always sent: 0 means the same length. `DuplicateGroups` returns the groups still to
+resolve; name a status (`"ignored"`, `"resolved"`, `"all"`, …) for others. Searches expire after seven days;
 `DeleteDuplicateSearch` drops one.
 
 ### Choosing keepers and resolving
@@ -507,8 +517,8 @@ id, err := c.StartScan(ctx, cove.ScanOptions{Paths: []string{"/media/new"}, Gene
 job, err := c.WaitJob(ctx, id, time.Second) // *cove.JobError if it failed or was cancelled
 ```
 
-`StartScan`, `StartGenerate` and `StartIdentify` refuse an empty path or
-video list, where Cove would work on the whole library. `StartIdentify`
+`StartScan`, `StartGenerate`, `StartIdentify` and `StartClean` refuse an empty scope or
+a blank path, where Cove would work on the whole library. `StartIdentify`
 refuses a source (`IdentifyOptions.Sources`, metadata server endpoints) Cove
 is not configured with, which Cove itself would skip silently; a completed
 identify job may still have identified nothing, so read `Job.SubTask` or
@@ -517,19 +527,22 @@ how sure Cove must be before it applies a candidate, and `DryRun` records what
 it would apply without changing a video. `StartMissingVideoPhashes`
 hashes every video that has none (and returns a job that ends at once if there
 is nothing to do). `WaitJob` polls until the job stops or `ctx` ends; ending
-the context does not cancel the job. A scan defers files modified in the last
+the context does not cancel the job. It rides out a server that does not answer
+for two minutes; a job that a restart cut off is `ErrJobLost`. A scan defers files modified in the last
 few seconds.
 
 `GenerateOptions` sends every switch, so an unset one is off (Cove's own
-default turns thumbnails on); its scope is ids of any kind or server paths.
+default turns thumbnails on). Its scope is server paths, or ids: those limit only
+their own kind, so a switch needs ids of its kind (`Phashes` needs `VideoIDs`), and
+`GalleryThumbnails` needs paths. Anything wider is refused.
 `IdentifyOptions` uses pointers, so `nil` keeps Cove's default, and takes the
 same `FieldStrategies` and `PerformerGenders` as a video import.
 
 ### Managing jobs
 
 ```go
-jobs, err := c.Jobs(ctx)          // queued, running, recently done
-history, err := c.JobHistory(ctx) // what Cove kept a record of
+jobs, err := c.Jobs(ctx)          // queued and running
+history, err := c.JobHistory(ctx) // the last 100 finished
 err = c.CancelJob(ctx, id)        // ErrNotFound once it has finished
 err = c.MoveJob(ctx, id, beforeID) // reorder the queue; "" for the end
 newID, err := c.RetryJob(ctx, id)  // send the request that started it again
@@ -540,7 +553,7 @@ newID, err := c.RetryJob(ctx, id)  // send the request that started it again
 ### Maintenance
 
 ```go
-id, err := c.StartClean(ctx, cove.CleanOptions{DryRun: true}) // files gone from disk
+id, err := c.StartClean(ctx, cove.CleanOptions{Paths: []string{"/media/new"}, DryRun: true}) // or WholeLibrary
 id, err = c.StartCleanGenerated(ctx)
 id, err = c.StartGenerateThumbnails(ctx)  // missing thumbnails, whole library
 id, err = c.StartMissingImagePhashes(ctx)
@@ -567,9 +580,9 @@ job does not say under which name, so find the newest with `Browse`. An
 import without `overwrite` keeps entities that already exist.
 
 `SetFingerprints` stores hashes for a file, replacing those of the same
-types; `StartFingerprintSync` copies them from another server's GraphQL
-endpoint (a Stash; with no URL, `http://localhost:3000/graphql` as Cove sees
-it) onto matching files. Its API key goes to Cove and that server only.
+types; `StartFingerprintSync` copies phashes from another server's
+GraphQL endpoint (with no URL, `http://localhost:3000/graphql` as Cove sees it) onto
+files of the same oshash. It asks for `findVideos`, so not from a stock Stash. Its API key goes to Cove and that server only.
 
 ## Metadata servers
 
@@ -610,7 +623,8 @@ t, err := c.ImportTagFromMetadataServer(ctx, id, cove.TagImport{Endpoint: endpoi
 An import fills the entity from the entry and links it (adds the remote id).
 A field is merged unless `FieldStrategies` says otherwise: `MetadataMerge`
 fills what is empty, `MetadataOverwrite` replaces, `MetadataIgnore` leaves
-it. The zero `VideoImport` does what Cove does by default, which takes the
+it. Tags and studios take the entry's name in any case, a studio unless it is
+ignored. The zero `VideoImport` also takes the
 cover, tags, performers and studio and creates those the library lacks;
 `SkipCover`, `SkipTags`, `SkipPerformers` and `SkipStudio` turn parts off,
 the `OnlyExisting…` switches link only what exists, and the overrides decide
@@ -895,24 +909,25 @@ _, err = c.WaitJob(ctx, jobID, time.Second)
 
 ```go
 yes := true
-err := c.BulkUpdateTags(ctx, []int{4, 5}, cove.TagBulkUpdate{
+n, err := c.BulkUpdateTags(ctx, []int{4, 5}, cove.TagBulkUpdate{
     Organized:  &yes,
     ParentIDs:  []int{9},
-    ParentMode: cove.BulkAdd, // or BulkRemove; unset is BulkSet
+    ParentMode: cove.BulkSet, // or BulkRemove; unset is BulkAdd
 })
-err = c.BulkUpdatePerformers(ctx, ids, cove.PerformerBulkUpdate{
+n, err = c.BulkUpdatePerformers(ctx, ids, cove.PerformerBulkUpdate{
     TagIDs: []int{3}, TagMode: cove.BulkAdd,
     Clear:  []cove.PerformerField{cove.PerformerFieldCountry},
     ClearCustomFields: []string{"eye_shape"},
 })
-err = c.BulkUpdateStudios(ctx, ids, cove.StudioBulkUpdate{Clear: []cove.StudioField{cove.StudioFieldParent}})
+n, err = c.BulkUpdateStudios(ctx, ids, cove.StudioBulkUpdate{Clear: []cove.StudioField{cove.StudioFieldParent}})
 ```
 
 A bulk update takes fewer fields than a single one, and clears fewer: tags
 only their tag group, performers their country and custom fields, studios
 their parent and details. A clear field outside those, or a blank string,
-is an error before anything is sent. Ids that do not exist are skipped
-without a word; Cove does not say which were updated.
+is an error before anything is sent. Ids that do not exist are skipped; the call
+returns how many did. **An unset mode adds**, so emptying a list takes `BulkSet` and
+an empty, non-nil list.
 
 ### Around a performer or tag
 
@@ -921,7 +936,7 @@ countries, err := c.PerformerCountries(ctx)                 // value, name, how 
 coStars, total, err := c.FindPerformersAppearingWith(ctx, id, cove.ListOptions{PerPage: 50})
 groups, total, err := c.FindPerformerGroups(ctx, id, cove.ListOptions{})
 pairings, err := c.PerformerPairings(ctx, id)               // videos, co-stars, solo years
-graph, err := c.TagGraph(ctx, nil)                          // every tag (up to 5000) and its links
+graph, err := c.TagGraph(ctx, nil)                          // up to 5000 tags and their links
 segments, err := c.TagSegments(ctx, tagID, 100)
 titles, err := c.SegmentTitles(ctx, "intro", true)          // most used first
 ```
@@ -975,7 +990,7 @@ im, err = c.ClearImageFields(ctx, im.ID, cove.ImageFieldDate, cove.ImageFieldStu
 ims, total, err := c.FindImages(ctx, cove.ImageFilter{TagIDs: []int{tagID}}, 1, 50)
 all, err := c.FindAllImages(ctx, cove.ImageFilter{PathIncludes: "/media/trip/"})
 tot, err := c.ImageTotals(ctx, cove.ImageFilter{}) // how many, how big
-err = c.BulkUpdateImages(ctx, ids, cove.ImageBulkUpdate{TagIDs: []int{tagID}, TagMode: cove.BulkAdd})
+n, err := c.BulkUpdateImages(ctx, ids, cove.ImageBulkUpdate{TagIDs: []int{tagID}, TagMode: cove.BulkAdd})
 err = c.DeleteImage(ctx, im.ID, cove.MediaDeletion{Files: true}) // the file too
 ```
 
@@ -1081,7 +1096,7 @@ videos, images or other entities. `AddGroupSpans` adds video ranges, by times
 or from a segment span.
 
 `SetGroupQuery` makes a group dynamic, with a source from
-`DynamicGroupSources`; `SnapshotGroup` turns it back into a static group
+`DynamicGroupSources`, and **the snapshot drops the items it had before**; `SnapshotGroup` turns it back into a static group
 holding what the query finds now. Cove refuses item changes in a dynamic group
 (400).
 
@@ -1127,9 +1142,11 @@ err = c.RemoveTagFromEntity(ctx, cove.KindVideo, videoID, tagID) // every source
 
 A tag application is a tag on an entity with its provenance: who put it
 there (`SourceKey`, `"user"` by default), a model and confidence, and the
-part of the media it covers. An entity's tags are its applications, so
-creating one tags the entity. `RemoveTagFromEntity` removes the tag
-whatever put it there; `DeleteTagApplication` removes one application.
+part of the media it covers. Creating one tags the entity.
+`RemoveTagFromEntity` removes the tag's applications, whatever their source, and
+`DeleteTagApplication` one of them. A tag set by an update is a link of its own:
+take it off with `RemoveVideoTags` or an update, which in turn leave a tag that an
+extension applied.
 
 ## Saved filters
 
@@ -1215,7 +1232,7 @@ logs, err := c.Logs(ctx, "Warning", 100)
 
 ```go
 u, err := c.CreateUser(ctx, cove.UserCreate{Username: "ann", Password: pw, Roles: []string{"Member"}})
-u, err = c.SetUserRoles(ctx, u.ID, "Member", "Reviewer") // replaces the roles
+u, err = c.SetUserRoles(ctx, u.ID, "Member", "Reviewer") // replaces them; ClearUserRoles
 inv, err := c.CreateInvite(ctx, cove.InviteCreate{Roles: []string{"Guest"}}) // pass on inv.URL
 role, err := c.CreateRole(ctx, "Reviewer", "", "videos.read", "tags.read")  // keys from Permissions
 ```
@@ -1233,7 +1250,10 @@ invited uses `InviteInfo` and `RedeemInvite`.
 
 A content rule narrows what a role reaches (`CreateContentRule`, with the
 `Effect…`, `Scope…` and `AppliesTo…` constants), and an access override allows or
-denies it one entity (`CreateAccessOverride`). Both take effect at once.
+denies it one entity (`CreateAccessOverride`). Both take effect at once, and a user's
+roles are taken together: a denying override goes first, then an allowing one, a
+denying rule and an allowing rule. An allowing rule only matters to a role
+without the permission to read the kind, which it lets read what matches.
 
 ```go
 s, err := c.CreateShareLink(ctx, cove.ShareLinkCreate{EntityKind: cove.KindVideo, EntityIDs: []int{42}})
@@ -1260,7 +1280,9 @@ res, err := c.FixFileHealthIssues(ctx, cove.FixReprobe, issues[0].ID)
 ```
 
 `RelinkFileHealthIssue` points a record at its moved file, which must have the
-same content; `IgnoreFileHealthIssue` sets an issue aside. **A fix that fails is not
+same content; `IgnoreFileHealthIssue` sets an issue aside. **A run does not look for
+new unreadable media unless told to**: set `Options` to
+`{cove.HealthProbeMode: cove.HealthProbeAll}`, which reads every file. **A fix that fails is not
 an error:** the issue is in neither `Applied` nor `Skipped`, and its `LastFix` says
 why. `FixRemoveRecord` deletes records from the library;
 `FixAllFileHealthIssues` refuses it unless the filter names a check, a code, a
@@ -1275,16 +1297,19 @@ kind, an entity or a text.
 - `Downloaders`, `MatchDownloaders`, `CheckDownload`, `StartDownload` and
   `StartDownloads` fetch media from the web into the library.
 - `PreviewStashImport` and `StartStashImport` bring in a Stash library;
-  `StashImportResult` counts what came.
+  `StashImportResult` counts what came. Import once, before Cove scans the same
+  media: a scene whose file Cove already has becomes a second video without one. It
+  adds Stash's folders and metadata servers to Cove's configuration.
 - `UpdateStatus`, `CheckForUpdate`, `SaveUpdateSettings`, `ApplyUpdate` and
   `RevertUpdate` handle Cove's own updates. A container cannot update itself.
 
 **These cannot be taken back:** `RestoreDatabase` and `RestoreConfig` replace what is
 there, and `WipeDatabase` deletes the whole library. Cove backs up first, on the
 server. A wipe keeps accounts, roles, tokens, share links, custom field definitions
-and tag groups, and Cove goes on with its configuration until it restarts. A
+and tag groups, ratings and favorites, and Cove goes on with its configuration until it restarts. A
 restore must not be cut off: it is sent without the client's timeout, so give it a
-context that will not be cancelled. `WipeEngagement` deletes, with no backup, what
+context that will not be cancelled. After a wipe ids start again at 1, so old share links,
+ratings and favorites then apply to other items: revoke the links first. `WipeEngagement` deletes, with no backup, what
 Cove collected about the user (plays, watch time, visits); ratings, likes and
 favorites stay. `Shutdown` stops the server, and `MigrateDatabase` upgrades the
 database when `Status.MigrationRequired`.

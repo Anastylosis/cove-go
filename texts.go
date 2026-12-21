@@ -172,7 +172,9 @@ func (c *Client) CreateText(ctx context.Context, n TextCreate) (*Text, error) {
 
 // CreateTextFromFile imports the file at path, as Cove sees it, at once,
 // without a scan, and returns its text. A path Cove cannot see is a 400
-// [*HTTPError].
+// [*HTTPError]; one outside the library is imported all the same. A file Cove
+// already has gives the text it had, with nothing to tell so: look it up first
+// if you may delete what you import.
 func (c *Client) CreateTextFromFile(ctx context.Context, path string) (*Text, error) {
 	out, err := itemFromFile[Text](ctx, c, KindText, path)
 	if err != nil {

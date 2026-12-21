@@ -326,7 +326,8 @@ func (r DuplicateResolution) MarshalJSON() ([]byte, error) {
 }
 
 // ResolveDuplicates queues the groups for resolution in a background job and
-// returns how many were queued and the job's id.
+// returns how many were queued and the job's id. Removing a video removes the
+// clips cut from it too.
 func (c *Client) ResolveDuplicates(ctx context.Context, searchID string, r DuplicateResolution) (queued int, jobID string, err error) {
 	if searchID == "" || len(r.GroupIDs) == 0 {
 		return 0, "", errors.New("cove: resolving needs a search id and groups")

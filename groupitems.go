@@ -279,8 +279,8 @@ func (c *Client) RemoveGroupHosts(ctx context.Context, groupID int, kind GroupIt
 	return out.Removed, err
 }
 
-// ReorderGroupItems puts the listed items at consecutive places from start,
-// in the order listed.
+// ReorderGroupItems puts the listed items in this order after the first start
+// of those not listed.
 func (c *Client) ReorderGroupItems(ctx context.Context, groupID, start int, ids ...int) error {
 	if len(ids) == 0 {
 		return errors.New("cove: reordering needs items")

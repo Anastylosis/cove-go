@@ -200,6 +200,57 @@ cove.GroupSpan{SpanKey: key, DerivedQuery: map[string]any{"operator": "union", "
 cove.GroupSpan{SpanKey: key, DerivedQuery: &cove.SpanQuery{Operator: cove.SpanUnion, Operands: ops}}
 ```
 
+### Bulk updates return how many they changed
+
+From v0.6.0 `BulkUpdateTags`, `BulkUpdatePerformers`, `BulkUpdateStudios` and
+`BulkUpdateGroups` return the count, as the new ones do:
+
+```go
+// v0.5
+err = c.BulkUpdateTags(ctx, ids, u)
+// v0.6
+n, err := c.BulkUpdateTags(ctx, ids, u) // fewer than len(ids): some do not exist
+```
+
+The docs up to v0.5 said that an unset mode replaces a list. It adds to it: say
+`BulkSet` to replace.
+
+### `MergeMetadata.CustomFields` picks sides
+
+It is a `map[string]string` from v0.6.0, naming `"source"` or `"target"` per custom
+field, like `Fields`. Cove refused the values it was documented to take.
+
+### A metadata-server import merges by default
+
+**Behaviour.** Up to v0.5 an import or `StartIdentify` without `FieldStrategies`
+overwrote the title, date, details, name and other single fields, though the docs
+said it merged them. From v0.6.0 it merges: it fills what is empty. For the old
+result name the fields:
+
+```go
+FieldStrategies: cove.MetadataStrategies{"title": cove.MetadataOverwrite, "date": cove.MetadataOverwrite}
+```
+
+### Calls that could cover the whole library by accident
+
+**Behaviour.** From v0.6.0 these are errors before anything is sent:
+
+- `StartClean` without `Paths`; set `CleanOptions.WholeLibrary`.
+- A blank path or `/` in the paths of `StartClean`, `StartScan`, `StartGenerate` and
+  `EstimateGenerate`.
+- `StartGenerate` with a switch whose kind has no ids, when there are no paths:
+  `ImageIDs` with `Phashes` hashed every video.
+- `ReplaceCustomFields` with an empty list, which deleted every custom field.
+- `SetGroupQuery` with a source Cove does not have, and `AddGroupSpans` without a
+  `VideoID`.
+
+### Redirects and refused logins
+
+**Behaviour.** From v0.6.0 a write that is redirected fails with an error; before, Go
+repeated it as a read and it seemed to work. Give `NewClient` the address the
+redirect leads to. A `WithLogin` client tries a wrong password once in 15 minutes
+instead of on every call, and no longer logs in for calls that need no account.
+
 ### `CustomFields` in an update replaces them all
 
 **Behaviour, and not new:** the docs up to v0.5 said an update kept the custom fields

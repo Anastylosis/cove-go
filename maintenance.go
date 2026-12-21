@@ -10,13 +10,14 @@ import (
 	"strings"
 )
 
-// Jobs returns the jobs Cove has now, queued, running or recently done.
+// Jobs returns the jobs Cove has now, queued or running; finished ones are in
+// [Client.JobHistory].
 func (c *Client) Jobs(ctx context.Context) ([]Job, error) {
 	var out []Job
 	return out, c.do(ctx, http.MethodGet, "/api/jobs", nil, &out)
 }
 
-// JobHistory returns the jobs Cove has kept a record of, newest first.
+// JobHistory returns the last 100 finished jobs, newest first.
 func (c *Client) JobHistory(ctx context.Context) ([]Job, error) {
 	var out []Job
 	return out, c.do(ctx, http.MethodGet, "/api/jobs/history", nil, &out)
@@ -29,7 +30,7 @@ func (c *Client) CancelJob(ctx context.Context, id string) error {
 }
 
 // MoveJob moves a queued job to just before beforeID in the queue, or to its
-// end when beforeID is empty.
+// end when beforeID is empty or no longer queued.
 func (c *Client) MoveJob(ctx context.Context, id, beforeID string) error {
 	return c.do(ctx, http.MethodPut, "/api/jobs/"+url.PathEscape(id)+"/reorder", map[string]any{"beforeJobId": nullable(beforeID)}, nil)
 }
@@ -197,9 +198,10 @@ func (c *Client) StartImport(ctx context.Context, path string, overwrite bool) (
 	return c.startJob(ctx, "/api/metadata/import", map[string]any{"filePath": path, "duplicateHandling": overwrite})
 }
 
-// StartFingerprintSync copies fingerprints from another server's GraphQL
-// endpoint (a Stash) onto matching files, in a background job, and returns
-// its id.
+// StartFingerprintSync copies phashes, and only those, from another server
+// onto the files with the same oshash, replacing the ones they have, in a
+// background job, and returns its id. It asks for "findVideos" by GraphQL, which
+// a stock Stash does not answer (its scenes are under "findScenes").
 func (c *Client) StartFingerprintSync(ctx context.Context, sourceURL, apiKey string) (string, error) {
 	return c.startJob(ctx, "/api/metadata/sync-fingerprints", map[string]any{"sourceUrl": nullable(sourceURL), "apiKey": nullable(apiKey)})
 }

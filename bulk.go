@@ -163,7 +163,7 @@ func (c *Client) bulkDelete(ctx context.Context, kind string, ids []int) (string
 
 // MergeTags merges the sources into the target tag, deleting the sources,
 // and returns the target. Cove refuses with [ErrConflict] when extensions
-// still refer to a source.
+// still refer to a source, and skips a source that does not exist.
 func (c *Client) MergeTags(ctx context.Context, targetID int, sourceIDs []int) (*Tag, error) {
 	var t Tag
 	if err := c.merge(ctx, "tags", targetID, sourceIDs, &t); err != nil {
@@ -173,7 +173,7 @@ func (c *Client) MergeTags(ctx context.Context, targetID int, sourceIDs []int) (
 }
 
 // MergePerformers merges the sources into the target performer, deleting the
-// sources, and returns the target.
+// sources, and returns the target. A missing source is skipped.
 func (c *Client) MergePerformers(ctx context.Context, targetID int, sourceIDs []int) (*Performer, error) {
 	var p Performer
 	if err := c.merge(ctx, "performers", targetID, sourceIDs, &p); err != nil {
@@ -184,7 +184,7 @@ func (c *Client) MergePerformers(ctx context.Context, targetID int, sourceIDs []
 }
 
 // MergeStudios merges the sources into the target studio, deleting the
-// sources, and returns the target.
+// sources, and returns the target. A missing source is skipped.
 func (c *Client) MergeStudios(ctx context.Context, targetID int, sourceIDs []int) (*Studio, error) {
 	var s Studio
 	if err := c.merge(ctx, "studios", targetID, sourceIDs, &s); err != nil {
