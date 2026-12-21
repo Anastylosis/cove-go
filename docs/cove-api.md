@@ -157,6 +157,8 @@ re-checks them.
   contains (one level), answers 400; adding it twice, 409. Built-in groups
   (Save for Later, Watch History, Continue Watching) cannot be deleted (409).
 - Metadata-server batch matching (`POST /api/<kind>/metadata-server/batch-tag`)
-  accepts an endpoint Cove is not configured for and fails in the job.
+  refuses an endpoint Cove is not configured for with 400 (1.8.0 accepted it
+  and failed in the job). It ignores `sources`, which only the research runs
+  (`POST /api/<kind>/research`) read.
 - A performer scrape that finds nothing, including one with no scraper for
   the site, is a 404 `{"error":"Scrape returned no performer metadata."}`.
