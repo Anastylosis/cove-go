@@ -28,6 +28,11 @@ until curl -sf -o /dev/null "$URL/health"; do
 	sleep 2
 done
 
+# Cove's image runs PostgreSQL with a user that may not create the "vector"
+# extension, so restoring a backup fails halfway, with the tables gone. Let it,
+# for the test that restores one.
+docker compose exec -T -u postgres cove psql -qc 'ALTER ROLE cove SUPERUSER'
+
 PW=$(openssl rand -base64 18 | tr -d '/+=')
 curl -sf -X POST "$URL/api/auth/bootstrap-owner" -H 'Content-Type: application/json' \
 	-d "{\"username\":\"admin\",\"password\":\"$PW\"}" >/dev/null

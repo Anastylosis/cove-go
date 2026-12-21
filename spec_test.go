@@ -217,7 +217,8 @@ func loadSpec(specPath, usedPath string) error {
 // DTOs are positional records, documented with each constructor parameter
 // required, but its JSON reader fills a missing one with its default, so
 // leaving a nullable property out means null. It also closes every object
-// to unknown properties, which Cove silently ignores.
+// to unknown properties, which Cove silently ignores, and reads "null or
+// anything" as a choice, since null is both.
 func adjustSchemas(doc map[string]any, v any) {
 	switch x := v.(type) {
 	case map[string]any:
@@ -225,6 +226,10 @@ func adjustSchemas(doc map[string]any, v any) {
 			if _, set := x["additionalProperties"]; !set {
 				x["additionalProperties"] = false
 			}
+		}
+		if alts, ok := x["oneOf"].([]any); ok && schemaIsNullable(doc, x) {
+			delete(x, "oneOf")
+			x["anyOf"] = alts
 		}
 		if req, ok := x["required"].([]any); ok {
 			props, _ := x["properties"].(map[string]any)

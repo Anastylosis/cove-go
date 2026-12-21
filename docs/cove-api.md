@@ -196,3 +196,10 @@ re-checks them.
   user's sessions; an administrator's `/api/users/{id}/password` does not.
 - The logo, favicon and background uploads are documented as URL-encoded forms but
   take a multipart `file`.
+- `POST /api/database/restore` drops the schema, then runs the dump. In the 1.9.0
+  Docker image the `cove` role is not a superuser and the dump's `CREATE EXTENSION
+  vector` fails: 500, with the tables gone. `dev/reset.sh` makes it one.
+- `POST /api/engagement/wipe-all` keeps ratings, likes and favorites.
+- Errors also come as `{"error"}` and as problem details whose `detail` says why.
+- Downloads go to `_downloads` in the first library folder, so a read-only one
+  fails the job.

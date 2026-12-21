@@ -10,7 +10,7 @@ listing the ones Cove would reject; see [docs/testing.md](docs/testing.md).
 The live suites run against a real Cove, the dev rig in `dev/`:
 
 ```sh
-dev/make-media.sh   # once, if dev/media is empty: two generated clips
+dev/make-media.sh   # once, if dev/media is empty: two clips and a Stash database
 dev/reset.sh        # fresh rig: owner, libraries, auth, token, scan
 dev/test.sh         # the read-only suite, then the writing one
 ```

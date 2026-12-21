@@ -110,11 +110,14 @@ has the whole procedure.
   videos, which it undoes, and clips, images, audio and texts of its own in
   `/scratch`.
 
-Some calls have no live test, because they would undo or stop the rig, or
-reach outside it: restoring, wiping and migrating the database, wiping
-engagement, shutting down, updating Cove, changing the UI's configuration,
-recounting, opening a file manager, downloading, importing a Stash library, and
-signing in through an extension. Their requests are checked offline only.
+`TestIntegrationWreck`, part of the writing suite, does what cannot be taken
+back: it imports a Stash library, changes the web UI's configuration, downloads,
+wipes engagement, wipes the database, restores it, and shuts the server down.
+It backs up first and restores that backup, and Docker starts Cove again, so the
+rig ends as it began. If it fails halfway, run `dev/reset.sh`.
+
+Signing in through an extension, installing an update and opening a file manager
+need what the rig does not have; the last two are only seen to fail as they should.
 
 ```sh
 dev/test.sh -race   # both, against the rig; extra flags go to go test
@@ -129,7 +132,7 @@ is validated too.
 suites and for trying things by hand:
 
 ```sh
-dev/make-media.sh   # two generated clips into dev/media
+dev/make-media.sh   # two generated clips and a Stash database into dev/media
 dev/reset.sh        # wipe, start, set up, scan; writes dev/credentials.env
 dev/test.sh         # both live suites
 ```
