@@ -53,6 +53,31 @@ cannot be withdrawn: the module proxy keeps it, and the fix for a bad one is a
 new patch release. CI runs the integration suite against generated clips;
 also run it on a rig with a real library before tagging.
 
+### Release notes: CHANGELOG.md
+
+The release notes are written by hand, once per release, in `CHANGELOG.md`;
+nobody writes them per commit, contributors included. The tag carries the same
+text, and the release workflow refuses a tag that has no section there.
+
+1. Draft from the commits since the last release:
+
+   ```sh
+   git log --reverse --format='- %s' "$(git describe --tags --abbrev=0)"..HEAD
+   ```
+
+2. Add `## vX.Y.Z (YYYY-MM-DD) — a few words` at the top of `CHANGELOG.md`
+   and say what changed for someone using the library: new, fixed, changed,
+   and breaking (with the upgrade notes, where the repo has them). Leave out
+   what only touches tests, CI or docs. Commit it: `changelog for vX.Y.Z`.
+3. Tag with that section as the message, signed, and push the tag:
+
+   ```sh
+   v=vX.Y.Z
+   { echo "$v"; echo; awk -v h="## $v " 'index($0, h) == 1 {f = 1; next} /^## v/ {f = 0} f' CHANGELOG.md; } |
+       git tag -s "$v" -F -
+   git push origin "$v"
+   ```
+
 ## Documentation
 
 - [README.md](README.md): what it is and what it covers
