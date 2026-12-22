@@ -971,12 +971,13 @@ n, err = c.BulkUpdatePerformers(ctx, ids, cove.PerformerBulkUpdate{
     Clear:  []cove.PerformerField{cove.PerformerFieldCountry},
     ClearCustomFields: []string{"eye_shape"},
 })
+n, err = c.BulkUpdateVideos(ctx, ids, cove.VideoBulkUpdate{Organized: &yes, TagIDs: []int{3}})
 n, err = c.BulkUpdateStudios(ctx, ids, cove.StudioBulkUpdate{Clear: []cove.StudioField{cove.StudioFieldParent}})
 ```
 
 A bulk update takes fewer fields than a single one, and clears fewer: tags
 only their tag group, performers their country and custom fields, studios
-their parent and details. A clear field outside those, or a blank string,
+their parent and details, videos their studio, date, code, director and custom fields. A clear field outside those, or a blank string,
 is an error before anything is sent. Ids that do not exist are skipped; the call
 returns how many did. **An unset mode adds**, so emptying a list takes `BulkSet` and
 an empty, non-nil list.

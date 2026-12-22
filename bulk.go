@@ -112,6 +112,55 @@ func (c *Client) BulkUpdateStudios(ctx context.Context, ids []int, u StudioBulkU
 	return c.bulkUpdate(ctx, "studios", ids, u)
 }
 
+// VideoBulkUpdate changes many videos at once, by the rules of
+// [TagBulkUpdate]. [FieldStudio], [FieldDate], [FieldCode] and
+// [FieldDirector] can be cleared in bulk.
+type VideoBulkUpdate struct {
+	Code     *string `json:"code,omitempty"`
+	Director *string `json:"director,omitempty"`
+	Date     *string `json:"date,omitempty"`
+
+	Organized       *bool              `json:"organized,omitempty"`
+	IsVR            *bool              `json:"isVr,omitempty"`
+	Favorite        *bool              `json:"favorite,omitempty"`
+	Rating          *int               `json:"rating,omitempty"` // 0 to 100, per user
+	StudioID        *int               `json:"studioId,omitempty"`
+	TagIDs          []int              `json:"tagIds,omitzero"`
+	TagMode         BulkMode           `json:"tagMode,omitempty"`
+	PerformerIDs    []int              `json:"performerIds,omitzero"`
+	PerformerMode   BulkMode           `json:"performerMode,omitempty"`
+	GalleryIDs      []int              `json:"galleryIds,omitzero"`
+	GalleryMode     BulkMode           `json:"galleryMode,omitempty"`
+	Groups          []VideoGroupMember `json:"groupIds,omitzero"`
+	GroupMode       BulkMode           `json:"groupMode,omitempty"`
+	CustomFields    map[string]any     `json:"customFields,omitzero"`
+	CustomFieldMode BulkMode           `json:"customFieldMode,omitempty"`
+
+	Clear             []VideoField `json:"-"`
+	ClearCustomFields []string     `json:"-"` // custom fields to empty
+}
+
+// BulkUpdateVideos applies u to every video in ids and returns how many
+// there were: an id that does not exist is skipped.
+func (c *Client) BulkUpdateVideos(ctx context.Context, ids []int, u VideoBulkUpdate) (int, error) {
+	if err := refuseBlank("Clear", map[string]*string{"code": u.Code, "director": u.Director, "date": u.Date}); err != nil {
+		return 0, err
+	}
+	body, err := clearBody("video (bulk)", []VideoField{FieldStudio, FieldDate, FieldCode, FieldDirector}, u.Clear)
+	if err != nil {
+		return 0, err
+	}
+	names := body["clearFields"].([]string)
+	for _, k := range u.ClearCustomFields {
+		names = append(names, "customFields."+k)
+	}
+	type plain VideoBulkUpdate
+	return c.bulkUpdate(ctx, "videos", ids, struct {
+		plain
+		Clear []string `json:"clearFields,omitempty"`
+	}{plain(u), names})
+}
+
 func (c *Client) bulkUpdate(ctx context.Context, kind string, ids []int, u any) (int, error) {
 	if len(ids) == 0 {
 		return 0, errors.New("cove: bulk update needs ids")

@@ -61,3 +61,24 @@ func TestBulkRequests(t *testing.T) {
 		t.Errorf("refused calls sent %d requests", len(*got)-n)
 	}
 }
+
+func TestBulkUpdateVideos(t *testing.T) {
+	ctx := context.Background()
+	c, got := replier(t, 200, `{"updated":2}`)
+	n, err := c.BulkUpdateVideos(ctx, []int{7, 8}, VideoBulkUpdate{Code: ptr("C"), Organized: ptr(false), Rating: ptr(80),
+		TagIDs: []int{3}, TagMode: BulkAdd, Groups: []VideoGroupMember{{GroupID: 4, Index: 1}}, GroupMode: BulkAdd,
+		Clear: []VideoField{FieldStudio}, ClearCustomFields: []string{"old"}})
+	if err != nil || n != 2 {
+		t.Errorf("BulkUpdateVideos = %d, %v", n, err)
+	}
+	wantReqs(t, *got, []reqCase{{"POST", "/api/videos/bulk", `{"clearFields":["studioId","customFields.old"],"code":"C","groupIds":[{"groupId":4,"videoIndex":1}],"groupMode":"add","ids":[7,8],"organized":false,"rating":80,"tagIds":[3],"tagMode":"add"}`}})
+	for name, err := range map[string]error{
+		"no ids":        second(c.BulkUpdateVideos(ctx, nil, VideoBulkUpdate{})),
+		"blank date":    second(c.BulkUpdateVideos(ctx, []int{7}, VideoBulkUpdate{Date: ptr(" ")})),
+		"cleared title": second(c.BulkUpdateVideos(ctx, []int{7}, VideoBulkUpdate{Clear: []VideoField{FieldTitle}})),
+	} {
+		if err == nil {
+			t.Errorf("%s: not refused", name)
+		}
+	}
+}

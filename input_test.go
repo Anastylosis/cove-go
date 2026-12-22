@@ -107,6 +107,7 @@ func TestInputTypesCoverTheSpec(t *testing.T) {
 		{"PerformerUpdateDto", sentKeys[PerformerUpdate](t), []string{"clearFields"}}, // ClearPerformerFields
 		{"StudioCreateDto", sentKeys[StudioCreate](t), nil},
 		{"StudioUpdateDto", sentKeys[StudioUpdate](t), []string{"clearFields"}},                      // ClearStudioFields
+		{"BulkVideoUpdateDto", sentKeys[VideoBulkUpdate](t), []string{"ids", "clearFields"}},         // the ids argument; Clear and ClearCustomFields
 		{"BulkTagUpdateDto", sentKeys[TagBulkUpdate](t), []string{"ids"}},                            // the ids argument
 		{"BulkPerformerUpdateDto", sentKeys[PerformerBulkUpdate](t), []string{"ids", "clearFields"}}, // the ids argument; Clear and ClearCustomFields
 		{"BulkStudioUpdateDto", sentKeys[StudioBulkUpdate](t), []string{"ids"}},                      // the ids argument

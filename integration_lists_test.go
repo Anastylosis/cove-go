@@ -154,3 +154,33 @@ func TestIntegrationListOptions(t *testing.T) {
 		}
 	}
 }
+
+func TestIntegrationBulkUpdateVideos(t *testing.T) {
+	ctx := context.Background()
+	c := writeClient(t)
+	name := "cove-go-it-" + randHex(3)
+	tag := must(c.CreateTag(ctx, TagCreate{Name: name}))(t)
+	t.Cleanup(func() { noErr(t, c.DeleteTag(ctx, tag.ID)) })
+	var ids []int
+	for _, n := range []string{" a", " b"} {
+		v := must(c.CreateVideo(ctx, VideoCreate{Title: name + n}))(t)
+		t.Cleanup(func() { noErr(t, c.DeleteVideo(ctx, v.ID, VideoDeletion{})) })
+		ids = append(ids, v.ID)
+	}
+	n := must(c.BulkUpdateVideos(ctx, append(ids, 99999999), VideoBulkUpdate{Code: ptr("C-1"), Date: ptr("2020-05"),
+		Organized: ptr(true), Favorite: ptr(true), Rating: ptr(60), TagIDs: []int{tag.ID}, TagMode: BulkAdd}))(t)
+	if n != 2 {
+		t.Errorf("updated %d, want 2", n)
+	}
+	_ = must(c.BulkUpdateVideos(ctx, ids[:1], VideoBulkUpdate{Clear: []VideoField{FieldCode, FieldDate}, TagIDs: []int{tag.ID}, TagMode: BulkRemove}))(t)
+	a, b := must(c.GetVideo(ctx, ids[0]))(t), must(c.GetVideo(ctx, ids[1]))(t)
+	if a.Code != nil || a.Date != nil || !a.Organized || len(a.Tags) != 0 {
+		t.Errorf("cleared video = %+v", a)
+	}
+	if b.Code == nil || *b.Code != "C-1" || b.Date == nil || *b.Date != "2020-05" || len(b.Tags) != 1 {
+		t.Errorf("updated video = %+v", b)
+	}
+	if e := must(c.Engagement(ctx, KindVideo, ids[1]))(t); !e.Favorite {
+		t.Errorf("engagement = %+v", e)
+	}
+}
