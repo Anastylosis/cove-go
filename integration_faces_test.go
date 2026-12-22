@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 )
 
 type faceRig struct {
@@ -198,3 +199,60 @@ func TestIntegrationFaceEditing(t *testing.T) {
 		}
 	}
 }
+
+func TestIntegrationFaceReview(t *testing.T) {
+	ctx := context.Background()
+	r := newFaceRig(t)
+	c := r.c
+	f, d := r.face("")
+	found := false
+	for _, u := range must(c.UnlinkedFaces(ctx, 100))(t) {
+		found = found || u.ID == f.ID
+	}
+	if !found {
+		t.Error("UnlinkedFaces lacks the new face")
+	}
+	if fs := must(c.AIRunFaces(ctx, time.Now().Add(-time.Hour), time.Now(), 5))(t); len(fs) != 0 {
+		t.Errorf("AIRunFaces = %+v", fs)
+	}
+	_ = must(c.LinkFaces(ctx, FaceLinks{PerformerID: r.performer.ID, RejectIDs: []int{f.ID}}))(t)
+	for cat, want := range map[FaceReviewCategory]int{FaceReviewRejected: 1, FaceReviewSuggested: 0, FaceReviewReady: 0, FaceReviewUnsure: 0,
+		FaceReviewConflicts: 0, FaceReviewVisual: 0, FaceReviewSupported: 0, FaceReviewShared: 0, FaceReviewLimited: 0} {
+		is, n, err := c.PerformerFaceReview(ctx, r.performer.ID, cat, FaceReviewFilter{Query: r.name}, 1, 5)
+		if err != nil || n != want || len(is) != want {
+			t.Errorf("PerformerFaceReview %s = %+v, %d, %v", cat, is, n, err)
+		}
+	}
+
+	if s := must(c.FaceImageSources(ctx, f.ID, []int{d.ID}))(t); s.Cover.Stored || len(s.Sources) != 1 || s.Sources[0].HostID != r.image {
+		t.Errorf("FaceImageSources = %+v", s)
+	}
+	noErr(t, c.SetFaceCover(ctx, f.ID, d.ID))
+	if s := must(c.FaceImageSources(ctx, f.ID, nil))(t); !s.Cover.Stored || !s.Cover.SourceOnFace || *s.Cover.DetectionID != d.ID || len(s.Sources) != 1 {
+		t.Errorf("FaceImageSources after SetFaceCover = %+v", s)
+	}
+	if g := must(c.GetFace(ctx, f.ID))(t); g.CoverImageURL == nil {
+		t.Error("the face has no cover")
+	}
+	if err := c.SetFaceCover(ctx, f.ID, 1<<30); err == nil {
+		t.Error("a cover from a missing detection was set")
+	}
+
+	// Reviewing links needs an extension; the rig has none.
+	for name, err := range map[string]error{
+		"HeldFaces":              second(c.HeldFaces(ctx, r.performer.ID)),
+		"MergeHeldFace":          c.MergeHeldFace(ctx, r.performer.ID, f.ID, f.ID),
+		"FaceAssignments":        third(c.FaceAssignments(ctx, 0, 1, 5)),
+		"KeepFaceAssignment":     c.KeepFaceAssignment(ctx, r.performer.ID, 1),
+		"MoveFaceAssignment":     second(c.MoveFaceAssignment(ctx, f.ID, 1)),
+		"SeparateFaceAssignment": second(c.SeparateFaceAssignment(ctx, f.ID, 1, []int{1})),
+		"ReassignFace":           second(c.ReassignFace(ctx, FaceAssignment{ID: 1, FaceID: f.ID, Concern: ptr("mixed"), Version: ptr("v")}, 0)),
+	} {
+		var he *HTTPError
+		if !errors.As(err, &he) || he.StatusCode != 403 {
+			t.Errorf("%s = %v, want 403", name, err)
+		}
+	}
+}
+
+func third[A, B any](_ A, _ B, err error) error { return err }

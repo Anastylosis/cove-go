@@ -935,6 +935,26 @@ schema FaceMoveAppearancesHostDto
 schema FaceMoveAppearancesResultDto
 schema FaceMoveAppearancesOutcomeDto
 schema FaceFilter
+GET /api/faces/review/unlinked
+GET /api/faces/review/ai-run
+GET /api/faces/review/performer/{performerId}
+GET /api/faces/review/performer/{performerId}/held
+POST /api/faces/{id}/review/performer/{performerId}/merge-held/{mainFaceId}
+GET /api/faces/review/assignments
+POST /api/faces/review/performer/{performerId}/assignments/{findingId}/keep
+POST /api/faces/{id}/assignments/{findingId}/move
+GET /api/faces/{id}/image-sources
+POST /api/faces/{id}/cover/detection
+schema FaceReviewItemDto
+schema FaceReviewSupport
+schema HeldFace
+schema HeldFaceReviewRow
+schema AssignmentEvidence
+schema AssignmentExample
+schema FaceImageSourcesDto
+schema FaceImageSourceDto
+schema FaceCoverStateDto
+schema FaceCoverFromDetectionDto
 # Not wrapped, each with the reason: the operation duplicates one above, or
 # Cove has retired it. The request check rejects them.
 # = POST /api/faces/find

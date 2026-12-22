@@ -1160,6 +1160,29 @@ The calls that take many faces answer for each one: `LinkFaces` and
 `Skipped` and `Failed`. `MoveFaceAppearances` returns an error when any move failed,
 with the outcomes.
 
+### Reviewing faces
+
+`UnlinkedFaces` lists the faces most worth naming. `PerformerFaceReview` goes the other
+way, from a performer to the faces that may be theirs; send the answers together:
+
+```go
+items, total, err := c.PerformerFaceReview(ctx, performerID, cove.FaceReviewReady, cove.FaceReviewFilter{}, 1, 18)
+res, err := c.LinkFaces(ctx, cove.FaceLinks{
+    PerformerID: performerID, FaceIDs: yes, RejectIDs: no, Category: cove.FaceReviewReady,
+})
+```
+
+Rejections are yours alone, not other users'. With `Category` Cove looks again and
+skips the faces whose suggestion changed since you read them.
+
+`FaceAssignments` lists links that look wrong: `KeepFaceAssignment` confirms one,
+`MoveFaceAssignment` and `SeparateFaceAssignment` move single appearances, and
+`ReassignFace` the whole face. These and `HeldFaces` need an extension, and Cove
+answers 403 without one.
+
+`SetFaceCover` cuts the cover out of one of the face's detections; `SetEntityImage`
+with `KindFace` uploads one.
+
 ## Segments and spans
 
 A segment marks a stretch of a video, or an instant when it has no end: where a
