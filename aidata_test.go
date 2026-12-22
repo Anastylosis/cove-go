@@ -15,11 +15,11 @@ func TestDetectionRequests(t *testing.T) {
 		t.Errorf("GetDetection = %+v", d)
 	}
 	_ = must(c.UpdateDetection(ctx, KindImage, 7, 3, d.Definition()))(t)
-	_ = must(c.CreateDetection(ctx, KindVideo, 8, DetectionCreate{ObservedAtSec: ptr(0.0), FrameWidth: 1, FrameHeight: 1, Class: "cat", W: 1, H: 1}))(t)
+	_ = must(c.CreateDetection(ctx, KindVideo, 8, DetectionDefinition{ObservedAtSec: ptr(0.0), FrameWidth: 1, FrameHeight: 1, Class: "cat", W: 1, H: 1}))(t)
 	noErr(t, c.DeleteDetection(ctx, KindVideo, 8, 3))
 	_ = must(c.GetDetection(ctx, KindVideo, 8, 3))(t)
-	_ = must(c.UpdateDetection(ctx, KindVideo, 8, 3, DetectionCreate{Class: "cat"}))(t)
-	_ = must(c.CreateDetection(ctx, KindImage, 7, DetectionCreate{Class: "cat"}))(t)
+	_ = must(c.UpdateDetection(ctx, KindVideo, 8, 3, DetectionDefinition{Class: "cat"}))(t)
+	_ = must(c.CreateDetection(ctx, KindImage, 7, DetectionDefinition{Class: "cat"}))(t)
 	noErr(t, c.DeleteDetection(ctx, KindImage, 7, 3))
 	wantReqs(t, *got, []reqCase{
 		{"GET", "/api/images/7/detections/3", ""},
@@ -114,7 +114,7 @@ func TestAIDataRequests(t *testing.T) {
 		t.Errorf("AIDataSummary = %+v", s)
 	}
 	_ = must(c.AIDataSummary(ctx, AIDataScope{}))(t)
-	if n := must(c.PurgeAIData(ctx, AIDataPurge{AIDataScope: AIDataScope{SourceKey: "s", Kinds: []AIDataKind{AIShotSets}}}))(t); n["aiRun"] != 1 {
+	if n := must(c.PurgeAIData(ctx, AIDataPurge{AIDataScope: AIDataScope{SourceKey: "s", Kinds: []AIDataKind{AIShotSets}}}))(t); n[AIRuns] != 1 {
 		t.Errorf("PurgeAIData = %v", n)
 	}
 	_ = must(c.PurgeAIData(ctx, AIDataPurge{DryRun: true}))(t)
@@ -122,7 +122,7 @@ func TestAIDataRequests(t *testing.T) {
 	wantReqs(t, *got, []reqCase{
 		{"GET", "/api/ai-data/summary?hostId=5&hostType=video&kinds=segment%2Cface&sourceKey=s", ""},
 		{"GET", "/api/ai-data/summary", ""},
-		{"POST", "/api/ai-data/purge", `{"sourceKey":"s","kinds":["shotset"],"dryRun":false}`},
+		{"POST", "/api/ai-data/purge", `{"sourceKey":"s","kinds":["shotSet"],"dryRun":false}`},
 		{"POST", "/api/ai-data/purge", `{"dryRun":true}`},
 		{"POST", "/api/ai-data/purge", `{"dryRun":false}`},
 	})
@@ -138,6 +138,10 @@ func TestAIRefusals(t *testing.T) {
 		purge(AIDataScope{Kinds: []AIDataKind{AISegments}}),
 		purge(AIDataScope{HostType: KindVideo}),
 		purge(AIDataScope{HostID: 5}),
+		purge(AIDataScope{SourceKey: "s"}),
+		purge(AIDataScope{SourceKey: "s", HostType: KindVideo, Kinds: []AIDataKind{AISegments}}),
+		purge(AIDataScope{HostType: KindVideo, HostID: -1, Kinds: []AIDataKind{AISegments}}),
+		second(c.DeleteEmbeddings(ctx, AIDataScope{SourceKey: "s", HostType: KindVideo})),
 		purge(AIDataScope{SourceKey: " "}),
 		second(c.DeleteEmbeddings(ctx, AIDataScope{})),
 		second(c.DeleteEmbeddings(ctx, AIDataScope{SourceKey: "s", Kinds: []AIDataKind{AIFaces}})),
@@ -145,7 +149,7 @@ func TestAIRefusals(t *testing.T) {
 		second(c.SearchEmbeddings(ctx, EmbeddingSearch{Text: "x"})),
 		second(c.AIRunFacets(ctx, KindTag, "")),
 		second(c.Detections(ctx, KindAudio, 1)),
-		second(c.CreateDetection(ctx, KindVideo, 1, DetectionCreate{Extra: json.RawMessage(`{}`)})),
+		second(c.CreateDetection(ctx, KindVideo, 1, DetectionDefinition{Extra: json.RawMessage(`{}`)})),
 		c.DeleteDetection(ctx, KindTag, 1, 1),
 	} {
 		if err == nil {

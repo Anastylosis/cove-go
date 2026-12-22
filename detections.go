@@ -40,9 +40,9 @@ type Detection struct {
 	UpdatedAt   time.Time `json:"updatedAt"`
 }
 
-// DetectionCreate is a detection to save, with the fields of [Detection].
+// DetectionDefinition is a detection to save, with the fields of [Detection].
 // Empty fields after H are not sent.
-type DetectionCreate struct {
+type DetectionDefinition struct {
 	ObservedAtSec *float64        `json:"observedAtSec,omitempty"`
 	FrameWidth    int             `json:"frameWidth"`
 	FrameHeight   int             `json:"frameHeight"`
@@ -61,8 +61,8 @@ type DetectionCreate struct {
 }
 
 // Definition is the detection as [Client.UpdateDetection] takes it back.
-func (d Detection) Definition() DetectionCreate {
-	return DetectionCreate{
+func (d Detection) Definition() DetectionDefinition {
+	return DetectionDefinition{
 		ObservedAtSec: d.ObservedAtSec, FrameWidth: d.FrameWidth, FrameHeight: d.FrameHeight,
 		Class: d.Class, Score: d.Score, X: d.X, Y: d.Y, W: d.W, H: d.H, Extra: d.Extra,
 		RefKind: deref(d.RefKind), RefID: deref(d.RefID), GroupKey: deref(d.GroupKey),
@@ -94,20 +94,20 @@ func (c *Client) GetDetection(ctx context.Context, host Kind, hostID, id int) (*
 
 // CreateDetection saves a detection in a video or image. Cove finds nothing
 // by itself: this is how another program's findings get in.
-func (c *Client) CreateDetection(ctx context.Context, host Kind, hostID int, d DetectionCreate) (*Detection, error) {
+func (c *Client) CreateDetection(ctx context.Context, host Kind, hostID int, d DetectionDefinition) (*Detection, error) {
 	return c.detectionCall(ctx, http.MethodPost, host, hostID, 0, &d)
 }
 
 // UpdateDetection replaces a detection whole: start from
 // [Detection.Definition].
-func (c *Client) UpdateDetection(ctx context.Context, host Kind, hostID, id int, d DetectionCreate) (*Detection, error) {
+func (c *Client) UpdateDetection(ctx context.Context, host Kind, hostID, id int, d DetectionDefinition) (*Detection, error) {
 	if d.SourceKey == "" {
 		d.SourceKey = "user" // an update has to say so
 	}
 	return c.detectionCall(ctx, http.MethodPut, host, hostID, id, &d)
 }
 
-func (c *Client) detectionCall(ctx context.Context, method string, host Kind, hostID, id int, d *DetectionCreate) (*Detection, error) {
+func (c *Client) detectionCall(ctx context.Context, method string, host Kind, hostID, id int, d *DetectionDefinition) (*Detection, error) {
 	path, err := detectionsPath(host, hostID)
 	if err != nil {
 		return nil, err

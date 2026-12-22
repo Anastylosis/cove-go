@@ -19,6 +19,8 @@ type Face struct {
 	Label         *string `json:"label"`
 	PerformerID   *int    `json:"performerId"` // who it is; nil when nobody said
 	PerformerName *string `json:"performerName"`
+	// CoverImageURL is in lists a crop of a detection when no cover is stored:
+	// [Client.FaceImageSources] tells.
 	CoverImageURL *string `json:"coverImageUrl"`
 	Ignored       bool    `json:"ignored"`
 	// MergedIntoFaceID is the face that took this one over.
@@ -47,8 +49,8 @@ func (f *Face) scrub() {
 }
 
 // Definition is the face as [Client.UpdateFace] takes it back.
-func (f Face) Definition() FaceCreate {
-	return FaceCreate{Label: deref(f.Label), PerformerID: f.PerformerID, Ignored: f.Ignored, PrimarySourceKey: deref(f.PrimarySourceKey)}
+func (f Face) Definition() FaceDefinition {
+	return FaceDefinition{Label: deref(f.Label), PerformerID: f.PerformerID, Ignored: f.Ignored, PrimarySourceKey: deref(f.PrimarySourceKey)}
 }
 
 // FaceMatch is a performer suggested for a face.
@@ -57,7 +59,7 @@ type FaceMatch struct {
 	PerformerID   int     `json:"performerId"`
 	PerformerName string  `json:"performerName"`
 	CoverImageURL *string `json:"coverImageUrl"`
-	Confidence    float64 `json:"confidence"`
+	Confidence    float64 `json:"confidence"` // 0 to 100, unlike any Similarity
 	// LocalPerformerID is the performer in the library, when there is one.
 	LocalPerformerID       *int    `json:"localPerformerId"`
 	ExternalURL            *string `json:"externalUrl"`
@@ -66,8 +68,8 @@ type FaceMatch struct {
 	LocalPerformerIsLocalOnly bool `json:"localPerformerIsLocalOnly"`
 }
 
-// FaceCreate is a face to save.
-type FaceCreate struct {
+// FaceDefinition is a face to save, whole.
+type FaceDefinition struct {
 	Label            string `json:"label,omitempty"`
 	PerformerID      *int   `json:"performerId,omitempty"`
 	Ignored          bool   `json:"ignored"`
@@ -78,9 +80,11 @@ type FaceCreate struct {
 // never found, only the one that took it over.
 type FaceFilter struct {
 	LabelIncludes string // a substring of the label, case-insensitively
-	PathIncludes  string // a substring of the path of a file it appears in
-	PerformerIDs  []int  // linked to any of these performers
-	Linked        *bool  // linked to a performer at all
+	// PathIncludes is a substring of the path of a file with a recorded
+	// appearance; a detection alone is not one.
+	PathIncludes  string
+	PerformerIDs  []int // linked to any of these performers
+	Linked        *bool // linked to a performer at all
 	Ignored       *bool
 	HasSuggestion *bool
 	// Criteria passes any of Cove's face criteria as they are, merged in
@@ -150,13 +154,13 @@ func (c *Client) GetFace(ctx context.Context, id int) (*Face, error) {
 
 // CreateFace saves a face. Detections join it through their RefKind "face"
 // and RefID.
-func (c *Client) CreateFace(ctx context.Context, f FaceCreate) (*Face, error) {
+func (c *Client) CreateFace(ctx context.Context, f FaceDefinition) (*Face, error) {
 	return c.faceCall(ctx, http.MethodPost, "/api/faces", f)
 }
 
-// UpdateFace replaces a face's fields, its link to a performer included:
-// start from [Face.Definition].
-func (c *Client) UpdateFace(ctx context.Context, id int, f FaceCreate) (*Face, error) {
+// UpdateFace replaces all of a face's fields, **so a definition without a
+// PerformerID unlinks it**: start from [Face.Definition].
+func (c *Client) UpdateFace(ctx context.Context, id int, f FaceDefinition) (*Face, error) {
 	return c.faceCall(ctx, http.MethodPut, facePath(id, ""), f)
 }
 
@@ -176,7 +180,10 @@ func (c *Client) FaceDeleteImpact(ctx context.Context, id int) (*FaceDeleteImpac
 	return itemCall[FaceDeleteImpact](ctx, c, http.MethodGet, facePath(id, "/delete-impact"), nil)
 }
 
-// DeleteFace deletes a face with what [Client.FaceDeleteImpact] counts.
+// DeleteFace deletes a face with what [Client.FaceDeleteImpact] counts, and
+// takes its performer off the videos and images where only its recorded
+// appearances had put them. For a face with detections alone, call
+// [Client.UnlinkFace] first: else they stay.
 func (c *Client) DeleteFace(ctx context.Context, id int) error {
 	return c.do(ctx, http.MethodDelete, facePath(id, ""), nil, nil)
 }
@@ -196,8 +203,8 @@ func (c *Client) IgnoreFace(ctx context.Context, id int, ignored bool) (*Face, e
 }
 
 // LinkFace says that a face is the performer's, in place of anybody it was
-// linked to. Cove puts the performer on the videos and images it appears in.
-// With setImage the face becomes the performer's image, if they have none and
+// linked to. Cove puts the performer on the videos and images it appears in
+// at that moment; a detection added later does not. With setImage the face becomes the performer's image, if they have none and
 // no remote id.
 func (c *Client) LinkFace(ctx context.Context, id, performerID int, setImage bool) (*Face, error) {
 	if performerID <= 0 {
@@ -229,11 +236,12 @@ func (c *Client) CreatePerformerFromFace(ctx context.Context, id int, name strin
 		map[string]any{"name": name, "setPerformerImage": setImage})
 }
 
-// MergeFace merges a face into the target and returns the merged one, which
-// Cove keeps but no longer lists. The target takes over its performer and
-// label when it has none of its own.
-func (c *Client) MergeFace(ctx context.Context, id, targetID int) (*Face, error) {
-	return c.faceCall(ctx, http.MethodPost, facePath(id, "/merge-into"), map[string]int{"targetFaceId": targetID})
+// MergeFace merges the source into the target face and returns the source,
+// which Cove keeps but no longer lists. The target takes over its performer
+// and label when it has none of its own; otherwise the source's performer goes
+// from the videos and images only it had put them on.
+func (c *Client) MergeFace(ctx context.Context, targetID, sourceID int) (*Face, error) {
+	return c.faceCall(ctx, http.MethodPost, facePath(sourceID, "/merge-into"), map[string]int{"targetFaceId": targetID})
 }
 
 // MergedFace is a face that was merged into another.
@@ -252,7 +260,7 @@ func (c *Client) MergedFaces(ctx context.Context, id int) ([]MergedFace, error) 
 }
 
 // UndoFaceMerge makes a merged face one of its own again; id is the merged
-// face, not the one that took it over.
+// face, not the one that took it over, which keeps a label it took.
 func (c *Client) UndoFaceMerge(ctx context.Context, id int) (*Face, error) {
 	return c.faceCall(ctx, http.MethodPost, facePath(id, "/undo-merge"), nil)
 }
@@ -319,7 +327,8 @@ type HostFace struct {
 }
 
 // FacesIn returns the faces with a recorded appearance in a video or image,
-// which extensions make: a detection alone is not one.
+// which extensions make: a detection alone is not one. A missing video or
+// image has none, without an error.
 func (c *Client) FacesIn(ctx context.Context, host Kind, hostID int) ([]HostFace, error) {
 	if err := checkFaceHost(host, hostID); err != nil {
 		return nil, err
@@ -340,7 +349,7 @@ func checkFaceHost(host Kind, hostID int) error {
 }
 
 // PerformerFaces returns the faces linked to a performer, those with the most
-// appearances first.
+// appearances first; a missing performer has none.
 func (c *Client) PerformerFaces(ctx context.Context, performerID int) ([]Face, error) {
 	return c.faceList(ctx, itemPath(KindPerformer, performerID)+"/faces")
 }
@@ -377,8 +386,9 @@ type SimilarFaceFilter struct {
 	Path       string // in a file under this folder
 	KindFamily string // of the embeddings to compare
 	Linked     *bool  // linked to a performer
-	// OtherPerformer keeps faces linked to somebody else than this one is
-	// (true), or drops those (false).
+	// OtherPerformer false drops faces linked to somebody else than this one
+	// is. True keeps only those, leaves out ignored ones, and returns the
+	// nearest face of each performer; the filters then come before Candidates.
 	OtherPerformer *bool
 	Rejected       *bool // as [SimilarFace.Rejected]
 	// Candidates is how many of the nearest faces are looked at before the
@@ -387,7 +397,8 @@ type SimilarFaceFilter struct {
 }
 
 // SimilarFaces returns one page (1-based, at most [MaxPerPage]) of the faces
-// nearest to one, nearest first, and how many there are. Cove compares
+// nearest to one, nearest first, and how many there are, never more than
+// Candidates. Cove compares
 // embeddings, so there is none for a face without; nor is a missing face an
 // error.
 func (c *Client) SimilarFaces(ctx context.Context, id int, f SimilarFaceFilter, pageNum, perPage int) ([]SimilarFace, int, error) {
@@ -406,7 +417,9 @@ func (c *Client) SimilarFaces(ctx context.Context, id int, f SimilarFaceFilter, 
 	return fs, n, err
 }
 
-// FaceCapabilities is what the installed extensions can do with faces.
+// FaceCapabilities is what the installed extensions can do with faces for
+// your account: the last two also need the right to edit faces and to see
+// every video, image, performer and embedding.
 type FaceCapabilities struct {
 	// EditOccurrences is needed by FaceTracks, SplitFace, FaceNotPresent and
 	// MoveFaceAppearances.
@@ -418,8 +431,7 @@ type FaceCapabilities struct {
 	ReviewHeldFaces  bool `json:"canReviewHeldFaces"`
 }
 
-// FaceCapabilities tells what the installed extensions can do with faces: on
-// a server without any, nothing.
+// FaceCapabilities tells what face extensions offer you: without any, nothing.
 func (c *Client) FaceCapabilities(ctx context.Context) (*FaceCapabilities, error) {
 	return itemCall[FaceCapabilities](ctx, c, http.MethodGet, "/api/faces/capabilities", nil)
 }
@@ -467,8 +479,10 @@ type FaceVerdict string
 // The verdicts Cove knows.
 const (
 	FaceAccept FaceVerdict = "accept" // link the face to the performer
-	FaceReject FaceVerdict = "reject" // never suggest them to you again
-	FaceMerge  FaceVerdict = "merge"  // accept, and merge SecondaryPerformerIDs in
+	// FaceReject stops suggesting them: to you, or to everybody when their
+	// PerformerID is negative. It does not undo a link.
+	FaceReject FaceVerdict = "reject"
+	FaceMerge  FaceVerdict = "merge" // accept, and merge SecondaryPerformerIDs in
 )
 
 // FaceDecision answers a suggestion. Only merging needs one to be there: a
@@ -486,7 +500,8 @@ type FaceDecision struct {
 	ReferenceUpdateMetadata bool   `json:"referenceUpdateMetadata,omitempty"`
 }
 
-// DecideFaceSuggestion records your answer to a suggestion.
+// DecideFaceSuggestion records your answer to a suggestion. It needs an
+// account: Cove answers 401 when it runs with none.
 func (c *Client) DecideFaceSuggestion(ctx context.Context, id int, d FaceDecision) (*Face, error) {
 	return c.faceCall(ctx, http.MethodPost, facePath(id, "/suggestions/decision"), d)
 }
@@ -506,12 +521,13 @@ type FaceFailed struct {
 // FaceTopLinks says which faces to link to their first suggestion.
 type FaceTopLinks struct {
 	FaceIDs []int `json:"faceIds"`
-	// CreateFromReference creates performers the library lacks; without it
-	// their faces are skipped.
+	// CreateFromReference creates a performer for a face whose suggestions are
+	// all missing from the library; without it such faces are skipped.
 	CreateFromReference bool `json:"createFromReference,omitempty"`
 	// LinkConflicting takes the first of competing suggestions, and
 	// MergeConflicting with it merges the others into that performer.
-	// Without it such faces are skipped.
+	// Without it such faces are skipped. It can create a performer even
+	// without CreateFromReference.
 	LinkConflicting  bool `json:"linkConflicting,omitempty"`
 	MergeConflicting bool `json:"mergeConflicting,omitempty"`
 }
@@ -524,7 +540,10 @@ type FaceTopLinkResult struct {
 	Failed    []FaceFailed  `json:"failed"`
 }
 
-// LinkTopSuggestions links each face to the performer suggested first.
+// LinkTopSuggestions links each face to the first suggested performer that is
+// in the library, **which can be a far weaker match than the first one**,
+// [Face].TopSuggestion. It links ignored faces too. The call is not held to
+// the HTTP client's timeout.
 func (c *Client) LinkTopSuggestions(ctx context.Context, l FaceTopLinks) (*FaceTopLinkResult, error) {
 	if len(l.FaceIDs) == 0 {
 		return nil, errors.New("cove: linking faces needs their ids")
@@ -532,14 +551,15 @@ func (c *Client) LinkTopSuggestions(ctx context.Context, l FaceTopLinks) (*FaceT
 	if l.MergeConflicting && !l.LinkConflicting {
 		return nil, errors.New("cove: MergeConflicting does nothing without LinkConflicting")
 	}
-	return itemCall[FaceTopLinkResult](ctx, c, http.MethodPost, "/api/faces/batch/link-top-suggestion", l)
+	return itemCall[FaceTopLinkResult](context.WithValue(ctx, noTimeout{}, true), c, http.MethodPost, "/api/faces/batch/link-top-suggestion", l)
 }
 
 // FaceReviewCategory is a group of unlinked faces to review for a performer.
 type FaceReviewCategory string
 
-// The first four need an extension that suggests, FaceReviewVisual and
-// FaceReviewConflicts only embeddings.
+// All but FaceReviewVisual and FaceReviewRejected need an extension that
+// suggests. Without GroupSuggestions in [FaceCapabilities], FaceReviewReady and
+// the finer groups are empty and FaceReviewUnsure holds everything.
 const (
 	FaceReviewSuggested FaceReviewCategory = "suggested" // all suggested as the performer
 	FaceReviewReady     FaceReviewCategory = "ready"     // of those, with strong evidence from other files
@@ -558,10 +578,11 @@ type FaceLinks struct {
 	PerformerID int   `json:"performerId"`
 	FaceIDs     []int `json:"faceIds"` // to link, unless you rejected them before
 	RejectIDs   []int `json:"rejectFaceIds,omitempty"`
-	// OverrideIDs are linked although you rejected them.
+	// OverrideIDs are linked although you rejected them. Cove refuses them
+	// with the Category ready, supported, shared or limited.
 	OverrideIDs []int `json:"overrideRejectFaceIds,omitempty"`
-	// Category is where a review found them: Cove then checks that they still
-	// belong there, and skips those that do not.
+	// Category is where a review found them: Cove then skips those whose
+	// suggestion changed since. It does not look for conflicts and rejected.
 	Category FaceReviewCategory `json:"reviewCategory,omitempty"`
 }
 
@@ -575,7 +596,9 @@ type FaceLinkResult struct {
 }
 
 // LinkFaces links faces to one performer and records those that are not
-// theirs. Unlike [Client.LinkFace] it skips a face that is already linked.
+// theirs, for you alone. Unlike [Client.LinkFace] it skips a face that is
+// already linked, and an ignored one. The call is not held to the HTTP
+// client's timeout.
 func (c *Client) LinkFaces(ctx context.Context, l FaceLinks) (*FaceLinkResult, error) {
 	if len(l.FaceIDs)+len(l.RejectIDs)+len(l.OverrideIDs) == 0 {
 		return nil, errors.New("cove: linking faces needs their ids")
@@ -583,7 +606,7 @@ func (c *Client) LinkFaces(ctx context.Context, l FaceLinks) (*FaceLinkResult, e
 	if l.FaceIDs == nil {
 		l.FaceIDs = []int{}
 	}
-	return itemCall[FaceLinkResult](ctx, c, http.MethodPost, "/api/faces/batch/link", l)
+	return itemCall[FaceLinkResult](context.WithValue(ctx, noTimeout{}, true), c, http.MethodPost, "/api/faces/batch/link", l)
 }
 
 // FaceTrack is one continuous appearance of a face in a video or image.
@@ -689,8 +712,11 @@ type faceMoves struct {
 
 // MoveFaceAppearances moves appearances off a face, in any number of videos
 // and images. With a performerID the new faces this makes are linked to that
-// performer and merged into one; 0 leaves them unlinked. When some of it
-// failed the error says so, and the outcomes are returned with it.
+// performer and merged into one; 0 leaves them unlinked. **An existing face
+// that takes some keeps its own performer or none**: check CreatedNewFace.
+// AlreadyMoved is no error. When some of it failed the error says so, and the
+// outcomes are returned with it. The call is not held to the HTTP client's
+// timeout.
 func (c *Client) MoveFaceAppearances(ctx context.Context, id int, moves []FaceMove, performerID int) ([]FaceMoved, error) {
 	if len(moves) == 0 {
 		return nil, errors.New("cove: moving appearances needs a video or image")
@@ -710,7 +736,7 @@ func (c *Client) moveFaces(ctx context.Context, path string, body any) ([]FaceMo
 	var out struct {
 		Outcomes []FaceMoved `json:"outcomes"`
 	}
-	if err := c.do(ctx, http.MethodPost, path, body, &out); err != nil {
+	if err := c.do(context.WithValue(ctx, noTimeout{}, true), http.MethodPost, path, body, &out); err != nil {
 		return nil, err
 	}
 	var errs []error

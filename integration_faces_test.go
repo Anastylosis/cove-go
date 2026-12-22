@@ -32,9 +32,9 @@ func newFaceRig(t *testing.T) *faceRig {
 func (r *faceRig) face(label string) (*Face, *Detection) {
 	r.t.Helper()
 	ctx := context.Background()
-	f := must(r.c.CreateFace(ctx, FaceCreate{Label: r.name + label, PrimarySourceKey: r.name}))(r.t)
+	f := must(r.c.CreateFace(ctx, FaceDefinition{Label: r.name + label, PrimarySourceKey: r.name}))(r.t)
 	r.t.Cleanup(func() { _ = r.c.DeleteFace(context.Background(), f.ID) })
-	d := must(r.c.CreateDetection(ctx, KindImage, r.image, DetectionCreate{FrameWidth: 100, FrameHeight: 100, Class: "face", Score: 0.9,
+	d := must(r.c.CreateDetection(ctx, KindImage, r.image, DetectionDefinition{FrameWidth: 100, FrameHeight: 100, Class: "face", Score: 0.9,
 		X: 0.1, Y: 0.1, W: 0.8, H: 0.8, RefKind: "face", RefID: int64(f.ID), SourceKey: r.name}))(r.t)
 	return f, d
 }
@@ -96,7 +96,7 @@ func TestIntegrationFaces(t *testing.T) {
 	_ = must(c.IgnoreFace(ctx, a.ID, false))(t)
 
 	// b goes into a, which takes its label, and comes back.
-	if f := must(c.MergeFace(ctx, b.ID, a.ID))(t); f.MergedIntoFaceID == nil || *f.MergedIntoFaceID != a.ID {
+	if f := must(c.MergeFace(ctx, a.ID, b.ID))(t); f.MergedIntoFaceID == nil || *f.MergedIntoFaceID != a.ID {
 		t.Errorf("MergeFace = %+v", f)
 	}
 	if g := must(c.GetFace(ctx, a.ID))(t); g.Label == nil || *g.Label != r.name+"-b" || g.DetectionCount != 2 {
@@ -177,6 +177,15 @@ func TestIntegrationFaceLinks(t *testing.T) {
 	if p.ImagePath == nil {
 		t.Error("the performer did not get the face as image")
 	}
+	// Only recorded appearances are looked at here: see DeleteFace.
+	noErr(t, c.DeleteFace(ctx, n.ID))
+	left := false
+	for _, x := range must(c.GetImage(ctx, r.image))(t).Performers {
+		left = left || x.ID == p.ID
+	}
+	if !left {
+		t.Error("deleting a face with only detections took its performer off the image: correct DeleteFace's comment")
+	}
 }
 
 // The rig has no extension that edits faces.
@@ -239,14 +248,17 @@ func TestIntegrationFaceReview(t *testing.T) {
 	}
 
 	// Reviewing links needs an extension; the rig has none.
+	doubt := FaceAssignment{ID: 1, FaceID: f.ID, Concern: ptr("mixed"), Version: ptr("v"), OtherPerformerID: ptr(1),
+		Samples: []AssignmentSample{{AppearanceID: 1, Flagged: true}}}
 	for name, err := range map[string]error{
 		"HeldFaces":              second(c.HeldFaces(ctx, r.performer.ID)),
 		"MergeHeldFace":          c.MergeHeldFace(ctx, r.performer.ID, f.ID, f.ID),
 		"FaceAssignments":        third(c.FaceAssignments(ctx, 0, 1, 5)),
 		"KeepFaceAssignment":     c.KeepFaceAssignment(ctx, r.performer.ID, 1),
-		"MoveFaceAssignment":     second(c.MoveFaceAssignment(ctx, f.ID, 1)),
-		"SeparateFaceAssignment": second(c.SeparateFaceAssignment(ctx, f.ID, 1, []int{1})),
-		"ReassignFace":           second(c.ReassignFace(ctx, FaceAssignment{ID: 1, FaceID: f.ID, Concern: ptr("mixed"), Version: ptr("v")}, 0)),
+		"MoveFaceAssignment":     second(c.MoveFaceAssignment(ctx, doubt)),
+		"SeparateFaceAssignment": second(c.SeparateFaceAssignment(ctx, doubt, []int{1})),
+		"ReassignFace":           second(c.ReassignFace(ctx, doubt, r.performer.ID)),
+		"UnassignFace":           second(c.UnassignFace(ctx, doubt)),
 	} {
 		var he *HTTPError
 		if !errors.As(err, &he) || he.StatusCode != 403 {
@@ -256,3 +268,36 @@ func TestIntegrationFaceReview(t *testing.T) {
 }
 
 func third[A, B any](_ A, _ B, err error) error { return err }
+
+// A purge of faces and tags reaches beyond its scope, as AIDataPurge says.
+func TestIntegrationAIPurgeReach(t *testing.T) {
+	ctx := context.Background()
+	r := newFaceRig(t)
+	c := r.c
+	f, elsewhere := r.face("")
+	im := r.scratch.image(ctx, r.name+"-2.jpg").ID
+	tag := must(c.CreateTag(ctx, TagCreate{Name: r.name}))(t)
+	t.Cleanup(func() { _ = c.DeleteTag(context.Background(), tag.ID) })
+	_ = must(c.UpdateImage(ctx, im, ImageUpdate{TagIDs: []int{tag.ID}}))(t)
+	_ = must(c.CreateDetection(ctx, KindImage, im, DetectionDefinition{FrameWidth: 1, FrameHeight: 1, Class: "face", W: 1, H: 1,
+		RefKind: "face", RefID: int64(f.ID), SourceKey: r.name + "-2"}))(t)
+	here := AIDataScope{HostType: KindImage, HostID: im}
+
+	if s := must(c.AIDataSummary(ctx, here))(t); s.Totals[AITagApplications] != 1 || s.Totals[AIFaces] != 1 {
+		t.Errorf("AIDataSummary = %+v", s)
+	}
+	here.Kinds = []AIDataKind{AIFaces}
+	if n := must(c.PurgeAIData(ctx, AIDataPurge{AIDataScope: here}))(t); n[AIFaces] != 1 || n[AIDetections] != 2 {
+		t.Errorf("purging faces = %v", n)
+	}
+	if _, err := c.GetDetection(ctx, KindImage, r.image, elsewhere.ID); !errors.Is(err, ErrNotFound) {
+		t.Errorf("the face's detection in the other image = %v, want ErrNotFound", err)
+	}
+	here.Kinds = []AIDataKind{AITagApplications}
+	if n := must(c.PurgeAIData(ctx, AIDataPurge{AIDataScope: here}))(t); n[AITagApplications] != 1 {
+		t.Errorf("purging tags = %v", n)
+	}
+	if g := must(c.GetImage(ctx, im))(t); len(g.Tags) != 0 {
+		t.Errorf("tags after the purge = %+v", g.Tags)
+	}
+}

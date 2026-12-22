@@ -186,7 +186,9 @@ type EmbeddingFilter struct {
 }
 
 // FindEmbeddings returns one page of embeddings (1-based, at most 250),
-// newest first, and how many match.
+// newest first, and how many match. Cove does not order embeddings saved
+// together, so pages can repeat or skip some: check their ids against the
+// total, or narrow f to one item.
 func (c *Client) FindEmbeddings(ctx context.Context, f EmbeddingFilter, pageNum, perPage int) ([]Embedding, int, error) {
 	v := url.Values{}
 	setValues(v, map[string]string{"hostType": string(f.HostType), "kind": f.Kind, "kindFamily": f.KindFamily, "sourceKey": f.SourceKey, "sourceRunId": f.SourceRunID})
@@ -241,19 +243,21 @@ func (c *Client) SearchEmbeddings(ctx context.Context, s EmbeddingSearch) ([]Emb
 // AIDataKind is a kind of data AI extensions save.
 type AIDataKind string
 
-// AI data kinds.
+// AI data kinds. AIRuns is only a result of [Client.PurgeAIData].
 const (
 	AIEmbeddings      AIDataKind = "embedding"
 	AIDetections      AIDataKind = "detection"
 	AISegments        AIDataKind = "segment"
-	AITagApplications AIDataKind = "tagapplication"
+	AITagApplications AIDataKind = "tagApplication"
 	AIFaces           AIDataKind = "face"
-	AIShotSets        AIDataKind = "shotset"
+	AIShotSets        AIDataKind = "shotSet"
+	AIRuns            AIDataKind = "aiRun"
 )
 
 // AIDataScope picks AI data; every set field must match. **Cove does not tell
-// what a person made from what an AI did**: segments, detections and faces
-// made by hand have the SourceKey "user" and match a scope without one.
+// what a person made from what an AI did**: tags, segments, detections and
+// faces made by hand have the SourceKey "user" and match a scope without one,
+// and shot sets edited by hand keep their source.
 type AIDataScope struct {
 	SourceKey   string       `json:"sourceKey,omitempty"`
 	SourceRunID string       `json:"sourceRunId,omitempty"` // an [AIRun].RunKey
@@ -265,6 +269,9 @@ type AIDataScope struct {
 }
 
 func (s AIDataScope) check() error {
+	if s.HostID < 0 {
+		return errors.New("cove: a negative HostID")
+	}
 	if s.HostID != 0 && s.HostType == "" {
 		return errors.New("cove: AI data of one item needs its HostType as well: ids repeat between kinds")
 	}
@@ -276,9 +283,10 @@ func (s AIDataScope) check() error {
 	return nil
 }
 
-// narrow reports whether s is less than a whole library's data.
+// narrow reports whether s is less than a whole library's data. A HostType
+// alone is not: its HostID may have been forgotten.
 func (s AIDataScope) narrow() bool {
-	return s.SourceKey != "" || s.SourceRunID != "" || s.Model != "" || s.HostID != 0
+	return (s.SourceKey != "" || s.SourceRunID != "" || s.Model != "" || s.HostID != 0) && (s.HostType == "" || s.HostID != 0)
 }
 
 // AIDataSummary counts AI data.
@@ -315,32 +323,46 @@ func (c *Client) AIDataSummary(ctx context.Context, s AIDataScope) (*AIDataSumma
 	return itemCall[AIDataSummary](ctx, c, http.MethodGet, withQuery("/api/ai-data/summary", v), nil)
 }
 
-// AIDataPurge says what [Client.PurgeAIData] deletes.
+// AIDataPurge says what [Client.PurgeAIData] deletes. Two Kinds reach further
+// than the scope:
+//   - **AIFaces deletes every face with any data in the scope, with all it has
+//     in the whole library**, from every source. Purging the faces of one
+//     video deletes the people in it from all others.
+//   - AITagApplications takes the tags themselves off, handmade ones too,
+//     where nothing else put them.
 type AIDataPurge struct {
 	AIDataScope
-	// WholeLibrary allows a scope without a SourceKey, SourceRunID, Model or
-	// HostID, **which deletes what was made by hand as well**.
+	// WholeLibrary allows empty Kinds, meaning all; a scope without a
+	// SourceKey, SourceRunID, Model or HostID; and a HostType without a
+	// HostID. **It deletes what was made by hand as well.**
 	WholeLibrary bool `json:"-"`
-	DryRun       bool `json:"dryRun"` // only count
+	// DryRun only counts, whatever the scope. AIRuns comes out too low.
+	DryRun bool `json:"dryRun"`
 }
 
-var errWideAIPurge = errors.New("cove: this would delete AI data across the whole library, handmade segments, detections and faces included; name a source, run, model or item, or set WholeLibrary")
+var errWideAIPurge = errors.New("cove: this would delete AI data across the whole library, handmade tags, segments, detections and faces included; name a source, run, model or item, or set WholeLibrary")
 
-// PurgeAIData deletes AI data for good and returns how many of each kind;
-// the runs nothing is left of go as well, as "aiRun". Deleting faces deletes
-// their detections, segments and embeddings.
-func (c *Client) PurgeAIData(ctx context.Context, p AIDataPurge) (map[string]int, error) {
+// PurgeAIData deletes AI data for good and returns how many of each kind, and
+// of the finished AIRuns nothing is left of. With empty Kinds and a source
+// that has no runs, those are the runs of all sources. Performers put on
+// videos and images by a purged face stay there. The call is not held to the
+// HTTP client's timeout: **stopped halfway, a purge stays half done.**
+func (c *Client) PurgeAIData(ctx context.Context, p AIDataPurge) (map[AIDataKind]int, error) {
 	if err := p.check(); err != nil {
 		return nil, err
 	}
 	if !p.DryRun && !p.WholeLibrary && !p.narrow() {
 		return nil, errWideAIPurge
 	}
+	if !p.DryRun && !p.WholeLibrary && len(p.Kinds) == 0 {
+		return nil, errors.New("cove: a purge needs its Kinds: with none it takes all, and faces and tags reach beyond the scope")
+	}
 	return c.purge(ctx, http.MethodPost, "/api/ai-data/purge", p)
 }
 
 // DeleteEmbeddings deletes the embeddings in s and returns how many. Kinds
-// must be empty, and s has to name a source, run, model or item.
+// must be empty, and s has to name a source, run, model or item. It is not
+// held to the HTTP client's timeout.
 func (c *Client) DeleteEmbeddings(ctx context.Context, s AIDataScope) (int, error) {
 	if err := s.check(); err != nil {
 		return 0, err
@@ -349,12 +371,13 @@ func (c *Client) DeleteEmbeddings(ctx context.Context, s AIDataScope) (int, erro
 		return 0, errors.New("cove: deleting embeddings needs a source, run, model or item, and no Kinds")
 	}
 	n, err := c.purge(ctx, http.MethodDelete, "/api/embeddings", s)
-	return n["embedding"], err
+	return n[AIEmbeddings], err
 }
 
-func (c *Client) purge(ctx context.Context, method, path string, body any) (map[string]int, error) {
+func (c *Client) purge(ctx context.Context, method, path string, body any) (map[AIDataKind]int, error) {
 	var out struct {
-		Removed map[string]int `json:"removedCounts"`
+		Removed map[AIDataKind]int `json:"removedCounts"`
 	}
-	return out.Removed, c.do(ctx, method, path, body, &out)
+	err := c.do(context.WithValue(ctx, noTimeout{}, true), method, path, body, &out)
+	return out.Removed, err
 }

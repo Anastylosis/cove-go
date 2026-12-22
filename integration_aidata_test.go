@@ -20,7 +20,7 @@ func TestIntegrationDetections(t *testing.T) {
 		kind Kind
 		id   int
 	}{{KindVideo, video}, {KindImage, image}} {
-		in := DetectionCreate{FrameWidth: 100, FrameHeight: 50, Class: "face", Score: 0.5, X: 0.25, Y: 0.25, W: 0.5, H: 0.5,
+		in := DetectionDefinition{FrameWidth: 100, FrameHeight: 50, Class: "face", Score: 0.5, X: 0.25, Y: 0.25, W: 0.5, H: 0.5,
 			Extra: []byte(`{"a":1}`), RefKind: "cove-go-it", RefID: 1 << 40, GroupKey: "g", SourceKey: src, SourceRunID: "run"}
 		if h.kind == KindVideo {
 			in.ObservedAtSec = ptr(1.5)
@@ -52,7 +52,7 @@ func TestIntegrationAIData(t *testing.T) {
 	c := writeClient(t)
 	src := "cove-go-it-" + randHex(3)
 	video := rigVideos(t, c, 1)[0].ID
-	det := DetectionCreate{ObservedAtSec: ptr(1.0), FrameWidth: 1, FrameHeight: 1, Class: "cat", W: 1, H: 1, SourceKey: src}
+	det := DetectionDefinition{ObservedAtSec: ptr(1.0), FrameWidth: 1, FrameHeight: 1, Class: "cat", W: 1, H: 1, SourceKey: src}
 	_ = must(c.CreateDetection(ctx, KindVideo, video, det))(t)
 	seg := must(c.CreateSegment(ctx, video, SegmentCreate{StartSec: 1, Kind: "cat", SourceKey: src}))(t)
 	t.Cleanup(func() { _ = c.DeleteSegment(context.Background(), video, seg.ID) })
@@ -62,20 +62,22 @@ func TestIntegrationAIData(t *testing.T) {
 	if s.TotalCount != 2 || s.Totals[AIDetections] != 1 || s.Totals[AISegments] != 1 {
 		t.Errorf("AIDataSummary = %+v", s)
 	}
-	if n := must(c.PurgeAIData(ctx, AIDataPurge{AIDataScope: mine, DryRun: true}))(t); n["detection"] != 1 || n["segment"] != 1 {
+	if n := must(c.PurgeAIData(ctx, AIDataPurge{AIDataScope: mine, DryRun: true}))(t); n[AIDetections] != 1 || n[AISegments] != 1 {
 		t.Errorf("a dry run = %v", n)
 	}
 	only := mine
 	only.Kinds, only.HostType, only.HostID = []AIDataKind{AIDetections}, KindVideo, video
-	if n := must(c.PurgeAIData(ctx, AIDataPurge{AIDataScope: only}))(t); n["detection"] != 1 || n["segment"] != 0 {
+	if n := must(c.PurgeAIData(ctx, AIDataPurge{AIDataScope: only}))(t); n[AIDetections] != 1 || n[AISegments] != 0 {
 		t.Errorf("purging detections = %v", n)
 	}
-	if n := must(c.PurgeAIData(ctx, AIDataPurge{AIDataScope: mine}))(t); n["segment"] != 1 {
+	mine.Kinds = []AIDataKind{AISegments}
+	if n := must(c.PurgeAIData(ctx, AIDataPurge{AIDataScope: mine}))(t); n[AISegments] != 1 {
 		t.Errorf("purging the rest = %v", n)
 	}
 	if s := must(c.AIDataSummary(ctx, mine))(t); s.TotalCount != 0 {
 		t.Errorf("after the purge = %+v", s)
 	}
+	mine.Kinds = nil
 	if n := must(c.DeleteEmbeddings(ctx, mine))(t); n != 0 {
 		t.Errorf("DeleteEmbeddings = %d", n)
 	}

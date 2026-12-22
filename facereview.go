@@ -12,7 +12,8 @@ import (
 
 // UnlinkedFaces returns the faces linked to nobody, neither merged nor
 // ignored, those with the most appearances first: 24 when limit is 0, at most
-// 100. [Client.FindFaces] with Linked false pages through all of them.
+// 100. [Client.FindFaces] with Linked and Ignored false
+// pages through all of them.
 func (c *Client) UnlinkedFaces(ctx context.Context, limit int) ([]Face, error) {
 	v := url.Values{}
 	setID(v, "take", limit)
@@ -59,7 +60,8 @@ type FaceSupport struct {
 }
 
 // PerformerFaceReview returns one page (1-based, at most [MaxPerPage]) of the
-// faces to review for a performer, best first, and how many there are. Answer
+// faces to review for a performer, best first (the rejected ones last changed
+// first), and how many there are. Answer
 // with [Client.LinkFaces].
 func (c *Client) PerformerFaceReview(ctx context.Context, performerID int, category FaceReviewCategory, f FaceReviewFilter, pageNum, perPage int) ([]FaceReviewItem, int, error) {
 	v := listPage(pageNum, perPage)
@@ -101,7 +103,7 @@ func (c *Client) HeldFaces(ctx context.Context, performerID int) ([]HeldFace, er
 
 // MergeHeldFace merges a held face into the performer's main one. Faces that
 // no longer pass the extension's checks give [ErrConflict].
-func (c *Client) MergeHeldFace(ctx context.Context, performerID, faceID, mainFaceID int) error {
+func (c *Client) MergeHeldFace(ctx context.Context, performerID, mainFaceID, faceID int) error {
 	return c.do(ctx, http.MethodPost, facePath(faceID, fmt.Sprintf("/review/performer/%d/merge-held/%d", performerID, mainFaceID)), nil, nil)
 }
 
@@ -149,8 +151,8 @@ const maxAssignmentPage = 25
 // FaceAssignments returns one page (1-based, at most 25) of the doubtful
 // links of one performer, or of all with 0, the gravest first, and how many
 // there are. You see each until you keep it. A page can hold fewer than the
-// count promises. Without an extension that compares faces Cove answers 403,
-// here and in the calls below: see [Client.FaceCapabilities].
+// count promises. Without GroupSuggestions Cove answers 403, here and in the
+// calls below: see [Client.FaceCapabilities].
 func (c *Client) FaceAssignments(ctx context.Context, performerID, pageNum, perPage int) ([]FaceAssignment, int, error) {
 	if perPage < 1 || perPage > maxAssignmentPage {
 		perPage = maxAssignmentPage
@@ -165,39 +167,67 @@ func (c *Client) KeepFaceAssignment(ctx context.Context, performerID, findingID 
 	return c.do(ctx, http.MethodPost, fmt.Sprintf("/api/faces/review/performer/%d/assignments/%d/keep", performerID, findingID), nil, nil)
 }
 
-// MoveFaceAssignment moves the doubtful appearance of a [FaceAssignment] to
-// the performer it resembles more.
-func (c *Client) MoveFaceAssignment(ctx context.Context, faceID, findingID int) ([]FaceMoved, error) {
-	return c.moveAssignment(ctx, faceID, findingID, nil, false)
+// MoveFaceAssignment moves the doubtful appearance of a [FaceAssignment] off
+// its face, for the performer it resembles more. See
+// [Client.MoveFaceAppearances]: only a new face is linked to that performer.
+func (c *Client) MoveFaceAssignment(ctx context.Context, a FaceAssignment) ([]FaceMoved, error) {
+	if a.OtherPerformerID == nil {
+		return nil, errors.New("cove: the appearance resembles no other performer: use SeparateFaceAssignment")
+	}
+	var flagged []int
+	if a.Concern != nil { // Cove picks it by itself only without a concern
+		for _, s := range a.Samples {
+			if s.Flagged {
+				flagged = append(flagged, s.AppearanceID)
+			}
+		}
+		if len(flagged) != 1 {
+			return nil, fmt.Errorf("cove: %d flagged samples, want the one to move", len(flagged))
+		}
+	}
+	return c.moveAssignment(ctx, a, flagged, false)
 }
 
-// SeparateFaceAssignment moves appearances of a [FaceAssignment] to an
-// unlinked face: those of its samples named by appearanceIDs, or without any
-// the doubtful one, if it has no Concern.
-func (c *Client) SeparateFaceAssignment(ctx context.Context, faceID, findingID int, appearanceIDs []int) ([]FaceMoved, error) {
-	return c.moveAssignment(ctx, faceID, findingID, appearanceIDs, true)
+// SeparateFaceAssignment moves appearances of a [FaceAssignment] off its face:
+// those of its Samples named by appearanceIDs, or without any the doubtful
+// one, if there is no Concern. They go to a new, unlinked face, or to an
+// existing one they match, whoever that is.
+func (c *Client) SeparateFaceAssignment(ctx context.Context, a FaceAssignment, appearanceIDs []int) ([]FaceMoved, error) {
+	if a.Concern != nil && len(appearanceIDs) == 0 {
+		return nil, errors.New("cove: the whole face is in doubt: name the appearances to separate")
+	}
+	return c.moveAssignment(ctx, a, appearanceIDs, true)
 }
 
-func (c *Client) moveAssignment(ctx context.Context, faceID, findingID int, appearanceIDs []int, unlink bool) ([]FaceMoved, error) {
+func (c *Client) moveAssignment(ctx context.Context, a FaceAssignment, appearanceIDs []int, unlink bool) ([]FaceMoved, error) {
 	v := url.Values{"unlink": {strconv.FormatBool(unlink)}}
 	for _, id := range appearanceIDs {
 		v.Add("appearanceIds", strconv.Itoa(id))
 	}
-	return c.moveFaces(ctx, withQuery(facePath(faceID, fmt.Sprintf("/assignments/%d/move", findingID)), v), nil)
+	return c.moveFaces(ctx, withQuery(facePath(a.FaceID, fmt.Sprintf("/assignments/%d/move", a.ID)), v), nil)
 }
 
 // ReassignFace links the whole face of a [FaceAssignment] that has a Concern
-// to another performer, or to nobody with 0. A face that changed since gives
-// [ErrConflict].
+// to another performer. A face that changed since gives [ErrConflict].
 func (c *Client) ReassignFace(ctx context.Context, a FaceAssignment, performerID int) (*Face, error) {
+	if performerID <= 0 {
+		return nil, errors.New("cove: reassigning a face needs a performer; UnassignFace removes the link")
+	}
+	return c.reassign(ctx, a, &performerID)
+}
+
+// UnassignFace unlinks the whole face of a [FaceAssignment], as
+// [Client.ReassignFace] links it.
+func (c *Client) UnassignFace(ctx context.Context, a FaceAssignment) (*Face, error) {
+	return c.reassign(ctx, a, nil)
+}
+
+func (c *Client) reassign(ctx context.Context, a FaceAssignment, performerID *int) (*Face, error) {
 	if a.Concern == nil || a.Version == nil {
 		return nil, errors.New("cove: only the appearance is in doubt, not the face: use MoveFaceAssignment")
 	}
-	l := faceLink{FindingID: a.ID, Version: *a.Version}
-	if performerID != 0 {
-		l.PerformerID = &performerID
-	}
-	return c.faceCall(ctx, http.MethodPost, facePath(a.FaceID, "/link"), l)
+	return c.faceCall(ctx, http.MethodPost, facePath(a.FaceID, "/link"),
+		faceLink{PerformerID: performerID, FindingID: a.ID, Version: *a.Version})
 }
 
 // FaceImageSources says where a face's cover and detections were seen.
@@ -239,8 +269,9 @@ func (c *Client) FaceImageSources(ctx context.Context, id int, detectionIDs []in
 	return itemCall[FaceImageSources](ctx, c, http.MethodGet, withQuery(facePath(id, "/image-sources"), v), nil)
 }
 
-// SetFaceCover cuts a face's cover out of one of its detections. A frame Cove
-// cannot read gives [ErrConflict].
+// SetFaceCover cuts a face's cover out of one of its detections. Cove deletes
+// the cover stored before for good. A frame it cannot read gives
+// [ErrConflict].
 func (c *Client) SetFaceCover(ctx context.Context, id, detectionID int) error {
 	return c.do(ctx, http.MethodPost, facePath(id, "/cover/detection"), map[string]int{"detectionId": detectionID}, nil)
 }

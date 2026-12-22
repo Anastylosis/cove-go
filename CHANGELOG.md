@@ -27,8 +27,8 @@ New:
   both; covers. What only an extension can do gives errors.ErrUnsupported
   without one.
 - Detections in videos and images, shots, embeddings and their search, AI runs,
-  and counting or purging what an AI made. A purge of the whole library has to
-  be asked for.
+  and counting or purging what an AI made. Cove's purge can delete faces and
+  tags well beyond its scope, so the client wants the kinds named.
 - ScanOptions.WholeLibrary, to scan everything on purpose.
 
 Docs corrected where Cove does otherwise: ResetActivity keeps the play and

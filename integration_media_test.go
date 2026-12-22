@@ -98,7 +98,7 @@ func TestIntegrationMedia(t *testing.T) {
 	t.Cleanup(func() { _ = c.DeleteAudio(context.Background(), au.ID, MediaDeletion{Files: true}) })
 	readMedia(t, c, MediaAudio(au.ID), 10, "audio/")
 
-	d := must(c.CreateDetection(ctx, KindVideo, v.ID, DetectionCreate{ObservedAtSec: ptr(1.0), FrameWidth: 640, FrameHeight: 360,
+	d := must(c.CreateDetection(ctx, KindVideo, v.ID, DetectionDefinition{ObservedAtSec: ptr(1.0), FrameWidth: 640, FrameHeight: 360,
 		Class: "face", Score: 0.9, X: 100, Y: 100, W: 80, H: 80, SourceKey: "cove-go-it"}))(t)
 	readMedia(t, c, MediaDetectionCrop(d.ID, 100, 1), 0, "image/jpeg")
 }

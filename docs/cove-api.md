@@ -255,5 +255,12 @@ re-checks them.
   recorded; the faces of a video or image come only from recorded ones.
 - A merged face stays readable by id, but no filter finds it, `isMerged` included.
 - `GET /api/faces/{id}/similar` answers an empty page for a face that does not exist.
+- `POST /api/ai-data/purge` with faces in scope deletes each face that has one matching
+  row, with all its data from every source and item; purging tag applications removes the
+  tags. With no `kinds` and a source that has no runs, it deletes the finished runs of
+  every source that left nothing.
+- Deleting or merging a face looks only at recorded appearances when it takes the
+  performer off videos and images, while linking falls back to detections.
+- `GET /api/embeddings` sorts by creation time alone, which rows saved together share.
 - An embedding search only compares vectors of the same length and does not say when
   there are none.

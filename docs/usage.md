@@ -1099,7 +1099,7 @@ Cove recognizes nothing by itself. Its extensions do, and other programs can, an
 this is where the results are kept.
 
 ```go
-d, err := c.CreateDetection(ctx, cove.KindVideo, videoID, cove.DetectionCreate{
+d, err := c.CreateDetection(ctx, cove.KindVideo, videoID, cove.DetectionDefinition{
     ObservedAtSec: &sec, FrameWidth: 1920, FrameHeight: 1080, Class: "face", Score: 0.93,
     X: 0.4, Y: 0.2, W: 0.1, H: 0.18, // parts of the frame, or pixels
     SourceKey: "my-detector",
@@ -1115,15 +1115,26 @@ returns. Give your program its own `SourceKey`, so that its data can be told apa
 and removed:
 
 ```go
-mine := cove.AIDataScope{SourceKey: "my-detector"}
+mine := cove.AIDataScope{SourceKey: "my-detector", Kinds: []cove.AIDataKind{cove.AIDetections, cove.AISegments}}
 n, err := c.PurgeAIData(ctx, cove.AIDataPurge{AIDataScope: mine, DryRun: true}) // only counts
 n, err = c.PurgeAIData(ctx, cove.AIDataPurge{AIDataScope: mine})
 ```
 
-**A purge cannot be undone, and does not spare what people made**: handmade
-segments, detections and faces have the source `"user"` and are deleted by a scope
-that names no source. One that names no source, run, model or item is refused
-unless `WholeLibrary` is set. Purging faces takes their segments along.
+**A purge cannot be undone, does not spare what people made, and can reach beyond
+its scope:**
+
+- Handmade tags, segments, detections and faces have the source `"user"`, and a scope
+  that names no source deletes them too.
+- `AIFaces` deletes every face that has any data in the scope, with everything it has
+  in the whole library, from every source. Purging the faces of one video deletes the
+  people in it from all others; so does purging a program that added one detection to
+  each of somebody else's faces. To remove only its own detections, name
+  `AIDetections`.
+- `AITagApplications` takes the tags themselves off, not just the record of who put
+  them there.
+
+So a purge has to name its `Kinds`, and a source, run, model or item, unless
+`WholeLibrary` is set.
 
 ## Faces
 
@@ -1131,8 +1142,8 @@ A `Face` gathers the detections of one person and can be linked to a performer.
 Extensions make them, or your program:
 
 ```go
-f, err := c.CreateFace(ctx, cove.FaceCreate{PrimarySourceKey: "my-detector"})
-_, err = c.CreateDetection(ctx, cove.KindVideo, videoID, cove.DetectionCreate{
+f, err := c.CreateFace(ctx, cove.FaceDefinition{PrimarySourceKey: "my-detector"})
+_, err = c.CreateDetection(ctx, cove.KindVideo, videoID, cove.DetectionDefinition{
     Class: "face", RefKind: "face", RefID: int64(f.ID), // … and the box
 })
 nobody := false
@@ -1141,7 +1152,9 @@ f, err = c.LinkFace(ctx, f.ID, performerID, true) // true: also as the performer
 ```
 
 Linking also puts the performer on every video and image the face appears in, and
-`UnlinkFace` takes them off where only the face had put them.
+`UnlinkFace` takes them off where only the face had put them. Link after adding the
+detections: one added later does not count. Before deleting a face that has only
+detections, as above, unlink it, or its performer stays on the videos.
 
 `MergeFace` moves a face into another. Cove keeps the merged one, but no list shows
 it, and it cannot be linked; `MergedFaces` names what went into a face and
@@ -1149,16 +1162,20 @@ it, and it cannot be linked; `MergedFaces` names what went into a face and
 and segments, and releases the faces merged into it; `FaceDeleteImpact` counts them
 first.
 
+`UpdateFace` replaces the whole face, link included: change what `Face.Definition`
+returns.
+
 `SimilarFaces` compares face embeddings and is empty without them. `FaceSuggestions`,
 `LinkTopSuggestions` and changing which face an appearance belongs to
 (`FaceTracks`, `SplitFace`, `FaceNotPresent`, `MoveFaceAppearances`) need an extension.
-`FaceCapabilities` tells which of them work; without one the last four give
+`FaceCapabilities` tells which of them work for your account; without one the last four give
 `errors.ErrUnsupported`, and suggestions are empty.
 
 The calls that take many faces answer for each one: `LinkFaces` and
 `LinkTopSuggestions` succeed even when every face was skipped or failed, so read
-`Skipped` and `Failed`. `MoveFaceAppearances` returns an error when any move failed,
-with the outcomes.
+`Skipped` and `Failed`. `LinkTopSuggestions` takes the first suggestion that is in the
+library, which may be a much weaker one than the first. `MoveFaceAppearances` returns
+an error when any move failed, with the outcomes.
 
 ### Reviewing faces
 
@@ -1177,7 +1194,7 @@ skips the faces whose suggestion changed since you read them.
 
 `FaceAssignments` lists links that look wrong: `KeepFaceAssignment` confirms one,
 `MoveFaceAssignment` and `SeparateFaceAssignment` move single appearances, and
-`ReassignFace` the whole face. These and `HeldFaces` need an extension, and Cove
+`ReassignFace` and `UnassignFace` change the link of the whole face. These and `HeldFaces` need an extension, and Cove
 answers 403 without one.
 
 `SetFaceCover` cuts the cover out of one of the face's detections; `SetEntityImage`
