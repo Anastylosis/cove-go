@@ -518,7 +518,7 @@ func TestRequestCheckRejects(t *testing.T) {
 		{"parameter with an ending", "GET", "/api/stream/video/1/hls/720p.m3u8", "", "", true},
 		{"parameter without its ending", "GET", "/api/stream/video/1/hls/720p", "", "", false},
 		{"wrong method", "PATCH", "/api/videos/1", "", "", false},
-		{"not in used.txt", "GET", "/api/faces/1", "", "", false},
+		{"not in used.txt", "GET", "/api/faces", "", "", false},
 		{"bad path value", "GET", "/api/videos/x1", "", "", false},
 		{"unknown query", "GET", "/api/videos/1?bogus=1", "", "", false},
 		{"wrong body type", "POST", "/api/videos/find", "application/json", `{"findFilter":{"page":"one"}}`, false},

@@ -75,13 +75,16 @@ func (e *HTTPError) Error() string {
 	return "cove: " + e.Status
 }
 
-// Is maps 404 to [ErrNotFound] and 409 to [ErrConflict].
+// Is maps 404 to [ErrNotFound], 409 to [ErrConflict] and 501, for a missing
+// extension, to [errors.ErrUnsupported].
 func (e *HTTPError) Is(target error) bool {
 	switch target {
 	case ErrNotFound:
 		return e.StatusCode == http.StatusNotFound
 	case ErrConflict:
 		return e.StatusCode == http.StatusConflict
+	case errors.ErrUnsupported:
+		return e.StatusCode == http.StatusNotImplemented
 	}
 	return false
 }

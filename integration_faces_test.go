@@ -1,0 +1,200 @@
+//go:build integration_rw
+
+package cove
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"testing"
+)
+
+type faceRig struct {
+	*scratch
+	t         *testing.T
+	performer *Performer
+	image     int
+	name      string
+}
+
+func newFaceRig(t *testing.T) *faceRig {
+	ctx := context.Background()
+	s := newScratch(t)
+	r := &faceRig{scratch: s, t: t, name: "cove-go-it-" + randHex(3)}
+	r.image = s.image(ctx, r.name+".jpg").ID
+	r.performer = must(s.c.CreatePerformer(ctx, PerformerCreate{Name: r.name}))(t)
+	t.Cleanup(func() { _ = s.c.DeletePerformer(context.Background(), r.performer.ID) })
+	return r
+}
+
+// face makes a face with one detection in the image.
+func (r *faceRig) face(label string) (*Face, *Detection) {
+	r.t.Helper()
+	ctx := context.Background()
+	f := must(r.c.CreateFace(ctx, FaceCreate{Label: r.name + label, PrimarySourceKey: r.name}))(r.t)
+	r.t.Cleanup(func() { _ = r.c.DeleteFace(context.Background(), f.ID) })
+	d := must(r.c.CreateDetection(ctx, KindImage, r.image, DetectionCreate{FrameWidth: 100, FrameHeight: 100, Class: "face", Score: 0.9,
+		X: 0.1, Y: 0.1, W: 0.8, H: 0.8, RefKind: "face", RefID: int64(f.ID), SourceKey: r.name}))(r.t)
+	return f, d
+}
+
+func TestIntegrationFaces(t *testing.T) {
+	ctx := context.Background()
+	r := newFaceRig(t)
+	c := r.c
+	a, d := r.face("-a")
+	b, _ := r.face("-b")
+
+	if g := must(c.GetFace(ctx, a.ID))(t); g.DetectionCount != 1 || g.ImageCount != 1 || *g.Label != r.name+"-a" || g.CreatedAt.IsZero() {
+		t.Errorf("GetFace = %+v", g)
+	}
+	if fs := must(c.FindAllFaces(ctx, FaceFilter{LabelIncludes: r.name, Linked: ptr(false), Ignored: ptr(false), HasSuggestion: ptr(false)}))(t); len(fs) != 2 || fs[0].ID != a.ID {
+		t.Errorf("FindAllFaces = %+v", fs)
+	}
+	if fs, n, err := c.FindFaces(ctx, FaceFilter{LabelIncludes: r.name}, 2, 1); err != nil || n != 2 || len(fs) != 1 || fs[0].ID != b.ID {
+		t.Errorf("FindFaces, page 2 = %+v, %d, %v", fs, n, err)
+	}
+	if ds := must(c.FaceDetections(ctx, a.ID))(t); len(ds) != 1 || ds[0].ID != d.ID {
+		t.Errorf("FaceDetections = %+v", ds)
+	}
+	if as, n, err := c.FaceAppearances(ctx, a.ID, 1, 10); err != nil || n != 1 || as[0].HostType != KindImage || as[0].HostID != r.image {
+		t.Errorf("FaceAppearances = %+v, %d, %v", as, n, err)
+	}
+	if hs := must(c.FacesIn(ctx, KindImage, r.image))(t); len(hs) != 0 {
+		t.Errorf("FacesIn found a face with only a detection: %+v", hs)
+	}
+	if ss, n, err := c.SimilarFaces(ctx, a.ID, SimilarFaceFilter{Path: "/", Linked: ptr(false), OtherPerformer: ptr(true), Rejected: ptr(false)}, 1, 5); err != nil || n != 0 {
+		t.Errorf("SimilarFaces without embeddings = %+v, %d, %v", ss, n, err)
+	}
+
+	// The link puts the performer on the image, and takes them off again.
+	onImage := func() int {
+		t.Helper()
+		return len(must(c.GetImage(ctx, r.image))(t).Performers)
+	}
+	if f := must(c.LinkFace(ctx, a.ID, r.performer.ID, false))(t); f.PerformerID == nil || *f.PerformerName != r.name || onImage() != 1 {
+		t.Errorf("LinkFace = %+v, %d performers on the image", f, onImage())
+	}
+	if fs := must(c.PerformerFaces(ctx, r.performer.ID))(t); len(fs) != 1 || fs[0].PerformerFaceIndex != 1 || fs[0].PerformerFaceCount != 1 {
+		t.Errorf("PerformerFaces = %+v", fs)
+	}
+	if fs := must(c.FindAllFaces(ctx, FaceFilter{PerformerIDs: []int{r.performer.ID}, Linked: ptr(true)}))(t); len(fs) != 1 {
+		t.Errorf("faces of the performer = %+v", fs)
+	}
+	if f := must(c.UnlinkFace(ctx, a.ID))(t); f.PerformerID != nil || onImage() != 0 {
+		t.Errorf("UnlinkFace = %+v, %d performers on the image", f, onImage())
+	}
+	up := a.Definition()
+	up.Label = ""
+	if f := must(c.UpdateFace(ctx, a.ID, up))(t); f.Label != nil || *f.PrimarySourceKey != r.name {
+		t.Errorf("UpdateFace = %+v", f)
+	}
+	if f := must(c.IgnoreFace(ctx, a.ID, true))(t); !f.Ignored {
+		t.Errorf("IgnoreFace = %+v", f)
+	}
+	_ = must(c.IgnoreFace(ctx, a.ID, false))(t)
+
+	// b goes into a, which takes its label, and comes back.
+	if f := must(c.MergeFace(ctx, b.ID, a.ID))(t); f.MergedIntoFaceID == nil || *f.MergedIntoFaceID != a.ID {
+		t.Errorf("MergeFace = %+v", f)
+	}
+	if g := must(c.GetFace(ctx, a.ID))(t); g.Label == nil || *g.Label != r.name+"-b" || g.DetectionCount != 2 {
+		t.Errorf("the target = %+v", g)
+	}
+	if ms := must(c.MergedFaces(ctx, a.ID))(t); len(ms) != 1 || ms[0].ID != b.ID || !ms[0].CanUndo || ms[0].MergedAt == nil {
+		t.Errorf("MergedFaces = %+v", ms)
+	}
+	if fs := must(c.FindAllFaces(ctx, FaceFilter{LabelIncludes: r.name}))(t); len(fs) != 1 {
+		t.Errorf("a merged face is found: %+v", fs)
+	}
+	if _, err := c.LinkFace(ctx, b.ID, r.performer.ID, false); err == nil {
+		t.Error("a merged face was linked")
+	}
+	if f := must(c.UndoFaceMerge(ctx, b.ID))(t); f.MergedIntoFaceID != nil {
+		t.Errorf("UndoFaceMerge = %+v", f)
+	}
+
+	img := noiseJPEG(t)
+	noErr(t, c.SetEntityImage(ctx, KindFace, a.ID, bytes.NewReader(img), "image/jpeg"))
+	if got, _, err := c.EntityImage(ctx, KindFace, a.ID, 0); err != nil || !bytes.Equal(got, img) {
+		t.Errorf("the face's image = %d bytes, %v", len(got), err)
+	}
+	if i := must(c.FaceDeleteImpact(ctx, a.ID))(t); i.DetectionCount != 1 || !i.HasCoverImage {
+		t.Errorf("FaceDeleteImpact = %+v", i)
+	}
+	noErr(t, c.DeleteEntityImage(ctx, KindFace, a.ID))
+	noErr(t, c.DeleteFace(ctx, a.ID))
+	if _, err := c.GetDetection(ctx, KindImage, r.image, d.ID); !errors.Is(err, ErrNotFound) {
+		t.Errorf("the deleted face's detection = %v, want ErrNotFound", err)
+	}
+	job, err := c.DeleteFaces(ctx, []int{b.ID})
+	waitJob(t, c, job, err)
+	if _, err := c.GetFace(ctx, b.ID); !errors.Is(err, ErrNotFound) {
+		t.Errorf("a deleted face = %v, want ErrNotFound", err)
+	}
+}
+
+func TestIntegrationFaceLinks(t *testing.T) {
+	ctx := context.Background()
+	r := newFaceRig(t)
+	c := r.c
+	a, _ := r.face("-a")
+	b, _ := r.face("-b")
+	n, _ := r.face("-n")
+	res := must(c.LinkFaces(ctx, FaceLinks{PerformerID: r.performer.ID, FaceIDs: []int{a.ID, 1 << 30}, RejectIDs: []int{b.ID}}))(t)
+	if len(res.Linked) != 1 || len(res.Rejected) != 1 || len(res.Skipped) != 1 || res.Skipped[0].FaceID != 1<<30 {
+		t.Errorf("LinkFaces = %+v", res)
+	}
+	if res := must(c.LinkFaces(ctx, FaceLinks{PerformerID: r.performer.ID, FaceIDs: []int{b.ID}}))(t); len(res.Linked) != 0 || len(res.Skipped) != 1 {
+		t.Errorf("a rejected face was linked: %+v", res)
+	}
+	if res := must(c.LinkFaces(ctx, FaceLinks{PerformerID: r.performer.ID, OverrideIDs: []int{b.ID}}))(t); len(res.Linked) != 1 {
+		t.Errorf("an override = %+v", res)
+	}
+	if res := must(c.LinkTopSuggestions(ctx, FaceTopLinks{FaceIDs: []int{n.ID}}))(t); len(res.Succeeded) != 0 || len(res.Skipped) != 1 {
+		t.Errorf("LinkTopSuggestions = %+v", res)
+	}
+	if ss := must(c.FaceSuggestions(ctx, n.ID, 5))(t); len(ss) != 0 {
+		t.Errorf("FaceSuggestions = %+v", ss)
+	}
+	if f := must(c.DecideFaceSuggestion(ctx, n.ID, FaceDecision{PerformerID: r.performer.ID, Verdict: FaceReject}))(t); f.PerformerID != nil {
+		t.Errorf("rejecting linked the face: %+v", f)
+	}
+	if f := must(c.DecideFaceSuggestion(ctx, n.ID, FaceDecision{PerformerID: r.performer.ID, Verdict: FaceAccept}))(t); f.PerformerID == nil {
+		t.Errorf("accepting left the face unlinked: %+v", f)
+	}
+	_ = must(c.UnlinkFace(ctx, n.ID))(t)
+	if _, err := c.CreatePerformerFromFace(ctx, n.ID, r.name, false); !errors.Is(err, ErrConflict) {
+		t.Errorf("a taken name = %v, want ErrConflict", err)
+	}
+	f := must(c.CreatePerformerFromFace(ctx, n.ID, r.name+"-new", true))(t)
+	if f.PerformerID == nil || *f.PerformerName != r.name+"-new" {
+		t.Fatalf("CreatePerformerFromFace = %+v", f)
+	}
+	p := must(c.GetPerformer(ctx, *f.PerformerID))(t)
+	t.Cleanup(func() { _ = c.DeletePerformer(context.Background(), p.ID) })
+	if p.ImagePath == nil {
+		t.Error("the performer did not get the face as image")
+	}
+}
+
+// The rig has no extension that edits faces.
+func TestIntegrationFaceEditing(t *testing.T) {
+	ctx := context.Background()
+	r := newFaceRig(t)
+	c := r.c
+	f, _ := r.face("")
+	if p := must(c.FaceCapabilities(ctx))(t); *p != (FaceCapabilities{}) {
+		t.Fatalf("FaceCapabilities = %+v; this test needs a rig without face extensions", p)
+	}
+	for name, err := range map[string]error{
+		"FaceTracks":          second(c.FaceTracks(ctx, f.ID, KindImage, r.image)),
+		"SplitFace":           second(c.SplitFace(ctx, f.ID, KindImage, r.image, []string{"g"})),
+		"FaceNotPresent":      second(c.FaceNotPresent(ctx, f.ID, KindImage, r.image)),
+		"MoveFaceAppearances": second(c.MoveFaceAppearances(ctx, f.ID, []FaceMove{{HostType: KindImage, HostID: r.image}}, 0)),
+	} {
+		if !errors.Is(err, errors.ErrUnsupported) {
+			t.Errorf("%s = %v, want ErrUnsupported", name, err)
+		}
+	}
+}

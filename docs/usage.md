@@ -1125,6 +1125,41 @@ segments, detections and faces have the source `"user"` and are deleted by a sco
 that names no source. One that names no source, run, model or item is refused
 unless `WholeLibrary` is set. Purging faces takes their segments along.
 
+## Faces
+
+A `Face` gathers the detections of one person and can be linked to a performer.
+Extensions make them, or your program:
+
+```go
+f, err := c.CreateFace(ctx, cove.FaceCreate{PrimarySourceKey: "my-detector"})
+_, err = c.CreateDetection(ctx, cove.KindVideo, videoID, cove.DetectionCreate{
+    Class: "face", RefKind: "face", RefID: int64(f.ID), // … and the box
+})
+nobody := false
+faces, total, err := c.FindFaces(ctx, cove.FaceFilter{Linked: &nobody}, 1, 50)
+f, err = c.LinkFace(ctx, f.ID, performerID, true) // true: also as the performer's image
+```
+
+Linking also puts the performer on every video and image the face appears in, and
+`UnlinkFace` takes them off where only the face had put them.
+
+`MergeFace` moves a face into another. Cove keeps the merged one, but no list shows
+it, and it cannot be linked; `MergedFaces` names what went into a face and
+`UndoFaceMerge` brings one back. Deleting a face deletes its detections, embeddings
+and segments, and releases the faces merged into it; `FaceDeleteImpact` counts them
+first.
+
+`SimilarFaces` compares face embeddings and is empty without them. `FaceSuggestions`,
+`LinkTopSuggestions` and changing which face an appearance belongs to
+(`FaceTracks`, `SplitFace`, `FaceNotPresent`, `MoveFaceAppearances`) need an extension.
+`FaceCapabilities` tells which of them work; without one the last four give
+`errors.ErrUnsupported`, and suggestions are empty.
+
+The calls that take many faces answer for each one: `LinkFaces` and
+`LinkTopSuggestions` succeed even when every face was skipped or failed, so read
+`Skipped` and `Failed`. `MoveFaceAppearances` returns an error when any move failed,
+with the outcomes.
+
 ## Segments and spans
 
 A segment marks a stretch of a video, or an instant when it has no end: where a
