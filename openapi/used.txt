@@ -831,8 +831,45 @@ schema PluginTaskDto
 schema PluginSettingSchemaDto
 schema RunPluginTaskDto
 schema PluginSettingsDto
-# Called only by the integration tests, to have something to read.
+GET /api/videos/{videoId}/detections
 POST /api/videos/{videoId}/detections
+GET /api/videos/{videoId}/detections/{id}
+PUT /api/videos/{videoId}/detections/{id}
+DELETE /api/videos/{videoId}/detections/{id}
+GET /api/images/{imageId}/detections
+POST /api/images/{imageId}/detections
+GET /api/images/{imageId}/detections/{id}
+PUT /api/images/{imageId}/detections/{id}
+DELETE /api/images/{imageId}/detections/{id}
+GET /api/videos/{videoId}/shots
+GET /api/videos/{videoId}/shots/sets
+DELETE /api/videos/{videoId}/shots
+GET /api/ai-runs
+GET /api/ai-runs/{id}
+GET /api/ai-runs/facets
+GET /api/embeddings
+DELETE /api/embeddings
+GET /api/embeddings/{id}
+POST /api/embeddings/search
+GET /api/ai-data/summary
+POST /api/ai-data/purge
+schema DetectionDto
+schema DetectionCreateDto
+schema DetectionUpdateDto
+schema VideoShotDto
+schema VideoShotSetDto
+schema AiRunDto
+schema AiRunFacetsDto
+schema AiRunSourceFacetDto
+schema AiRunModelFacetDto
+schema EmbeddingDto
+schema EmbeddingSearchRequestDto
+schema EmbeddingSearchResultDto
+schema AiDataSelectorDto
+schema AiDataPurgeRequestDto
+schema AiDataPurgeResultDto
+schema AiDataSummaryDto
+schema AiDataSummaryItemDto
 # Not wrapped, each with the reason: the operation duplicates one above, or
 # Cove has retired it. The request check rejects them.
 # = POST /api/videos/find

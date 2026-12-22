@@ -1093,6 +1093,38 @@ link has one. Some addresses have a query already, so add it with `net/url`.
 Cove also takes your own token as `access_token`, but then it is in the logs and history of everything on
 the way. Neither works for the `MediaExtension…` files. In an HLS playlist Cove repeats the one you used on every address in it.
 
+## Detections, embeddings and AI runs
+
+Cove recognizes nothing by itself. Its extensions do, and other programs can, and
+this is where the results are kept.
+
+```go
+d, err := c.CreateDetection(ctx, cove.KindVideo, videoID, cove.DetectionCreate{
+    ObservedAtSec: &sec, FrameWidth: 1920, FrameHeight: 1080, Class: "face", Score: 0.93,
+    X: 0.4, Y: 0.2, W: 0.1, H: 0.18, // parts of the frame, or pixels
+    SourceKey: "my-detector",
+})
+ds, err := c.Detections(ctx, cove.KindVideo, videoID)
+runs, total, err := c.FindAIRuns(ctx, cove.AIRunFilter{Status: cove.AIRunFailed}, 1, 50)
+near, err := c.SearchEmbeddings(ctx, cove.EmbeddingSearch{Vector: v, HostType: cove.KindImage})
+shots, err := c.VideoShots(ctx, videoID, 0) // nil when there are none
+```
+
+`UpdateDetection` replaces a detection whole: change what `Detection.Definition`
+returns. Give your program its own `SourceKey`, so that its data can be told apart
+and removed:
+
+```go
+mine := cove.AIDataScope{SourceKey: "my-detector"}
+n, err := c.PurgeAIData(ctx, cove.AIDataPurge{AIDataScope: mine, DryRun: true}) // only counts
+n, err = c.PurgeAIData(ctx, cove.AIDataPurge{AIDataScope: mine})
+```
+
+**A purge cannot be undone, and does not spare what people made**: handmade
+segments, detections and faces have the source `"user"` and are deleted by a scope
+that names no source. One that names no source, run, model or item is refused
+unless `WholeLibrary` is set. Purging faces takes their segments along.
+
 ## Segments and spans
 
 A segment marks a stretch of a video, or an instant when it has no end: where a

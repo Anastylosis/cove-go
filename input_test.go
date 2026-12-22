@@ -166,6 +166,11 @@ func TestInputTypesCoverTheSpec(t *testing.T) {
 		{"VideoConversionRequestDto", sentKeys[ConversionOptions](t), []string{"videoIds"}}, // the videoIDs argument
 		{"ReviewVideoAlignment", sentKeys[AlignmentReview](t), nil},
 		{"VideoSetPrimaryFileDto", sentKeys[PrimaryFileChange](t), nil},
+		{"DetectionCreateDto", sentKeys[DetectionCreate](t), nil},
+		{"DetectionUpdateDto", sentKeys[DetectionCreate](t), nil},
+		{"EmbeddingSearchRequestDto", sentKeys[EmbeddingSearch](t), nil},
+		{"AiDataSelectorDto", sentKeys[AIDataScope](t), nil},
+		{"AiDataPurgeRequestDto", sentKeys[AIDataPurge](t), nil},
 		{"RegistryInstallRequest", sentKeys[ExtensionInstall](t), nil},
 		{"RegistryUninstallRequest", sentKeys[ExtensionUninstall](t), nil},
 		{"PlaybackIntervalsRequestDto", sentKeys[PlaybackReport](t), nil},

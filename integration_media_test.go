@@ -6,7 +6,6 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"net/http"
 	"os"
@@ -99,12 +98,8 @@ func TestIntegrationMedia(t *testing.T) {
 	t.Cleanup(func() { _ = c.DeleteAudio(context.Background(), au.ID, MediaDeletion{Files: true}) })
 	readMedia(t, c, MediaAudio(au.ID), 10, "audio/")
 
-	var d struct {
-		ID int `json:"id"`
-	}
-	noErr(t, c.do(ctx, http.MethodPost, fmt.Sprintf("/api/videos/%d/detections", v.ID), map[string]any{
-		"observedAtSec": 1, "frameWidth": 640, "frameHeight": 360, "class": "face", "score": 0.9, "x": 100, "y": 100, "w": 80, "h": 80, "sourceKey": "cove-go-it",
-	}, &d))
+	d := must(c.CreateDetection(ctx, KindVideo, v.ID, DetectionCreate{ObservedAtSec: ptr(1.0), FrameWidth: 640, FrameHeight: 360,
+		Class: "face", Score: 0.9, X: 100, Y: 100, W: 80, H: 80, SourceKey: "cove-go-it"}))(t)
 	readMedia(t, c, MediaDetectionCrop(d.ID, 100, 1), 0, "image/jpeg")
 }
 
