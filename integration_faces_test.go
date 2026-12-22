@@ -96,11 +96,14 @@ func TestIntegrationFaces(t *testing.T) {
 	_ = must(c.IgnoreFace(ctx, a.ID, false))(t)
 
 	// b goes into a, which takes its label, and comes back.
-	if f := must(c.MergeFace(ctx, a.ID, b.ID))(t); f.MergedIntoFaceID == nil || *f.MergedIntoFaceID != a.ID {
+	if f := must(c.MergeFace(ctx, a.ID, b.ID))(t); f.ID != a.ID || f.DetectionCount != 2 {
 		t.Errorf("MergeFace = %+v", f)
 	}
 	if g := must(c.GetFace(ctx, a.ID))(t); g.Label == nil || *g.Label != r.name+"-b" || g.DetectionCount != 2 {
 		t.Errorf("the target = %+v", g)
+	}
+	if g := must(c.GetFace(ctx, b.ID))(t); g.MergedIntoFaceID == nil || *g.MergedIntoFaceID != a.ID {
+		t.Errorf("the merged face = %+v", g)
 	}
 	if ms := must(c.MergedFaces(ctx, a.ID))(t); len(ms) != 1 || ms[0].ID != b.ID || !ms[0].CanUndo || ms[0].MergedAt == nil {
 		t.Errorf("MergedFaces = %+v", ms)
@@ -201,7 +204,7 @@ func TestIntegrationFaceEditing(t *testing.T) {
 		"FaceTracks":          second(c.FaceTracks(ctx, f.ID, KindImage, r.image)),
 		"SplitFace":           second(c.SplitFace(ctx, f.ID, KindImage, r.image, []string{"g"})),
 		"FaceNotPresent":      second(c.FaceNotPresent(ctx, f.ID, KindImage, r.image)),
-		"MoveFaceAppearances": second(c.MoveFaceAppearances(ctx, f.ID, []FaceMove{{HostType: KindImage, HostID: r.image}}, 0)),
+		"MoveFaceAppearances": second(c.MoveFaceAppearances(ctx, f.ID, []FaceMove{{HostType: KindImage, HostID: r.image, Everything: true}}, 0)),
 	} {
 		if !errors.Is(err, errors.ErrUnsupported) {
 			t.Errorf("%s = %v, want ErrUnsupported", name, err)
@@ -282,6 +285,9 @@ func TestIntegrationAIPurgeReach(t *testing.T) {
 	_ = must(c.CreateDetection(ctx, KindImage, im, DetectionDefinition{FrameWidth: 1, FrameHeight: 1, Class: "face", W: 1, H: 1,
 		RefKind: "face", RefID: int64(f.ID), SourceKey: r.name + "-2"}))(t)
 	here := AIDataScope{HostType: KindImage, HostID: im}
+	if _, err := c.PurgeAIData(ctx, AIDataPurge{AIDataScope: AIDataScope{SourceKey: "ext:" + r.name, Kinds: []AIDataKind{AIEmbeddings}}}); err == nil {
+		t.Error("purging an extension without runs was not refused")
+	}
 
 	if s := must(c.AIDataSummary(ctx, here))(t); s.Totals[AITagApplications] != 1 || s.Totals[AIFaces] != 1 {
 		t.Errorf("AIDataSummary = %+v", s)

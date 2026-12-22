@@ -1123,8 +1123,8 @@ n, err = c.PurgeAIData(ctx, cove.AIDataPurge{AIDataScope: mine})
 **A purge cannot be undone, does not spare what people made, and can reach beyond
 its scope:**
 
-- Handmade tags, segments, detections and faces have the source `"user"`, and a scope
-  that names no source deletes them too.
+- A scope that names no source deletes handmade tags, segments, detections and faces
+  too.
 - `AIFaces` deletes every face that has any data in the scope, with everything it has
   in the whole library, from every source. Purging the faces of one video deletes the
   people in it from all others; so does purging a program that added one detection to
@@ -1134,7 +1134,8 @@ its scope:**
   them there.
 
 So a purge has to name its `Kinds`, and a source, run, model or item, unless
-`WholeLibrary` is set.
+`WholeLibrary` is set. The client also refuses an extension's source (`ext:…`) that has
+no AI runs: Cove would delete the runs of all the others.
 
 ## Faces
 

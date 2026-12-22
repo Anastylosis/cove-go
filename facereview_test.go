@@ -63,7 +63,9 @@ func TestFaceReviewRequests(t *testing.T) {
 	sent := len(*got)
 	for name, err := range map[string]error{
 		"a run without an end":    second(p.AIRunFaces(ctx, at, time.Time{}, 0)),
-		"a face not in doubt":     second(p.ReassignFace(ctx, FaceAssignment{}, 4)),
+		"a face not in doubt":     second(p.ReassignFace(ctx, FaceAssignment{ID: 3, FaceID: 5}, 4)),
+		"unassign without an id":  second(p.UnassignFace(ctx, FaceAssignment{FaceID: 5, Concern: ptr("mixed"), Version: ptr("v")})),
+		"separate without an id":  second(p.SeparateFaceAssignment(ctx, FaceAssignment{FaceID: 5}, []int{1})),
 		"reassign to nobody":      second(p.ReassignFace(ctx, as[0], 0)),
 		"no other performer":      second(p.MoveFaceAssignment(ctx, FaceAssignment{})),
 		"no flagged sample":       second(p.MoveFaceAssignment(ctx, FaceAssignment{OtherPerformerID: ptr(4), Concern: ptr("mixed")})),

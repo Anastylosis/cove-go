@@ -128,6 +128,25 @@ func TestAIDataRequests(t *testing.T) {
 	})
 }
 
+// Cove deletes every source's runs for an extension that has none.
+func TestPurgeLooksForRuns(t *testing.T) {
+	ctx := context.Background()
+	p := AIDataPurge{AIDataScope: AIDataScope{SourceKey: "ext:a", Kinds: []AIDataKind{AIEmbeddings}}}
+	look := reqCase{"GET", "/api/ai-runs?page=1&perPage=1&sourceKey=ext%3Aa", ""}
+	none, got := replier(t, 200, `{"items":[],"totalCount":0}`)
+	if _, err := none.PurgeAIData(ctx, p); err == nil {
+		t.Error("a purge of a source without runs was sent")
+	}
+	wantReqs(t, *got, []reqCase{look})
+	some, got := replier(t, 200, `{"items":[],"totalCount":2}`)
+	_ = must(some.PurgeAIData(ctx, p))(t)
+	wantReqs(t, *got, []reqCase{look, {"POST", "/api/ai-data/purge", `{"sourceKey":"ext:a","kinds":["embedding"],"dryRun":false}`}})
+	run, got := replier(t, 200, `{}`)
+	p.SourceRunID = "r"
+	_ = must(run.PurgeAIData(ctx, p))(t)
+	wantReqs(t, *got, []reqCase{{"POST", "/api/ai-data/purge", `{"sourceKey":"ext:a","sourceRunId":"r","kinds":["embedding"],"dryRun":false}`}})
+}
+
 func TestAIRefusals(t *testing.T) {
 	ctx := context.Background()
 	c := serve(t, func(http.ResponseWriter, *http.Request) { t.Error("a refused call sent a request") })
@@ -137,12 +156,14 @@ func TestAIRefusals(t *testing.T) {
 		purge(AIDataScope{}),
 		purge(AIDataScope{Kinds: []AIDataKind{AISegments}}),
 		purge(AIDataScope{HostType: KindVideo}),
-		purge(AIDataScope{HostID: 5}),
+		purge(AIDataScope{HostID: 5, Kinds: []AIDataKind{AISegments}}),
 		purge(AIDataScope{SourceKey: "s"}),
 		purge(AIDataScope{SourceKey: "s", HostType: KindVideo, Kinds: []AIDataKind{AISegments}}),
 		purge(AIDataScope{HostType: KindVideo, HostID: -1, Kinds: []AIDataKind{AISegments}}),
 		second(c.DeleteEmbeddings(ctx, AIDataScope{SourceKey: "s", HostType: KindVideo})),
-		purge(AIDataScope{SourceKey: " "}),
+		purge(AIDataScope{SourceKey: " ", HostType: KindVideo, HostID: 1, Kinds: []AIDataKind{AISegments}}),
+		purge(AIDataScope{SourceKey: "s", Kinds: []AIDataKind{AIRuns}}),
+		second(c.AIDataSummary(ctx, AIDataScope{HostID: 5})),
 		second(c.DeleteEmbeddings(ctx, AIDataScope{})),
 		second(c.DeleteEmbeddings(ctx, AIDataScope{SourceKey: "s", Kinds: []AIDataKind{AIFaces}})),
 		second(c.SearchEmbeddings(ctx, EmbeddingSearch{})),

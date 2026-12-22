@@ -200,6 +200,9 @@ func (c *Client) SeparateFaceAssignment(ctx context.Context, a FaceAssignment, a
 }
 
 func (c *Client) moveAssignment(ctx context.Context, a FaceAssignment, appearanceIDs []int, unlink bool) ([]FaceMoved, error) {
+	if a.ID <= 0 || a.FaceID <= 0 {
+		return nil, errNoAssignment
+	}
 	v := url.Values{"unlink": {strconv.FormatBool(unlink)}}
 	for _, id := range appearanceIDs {
 		v.Add("appearanceIds", strconv.Itoa(id))
@@ -222,7 +225,12 @@ func (c *Client) UnassignFace(ctx context.Context, a FaceAssignment) (*Face, err
 	return c.reassign(ctx, a, nil)
 }
 
+var errNoAssignment = errors.New("cove: this is not an assignment from FaceAssignments")
+
 func (c *Client) reassign(ctx context.Context, a FaceAssignment, performerID *int) (*Face, error) {
+	if a.ID <= 0 || a.FaceID <= 0 { // Cove would skip its check
+		return nil, errNoAssignment
+	}
 	if a.Concern == nil || a.Version == nil {
 		return nil, errors.New("cove: only the appearance is in doubt, not the face: use MoveFaceAssignment")
 	}

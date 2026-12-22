@@ -24,8 +24,7 @@ New:
 - Dashboards, bookmarks and playback reports.
 - Faces: finding, creating and linking them to performers, one or many at a
   time; merging and undoing it; similar faces, suggestions and the reviews of
-  both; covers. What only an extension can do gives errors.ErrUnsupported
-  without one.
+  both; covers. Some of it needs an extension.
 - Detections in videos and images, shots, embeddings and their search, AI runs,
   and counting or purging what an AI made. Cove's purge can delete faces and
   tags well beyond its scope, so the client wants the kinds named.

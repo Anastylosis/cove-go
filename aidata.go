@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -255,9 +256,10 @@ const (
 )
 
 // AIDataScope picks AI data; every set field must match. **Cove does not tell
-// what a person made from what an AI did**: tags, segments, detections and
-// faces made by hand have the SourceKey "user" and match a scope without one,
-// and shot sets edited by hand keep their source.
+// what a person made from what an AI did**: a scope without a SourceKey takes
+// in what was made by hand. Handmade tags, segments and detections have the
+// SourceKey "user", a face what its creator gave, and shot sets edited by hand
+// keep their source.
 type AIDataScope struct {
 	SourceKey   string       `json:"sourceKey,omitempty"`
 	SourceRunID string       `json:"sourceRunId,omitempty"` // an [AIRun].RunKey
@@ -274,6 +276,9 @@ func (s AIDataScope) check() error {
 	}
 	if s.HostID != 0 && s.HostType == "" {
 		return errors.New("cove: AI data of one item needs its HostType as well: ids repeat between kinds")
+	}
+	if slices.Contains(s.Kinds, AIRuns) || s.HostType == KindFile {
+		return errors.New("cove: AI data has no kind AIRuns and is not of files")
 	}
 	for _, x := range []string{s.SourceKey, s.SourceRunID, s.Model} {
 		if x != "" && strings.TrimSpace(x) == "" { // Cove would drop the condition
@@ -333,8 +338,8 @@ func (c *Client) AIDataSummary(ctx context.Context, s AIDataScope) (*AIDataSumma
 type AIDataPurge struct {
 	AIDataScope
 	// WholeLibrary allows empty Kinds, meaning all; a scope without a
-	// SourceKey, SourceRunID, Model or HostID; and a HostType without a
-	// HostID. **It deletes what was made by hand as well.**
+	// SourceKey, SourceRunID, Model or HostID; a HostType without a HostID;
+	// and an extension's SourceKey without runs, see [Client.PurgeAIData]. **It deletes what was made by hand as well.**
 	WholeLibrary bool `json:"-"`
 	// DryRun only counts, whatever the scope. AIRuns comes out too low.
 	DryRun bool `json:"dryRun"`
@@ -343,8 +348,9 @@ type AIDataPurge struct {
 var errWideAIPurge = errors.New("cove: this would delete AI data across the whole library, handmade tags, segments, detections and faces included; name a source, run, model or item, or set WholeLibrary")
 
 // PurgeAIData deletes AI data for good and returns how many of each kind, and
-// of the finished AIRuns nothing is left of. With empty Kinds and a source
-// that has no runs, those are the runs of all sources. Performers put on
+// of the finished AIRuns nothing is left of. For an extension's source
+// ("ext:…") that has no runs, such as a misspelt one, **Cove takes the runs of
+// all sources instead**: the client looks first, and refuses. Performers put on
 // videos and images by a purged face stay there. The call is not held to the
 // HTTP client's timeout: **stopped halfway, a purge stays half done.**
 func (c *Client) PurgeAIData(ctx context.Context, p AIDataPurge) (map[AIDataKind]int, error) {
@@ -357,11 +363,21 @@ func (c *Client) PurgeAIData(ctx context.Context, p AIDataPurge) (map[AIDataKind
 	if !p.DryRun && !p.WholeLibrary && len(p.Kinds) == 0 {
 		return nil, errors.New("cove: a purge needs its Kinds: with none it takes all, and faces and tags reach beyond the scope")
 	}
+	if !p.DryRun && !p.WholeLibrary && p.SourceRunID == "" && strings.HasPrefix(strings.ToLower(strings.TrimSpace(p.SourceKey)), "ext:") {
+		_, n, err := c.FindAIRuns(ctx, AIRunFilter{SourceKey: p.SourceKey}, 1, 1)
+		if err != nil {
+			return nil, err
+		}
+		if n == 0 {
+			return nil, fmt.Errorf("cove: %q has no AI runs, so Cove would delete those of every other source; check the name, name a SourceRunID, or set WholeLibrary", p.SourceKey)
+		}
+	}
 	return c.purge(ctx, http.MethodPost, "/api/ai-data/purge", p)
 }
 
 // DeleteEmbeddings deletes the embeddings in s and returns how many. Kinds
-// must be empty, and s has to name a source, run, model or item. It is not
+// must be empty, and s has to name a source, run, model or item; for more,
+// use [Client.PurgeAIData] with WholeLibrary and the kind AIEmbeddings. It is not
 // held to the HTTP client's timeout.
 func (c *Client) DeleteEmbeddings(ctx context.Context, s AIDataScope) (int, error) {
 	if err := s.check(); err != nil {

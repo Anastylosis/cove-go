@@ -236,12 +236,19 @@ func (c *Client) CreatePerformerFromFace(ctx context.Context, id int, name strin
 		map[string]any{"name": name, "setPerformerImage": setImage})
 }
 
-// MergeFace merges the source into the target face and returns the source,
-// which Cove keeps but no longer lists. The target takes over its performer
+// MergeFace merges the source into the target face and returns the target.
+// Cove keeps the source but no longer lists it. The target takes over its performer
 // and label when it has none of its own; otherwise the source's performer goes
 // from the videos and images only it had put them on.
 func (c *Client) MergeFace(ctx context.Context, targetID, sourceID int) (*Face, error) {
-	return c.faceCall(ctx, http.MethodPost, facePath(sourceID, "/merge-into"), map[string]int{"targetFaceId": targetID})
+	if err := c.do(ctx, http.MethodPost, facePath(sourceID, "/merge-into"), map[string]int{"targetFaceId": targetID}, nil); err != nil {
+		return nil, err
+	}
+	f, err := c.GetFace(ctx, targetID)
+	if err != nil {
+		return nil, fmt.Errorf("cove: merged, but could not read the target face: %w", err)
+	}
+	return f, nil
 }
 
 // MergedFace is a face that was merged into another.
@@ -653,7 +660,9 @@ type FaceSplit struct {
 
 // SplitFace moves some of a face's tracks in one video or image to another
 // face, an existing one they match or a new one. Moving all of them is
-// refused: that is [Client.FaceNotPresent].
+// refused: that is [Client.FaceNotPresent]. Like the two calls below, it
+// deletes the face's cover when the detection that shows leaves, and is not
+// held to the HTTP client's timeout.
 func (c *Client) SplitFace(ctx context.Context, id int, host Kind, hostID int, groupKeys []string) (*FaceSplit, error) {
 	if err := checkFaceHost(host, hostID); err != nil {
 		return nil, err
@@ -661,7 +670,7 @@ func (c *Client) SplitFace(ctx context.Context, id int, host Kind, hostID int, g
 	if len(groupKeys) == 0 {
 		return nil, errors.New("cove: splitting a face needs the tracks to move")
 	}
-	return itemCall[FaceSplit](ctx, c, http.MethodPost, facePath(id, "/split"),
+	return itemCall[FaceSplit](context.WithValue(ctx, noTimeout{}, true), c, http.MethodPost, facePath(id, "/split"),
 		FaceMove{HostType: host, HostID: hostID, GroupKeys: groupKeys})
 }
 
@@ -683,15 +692,17 @@ func (c *Client) FaceNotPresent(ctx context.Context, id int, host Kind, hostID i
 	if err := checkFaceHost(host, hostID); err != nil {
 		return nil, err
 	}
-	return itemCall[FaceRemoval](ctx, c, http.MethodPost, facePath(id, "/not-present"), FaceMove{HostType: host, HostID: hostID})
+	return itemCall[FaceRemoval](context.WithValue(ctx, noTimeout{}, true), c, http.MethodPost, facePath(id, "/not-present"), FaceMove{HostType: host, HostID: hostID})
 }
 
 // FaceMove names what to move off a face in one video or image: the tracks
-// with these keys, or everything when GroupKeys is nil.
+// with these keys, or Everything it has there.
 type FaceMove struct {
 	HostType  Kind     `json:"hostType"`
 	HostID    int      `json:"hostId"`
 	GroupKeys []string `json:"groupKeys,omitempty"`
+	// Everything has to be set when GroupKeys is empty, and only then.
+	Everything bool `json:"-"`
 }
 
 // FaceMoved is what became of one [FaceMove].
@@ -725,8 +736,8 @@ func (c *Client) MoveFaceAppearances(ctx context.Context, id int, moves []FaceMo
 		if err := checkFaceHost(m.HostType, m.HostID); err != nil {
 			return nil, err
 		}
-		if m.GroupKeys != nil && len(m.GroupKeys) == 0 {
-			return nil, errors.New("cove: an empty GroupKeys moves nothing; nil moves everything")
+		if (len(m.GroupKeys) == 0) != m.Everything {
+			return nil, errors.New("cove: a face move needs either GroupKeys or Everything")
 		}
 	}
 	return c.moveFaces(ctx, facePath(id, "/move-appearances"), faceMoves{moves, performerID})

@@ -257,8 +257,8 @@ re-checks them.
 - `GET /api/faces/{id}/similar` answers an empty page for a face that does not exist.
 - `POST /api/ai-data/purge` with faces in scope deletes each face that has one matching
   row, with all its data from every source and item; purging tag applications removes the
-  tags. With no `kinds` and a source that has no runs, it deletes the finished runs of
-  every source that left nothing.
+  tags. For an `ext:` source that has no runs, it deletes the finished runs of every
+  source that left nothing, whatever the `kinds`.
 - Deleting or merging a face looks only at recorded appearances when it takes the
   performer off videos and images, while linking falls back to detections.
 - `GET /api/embeddings` sorts by creation time alone, which rows saved together share.

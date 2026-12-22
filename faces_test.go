@@ -31,7 +31,7 @@ func TestFaceRequests(t *testing.T) {
 	noErr(t, c.DeleteEntityImage(ctx, KindFace, 5))
 	_, _, err := c.EntityImage(ctx, KindFace, 5, 64)
 	noErr(t, err)
-	wantReqs(t, append((*got)[:12:12], (*got)[13:]...), []reqCase{
+	wantReqs(t, append((*got)[:13:13], (*got)[14:]...), []reqCase{
 		{"GET", "/api/faces/5", ""},
 		{"PUT", "/api/faces/5", `{"label":"L","performerId":9,"ignored":true,"primarySourceKey":"s"}`},
 		{"POST", "/api/faces", `{"label":"L","ignored":false}`},
@@ -40,6 +40,7 @@ func TestFaceRequests(t *testing.T) {
 		{"POST", "/api/faces/5/link", `{"performerId":null}`},
 		{"POST", "/api/faces/5/create-performer", `{"name":"Ann","setPerformerImage":false}`},
 		{"POST", "/api/faces/5/merge-into", `{"targetFaceId":6}`},
+		{"GET", "/api/faces/6", ""},
 		{"POST", "/api/faces/5/undo-merge", ""},
 		{"POST", "/api/faces/5/suggestions/decision", `{"performerId":-3,"decision":"merge","secondaryPerformerIds":[4]}`},
 		{"GET", "/api/faces/5/delete-impact", ""},
@@ -61,6 +62,8 @@ func TestFaceRequests(t *testing.T) {
 		"split a tag":          second(c.SplitFace(ctx, 5, KindTag, 1, []string{"g"})),
 		"not in a tag":         second(c.FaceNotPresent(ctx, 5, KindTag, 1)),
 		"no moves":             second(c.MoveFaceAppearances(ctx, 5, nil, 0)),
+		"a move of nil":        second(c.MoveFaceAppearances(ctx, 5, []FaceMove{{HostType: KindVideo, HostID: 1}}, 0)),
+		"keys and everything":  second(c.MoveFaceAppearances(ctx, 5, []FaceMove{{HostType: KindVideo, HostID: 1, GroupKeys: []string{"g"}, Everything: true}}, 0)),
 		"a move of nothing":    second(c.MoveFaceAppearances(ctx, 5, []FaceMove{{HostType: KindVideo, HostID: 1, GroupKeys: []string{}}}, 0)),
 		"a move nowhere":       second(c.MoveFaceAppearances(ctx, 5, []FaceMove{{HostType: KindVideo}}, 0)),
 	} {
@@ -151,7 +154,7 @@ func TestFaceBatches(t *testing.T) {
 	if p := must(c.FaceCapabilities(ctx))(t); !p.Suggest || p.EditOccurrences {
 		t.Errorf("FaceCapabilities = %+v", p)
 	}
-	ms, err := c.MoveFaceAppearances(ctx, 5, []FaceMove{{HostType: KindVideo, HostID: 8}, {KindImage, 7, []string{"g"}}}, 9)
+	ms, err := c.MoveFaceAppearances(ctx, 5, []FaceMove{{HostType: KindVideo, HostID: 8, Everything: true}, {HostType: KindImage, HostID: 7, GroupKeys: []string{"g"}}}, 9)
 	if len(ms) != 2 || err == nil || err.Error() != "cove: face appearances in image 7: no" {
 		t.Errorf("MoveFaceAppearances = %+v, %v; want both outcomes and the one error", ms, err)
 	}
