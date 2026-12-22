@@ -94,9 +94,9 @@ func TestEnableExtension(t *testing.T) {
 func TestInstallTellsWhatItTurnedOff(t *testing.T) {
 	c, _ := extensionServer(t, `{"installedDependencies":["dep"]}`,
 		`[{"id":"a","enabled":true},{"id":"user","enabled":true},{"id":"was-off"}]`,
-		`[{"id":"a","enabled":true},{"id":"user"},{"id":"was-off"},{"id":"dep"}]`)
-	if e := must(c.InstallExtension(context.Background(), ExtensionInstall{ExtensionID: "a"}))(t); strings.Join(e.TurnedOff, " ") != "user dep" {
-		t.Errorf("TurnedOff = %v, want user and dep", e.TurnedOff)
+		`[{"id":"a","version":"2.0.0","enabled":true},{"id":"user"},{"id":"was-off"},{"id":"dep"}]`)
+	if e := must(c.InstallExtension(context.Background(), ExtensionInstall{ExtensionID: "a"}))(t); strings.Join(e.TurnedOff, " ") != "user dep" || e.Version != "2.0.0" {
+		t.Errorf("installed %+v, want 2.0.0 with user and dep off", e)
 	}
 }
 

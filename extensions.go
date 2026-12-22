@@ -143,7 +143,7 @@ func (c *Client) MissingDependencies(ctx context.Context, id string) ([]string, 
 }
 
 // EnableExtension turns an extension on, and those it depends on, and
-// returns the ids of all it turned on. Cove reports success even when one
+// returns the ids of all of them, those already on included. Cove reports success even when one
 // does not start or a dependency is missing; this reads the extensions back
 // and makes that an error.
 func (c *Client) EnableExtension(ctx context.Context, id string) ([]string, error) {
@@ -277,8 +277,8 @@ type DependentExtension struct {
 // InstalledExtension is what an install did.
 type InstalledExtension struct {
 	ID           string   `json:"extensionId"`
-	Version      string   `json:"version"` // empty from the registry unless asked for
-	Path         string   `json:"path"`    // on the server
+	Version      string   `json:"version"`
+	Path         string   `json:"path"` // on the server
 	Dependencies []string `json:"installedDependencies"`
 	// TurnedOff are the extensions the install left off: those that depend on
 	// one it replaced, which Cove does not turn on again, and dependencies
@@ -301,6 +301,9 @@ func (c *Client) install(ctx context.Context, call func() (*InstalledExtension, 
 		return out, fmt.Errorf("cove: installed, but what it turned off is not known: %w", err)
 	}
 	for _, e := range es {
+		if out.Version == "" && strings.EqualFold(e.ID, out.ID) {
+			out.Version = e.Version // the registry's install does not say
+		}
 		if !e.Enabled && (before[strings.ToLower(e.ID)] || slices.ContainsFunc(out.Dependencies, func(d string) bool { return strings.EqualFold(d, e.ID) })) {
 			out.TurnedOff = append(out.TurnedOff, e.ID)
 		}
@@ -399,7 +402,7 @@ type RegistryExtension struct {
 	Dependencies         map[string]string    `json:"dependencies"`
 	ExternalDependencies []ExternalDependency `json:"externalDependencies"`
 	Settings             []ExtensionSetting   `json:"settings"`
-	Versions             []RegistryVersion    `json:"versions"`
+	Versions             []RegistryVersion    `json:"versions"` // oldest first
 }
 
 // RegistryVersion is one release of a [RegistryExtension].
