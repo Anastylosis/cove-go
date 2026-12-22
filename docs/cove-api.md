@@ -247,3 +247,13 @@ re-checks them.
   fails partway ends like a whole one.
 - Deleting a tag clears it from segment display rules, which then match any tag;
   the rules are cached, so that shows minutes later or at the next rule change.
+- The occurrence editing calls under `/api/faces/{id}` answer 501 without an extension
+  for it; the assignment and held-face reviews answer 403. Suggestions are just empty.
+- `POST /api/faces/{id}/move-appearances` and the `/api/faces/batch` links answer 200
+  whatever happened to each item. Merging into a missing face is a 400, not a 404.
+- `GET /api/faces/{id}/appearances` makes appearances up from detections when none are
+  recorded; the faces of a video or image come only from recorded ones.
+- A merged face stays readable by id, but no filter finds it, `isMerged` included.
+- `GET /api/faces/{id}/similar` answers an empty page for a face that does not exist.
+- An embedding search only compares vectors of the same length and does not say when
+  there are none.

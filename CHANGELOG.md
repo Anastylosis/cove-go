@@ -4,10 +4,10 @@ What changed in each release of cove-go, newest first. Breaking changes
 come with before/after code in the upgrade notes where the repo has them;
 how this file is kept is in [CONTRIBUTING.md](CONTRIBUTING.md#cutting-a-release).
 
-## v0.7.0 (2026-12-22) — streaming, extensions and what the web UI keeps
+## v0.7.0 (2026-12-22) — the whole API: streaming, extensions, faces and AI
 
-Coverage: 529 of the 611 operations in Cove 1.9.0's OpenAPI document. Faces
-and other AI results are what is left.
+Coverage: 592 of the 611 operations in Cove 1.9.0's OpenAPI document. The
+other 19 are duplicates of these, or retired; openapi/used.txt lists them.
 
 New:
 - Streaming: OpenMedia reads a video, audio or image file, a transcode, an HLS
@@ -22,6 +22,13 @@ New:
   them.
 - Segment display profiles and their rules, with a preview of what they show.
 - Dashboards, bookmarks and playback reports.
+- Faces: finding, creating and linking them to performers, one or many at a
+  time; merging and undoing it; similar faces, suggestions and the reviews of
+  both; covers. What only an extension can do gives errors.ErrUnsupported
+  without one.
+- Detections in videos and images, shots, embeddings and their search, AI runs,
+  and counting or purging what an AI made. A purge of the whole library has to
+  be asked for.
 - ScanOptions.WholeLibrary, to scan everything on purpose.
 
 Docs corrected where Cove does otherwise: ResetActivity keeps the play and
