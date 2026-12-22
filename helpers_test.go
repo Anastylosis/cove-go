@@ -20,3 +20,5 @@ func noErr(t *testing.T, err error) {
 }
 
 func ptr[T any](v T) *T { return &v }
+
+func third[A, B any](_ A, _ B, err error) error { return err }

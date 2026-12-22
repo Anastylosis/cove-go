@@ -144,17 +144,17 @@ func (c *Client) GetImage(ctx context.Context, id int) (*Image, error) {
 	return c.imageCall(ctx, http.MethodGet, itemPath(KindImage, id), nil)
 }
 
-// FindImages returns one page of images (1-based, at most [MaxPerPage])
+// FindImages returns one page of images
 // plus the total count, oldest first.
-func (c *Client) FindImages(ctx context.Context, f ImageFilter, pageNum, perPage int) ([]Image, int, error) {
-	return findItems[Image](ctx, c, KindImage, f.object(), pageNum, perPage)
+func (c *Client) FindImages(ctx context.Context, f ImageFilter, o ListOptions) ([]Image, int, error) {
+	return findItems[Image](ctx, c, KindImage, f.object(), o)
 }
 
 // FindAllImages returns every image matching f, oldest first. On an error the
 // pages already read are returned with it.
 func (c *Client) FindAllImages(ctx context.Context, f ImageFilter) ([]Image, error) {
 	return findAllPages(func(pageNum int) ([]Image, int, error) {
-		return c.FindImages(ctx, f, pageNum, MaxPerPage)
+		return c.FindImages(ctx, f, ListOptions{Page: pageNum})
 	})
 }
 
@@ -167,10 +167,14 @@ func (c *Client) ImageTotals(ctx context.Context, f ImageFilter) (*Totals, error
 // FindImageIDs returns the ids of every image matching f, oldest first, in
 // one request.
 func (c *Client) FindImageIDs(ctx context.Context, f ImageFilter) ([]int, error) {
+	q, err := itemQuery(f.object(), ListOptions{})
+	if err != nil {
+		return nil, err
+	}
 	var out struct {
 		IDs []int `json:"ids"`
 	}
-	if err := c.do(ctx, http.MethodPost, "/api/images/find-ids", itemQuery(f.object(), 1, MaxPerPage), &out); err != nil {
+	if err := c.do(ctx, http.MethodPost, "/api/images/find-ids", q, &out); err != nil {
 		return nil, err
 	}
 	return out.IDs, nil

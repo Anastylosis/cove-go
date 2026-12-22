@@ -331,12 +331,11 @@ type AuditFilter struct {
 	Outcome      string // success, fail or deny
 }
 
-// AuditEvents returns one page (1-based, at most 200, Cove's default 50 when
-// perPage is not positive) of the audit log, newest first, and the total.
-func (c *Client) AuditEvents(ctx context.Context, f AuditFilter, pageNum, perPage int) ([]AuditEvent, int, error) {
-	v := url.Values{"page": {strconv.Itoa(max(pageNum, 1))}}
-	if perPage > 0 {
-		v.Set("perPage", strconv.Itoa(perPage))
+// AuditEvents returns one page (at most 200) of the audit log, newest first, and the total.
+func (c *Client) AuditEvents(ctx context.Context, f AuditFilter, o ListOptions) ([]AuditEvent, int, error) {
+	v, err := o.values(listRules{max: 200, noSort: true, noQuery: true})
+	if err != nil {
+		return nil, 0, err
 	}
 	if f.ActionPrefix != "" {
 		v.Set("action", f.ActionPrefix)

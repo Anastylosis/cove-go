@@ -20,7 +20,7 @@ func TestTextRequests(t *testing.T) {
 	_ = must(c.ClearTextFields(ctx, 7, TextFieldTitle, TextFieldDate, TextFieldStudio))(t)
 	_ = must(c.BulkUpdateTexts(ctx, []int{7, 8}, TextBulkUpdate{Code: ptr("C"), TagIDs: []int{3}, TagMode: BulkAdd, Clear: []TextField{TextFieldDetails}}))(t)
 	its, total, err := c.FindTexts(ctx, TextFilter{PathIncludes: "p", TitleIncludes: "t", StudioIDs: []int{1}, PerformerIDs: []int{2}, TagIDs: []int{3}, GroupIDs: []int{4},
-		Criteria: map[string]any{"organizedCriterion": map[string]any{"value": true}}}, 2, 10)
+		Criteria: map[string]any{"organizedCriterion": map[string]any{"value": true}}}, ListOptions{Page: 2, PerPage: 10})
 	if err != nil || total != 1 || len(its) != 1 || *its[0].ImagePath != "/i" {
 		t.Errorf("FindTexts = %+v, %d, %v", its, total, err)
 	}

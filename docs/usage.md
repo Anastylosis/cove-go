@@ -159,12 +159,11 @@ vs, total, err := c.FindVideos(ctx, cove.VideoFilter{
     PerformerIDs: []int{3},            // any of these
     StudioIDs:    []int{7},            // any of these
     HasRemoteID:  &unlinked,           // false: no StashDB (or other) link
-}, 1, 100)
+}, cove.ListOptions{PerPage: 100})
 ```
 
-Pages are 1-based, at most `MaxPerPage` (1000), in a stable order (created
-time, then id). Cove's own default orders by last update, which moves rows
-between pages while something writes; the client never uses it.
+A page is at most `MaxPerPage` (1000) videos, oldest first: see
+[pages, order and search](#pages-order-and-search).
 
 Performer and studio filters take ids. To filter by name, look the id up
 first ([finding by name](#finding-by-name)): a name that matches nothing
@@ -172,6 +171,43 @@ should be an error, not an empty result.
 
 `RemoteIDs` are Cove's counterpart of Stash's stash_ids, each an endpoint
 and an id. `HasRemoteID` filters on them; `Video.HasRemoteID()` tests one.
+
+### Pages, order and search
+
+Every list read a page at a time takes a `ListOptions`:
+
+```go
+newest := cove.ListOptions{PerPage: 50, Sort: "created_at", Desc: true}
+vs, total, err := c.FindVideos(ctx, cove.VideoFilter{}, newest)
+best := cove.ListOptions{PerPage: 20, Query: "harbour", Sort: "relevance"}
+vs, total, err = c.FindVideos(ctx, cove.VideoFilter{}, best)
+```
+
+`Page` counts from 1. Without a `PerPage` you get as many as the list gives at once:
+1000 for most, 250 for AI runs, embeddings and what belongs to a performer, 200 for
+the audit log and file health issues, 100 for spans and the registry, 25 for face
+assignments. Asking for more is refused, as is any option the list does not have.
+
+Without a `Sort`, entities come in the order they were created, which does not shift
+while something writes. The keys are Cove's:
+
+| list | `Sort` |
+|---|---|
+| all of them | `created_at`, `updated_at`, `random`, and `relevance` with a `Query` (not segments and faces) |
+| videos | `title`, `date`, `duration`, `rating`, `play_count`, `last_played_at`, `like_counter`, `file_size`, `file_mod_time`, `path`, `resolution`, `bitrate`, `framerate`, `studio`, `code`, `tag_count`, `performer_count`, … |
+| tags, performers, studios, groups | `name`, `rating`, `video_count`, `image_count`, `gallery_count`, … |
+| images, galleries | `title`, `date`, `rating`, `path`, `file_mod_time`, `tag_count`, `performer_count`, … |
+| audios, texts | `title`, `date`, `rating`, `duration` or `words`, `file_size`, `path`, … |
+| segments | `start_sec`, `duration`, `title`, `video_title`, `tag_name`, `confidence`, … |
+| faces | `label`, `performer_name`, `appearance_count`, `video_count`, … |
+
+**Cove does not refuse a key it does not know**: it sorts by the last update (faces by
+appearances), and the client cannot tell. For `random`, pass the same `Seed` with every
+page.
+
+`Query` is Cove's text search, which looks at more than the title. In a
+`FileHealthFilter` or a `SpanSearch` the text is part of the filter, because fixing
+and counting use it too.
 
 ### Any criterion
 
@@ -185,7 +221,7 @@ vs, total, err := c.FindVideos(ctx, cove.VideoFilter{
     Criteria: map[string]any{
         "ratingCriterion": map[string]any{"value": 60, "modifier": "greaterThan"},
     },
-}, 1, 100)
+}, cove.ListOptions{PerPage: 100})
 ```
 
 They are merged in after the typed fields, so a key here replaces the
@@ -843,14 +879,15 @@ disambiguation and aliases) and `CreateStudio`.
 ### Lists
 
 ```go
-ts, total, err := c.FindTags(ctx, cove.TagFilter{NameIncludes: "out"}, 1, 50)
+ts, total, err := c.FindTags(ctx, cove.TagFilter{NameIncludes: "out"}, cove.ListOptions{PerPage: 50})
 ps, err := c.FindAllPerformers(ctx, cove.PerformerFilter{TagIDs: []int{tagID}})
 ss, err := c.FindAllStudios(ctx, cove.StudioFilter{}) // every one
 ```
 
 A page with `FindTags`, `FindPerformers` and `FindStudios`, or everything with the
 `FindAll…` calls, aliases included, oldest first. The filters take any other
-criterion through `Criteria`, as for [videos](#any-criterion).
+criterion through `Criteria`, as for [videos](#any-criterion); for other orders see
+[pages, order and search](#pages-order-and-search).
 
 ### By id
 
@@ -956,9 +993,7 @@ segments, err := c.TagSegments(ctx, tagID, 100)
 titles, err := c.SegmentTitles(ctx, "intro", true)          // most used first
 ```
 
-`ListOptions` pages these lists (1-based; Cove's default page is small, at
-most 250 for co-stars) and passes Cove's own sort key. `TagGraph` takes
-Cove's tag filter as `criteria`, like `VideoFilter.Criteria`. Image paths in
+`TagGraph` takes Cove's tag filter as `criteria`, like `VideoFilter.Criteria`. Image paths in
 all of them have the token removed.
 
 ### Scraping a performer
@@ -1002,7 +1037,7 @@ read `Gallery`, `Audio` or `Text` for `Image` in the names.
 im, err := c.CreateImageFromFile(ctx, "/media/a.jpg") // at once, without a scan
 im, err = c.UpdateImage(ctx, im.ID, cove.ImageUpdate{Title: &title, TagIDs: []int{tagID}})
 im, err = c.ClearImageFields(ctx, im.ID, cove.ImageFieldDate, cove.ImageFieldStudio)
-ims, total, err := c.FindImages(ctx, cove.ImageFilter{TagIDs: []int{tagID}}, 1, 50)
+ims, total, err := c.FindImages(ctx, cove.ImageFilter{TagIDs: []int{tagID}}, cove.ListOptions{PerPage: 50})
 all, err := c.FindAllImages(ctx, cove.ImageFilter{PathIncludes: "/media/trip/"})
 tot, err := c.ImageTotals(ctx, cove.ImageFilter{}) // how many, how big
 n, err := c.BulkUpdateImages(ctx, ids, cove.ImageBulkUpdate{TagIDs: []int{tagID}, TagMode: cove.BulkAdd})
@@ -1106,7 +1141,7 @@ d, err := c.CreateDetection(ctx, cove.KindVideo, videoID, cove.DetectionDefiniti
     SourceKey: "my-detector",
 })
 ds, err := c.Detections(ctx, cove.KindVideo, videoID)
-runs, total, err := c.FindAIRuns(ctx, cove.AIRunFilter{Status: cove.AIRunFailed}, 1, 50)
+runs, total, err := c.FindAIRuns(ctx, cove.AIRunFilter{Status: cove.AIRunFailed}, cove.ListOptions{PerPage: 50})
 near, err := c.SearchEmbeddings(ctx, cove.EmbeddingSearch{Vector: v, HostType: cove.KindImage})
 shots, err := c.VideoShots(ctx, videoID, 0) // nil when there are none
 ```
@@ -1149,7 +1184,7 @@ _, err = c.CreateDetection(ctx, cove.KindVideo, videoID, cove.DetectionDefinitio
     Class: "face", RefKind: "face", RefID: int64(f.ID), // … and the box
 })
 nobody := false
-faces, total, err := c.FindFaces(ctx, cove.FaceFilter{Linked: &nobody}, 1, 50)
+faces, total, err := c.FindFaces(ctx, cove.FaceFilter{Linked: &nobody}, cove.ListOptions{PerPage: 50})
 f, err = c.LinkFace(ctx, f.ID, performerID, true) // true: also as the performer's image
 ```
 
@@ -1185,7 +1220,7 @@ an error when any move failed, with the outcomes.
 way, from a performer to the faces that may be theirs; send the answers together:
 
 ```go
-items, total, err := c.PerformerFaceReview(ctx, performerID, cove.FaceReviewReady, cove.FaceReviewFilter{}, 1, 18)
+items, total, err := c.PerformerFaceReview(ctx, performerID, cove.FaceReviewReady, cove.FaceReviewFilter{}, cove.ListOptions{PerPage: 18})
 res, err := c.LinkFaces(ctx, cove.FaceLinks{
     PerformerID: performerID, FaceIDs: yes, RejectIDs: no, Category: cove.FaceReviewReady,
 })
@@ -1211,7 +1246,7 @@ tag, a performer or a face is, or anything a source of yours records.
 s, err := c.CreateSegment(ctx, videoID, cove.SegmentCreate{StartSec: 12, EndSec: &end, Kind: "tag", TagID: tagID})
 s, err = c.UpdateSegment(ctx, videoID, s.ID, cove.SegmentUpdate{EndSec: &later})
 ss, err := c.VideoSegments(ctx, videoID)
-found, total, err := c.FindSegments(ctx, cove.SegmentFilter{TagIDs: []int{tagID}}, 1, 50) // across videos
+found, total, err := c.FindSegments(ctx, cove.SegmentFilter{TagIDs: []int{tagID}}, cove.ListOptions{PerPage: 50}) // across videos
 ```
 
 Cove replaces a segment whole when it is changed, so `UpdateSegment` and
@@ -1231,7 +1266,7 @@ both, err := c.QueryVideoSpans(ctx, videoID, 0, cove.SpanQuery{
     Operator: cove.SpanIntersection, // or SpanUnion, SpanDifference
     Operands: []cove.SpanOperand{{TagIDs: []int{tagID}}, {Kind: "face"}},
 })
-page, err := c.FindSpans(ctx, cove.SpanSearch{TagIDs: []int{tagID}}, 1, 50) // across videos; CountSpans counts
+page, err := c.FindSpans(ctx, cove.SpanSearch{TagIDs: []int{tagID}}, cove.ListOptions{PerPage: 50}) // across videos; CountSpans counts
 ```
 
 `SpanPage.TotalCount` is -1 when Cove stopped before counting; `CountSpans`
@@ -1529,7 +1564,7 @@ extension; their codes belong to the browser that began.
 
 ```go
 es, err := c.Extensions(ctx, "") // or of one category
-found, total, err := c.SearchRegistry(ctx, cove.RegistrySearch{Type: "scraper"}, 1, 20)
+found, total, err := c.SearchRegistry(ctx, cove.RegistrySearch{Type: "scraper"}, cove.ListOptions{PerPage: 20})
 in, err := c.InstallExtension(ctx, cove.ExtensionInstall{ExtensionID: "some.scraper"}) // the newest that fits
 ups, err := c.RegistryUpdates(ctx)                                                      // InstallExtension updates, too
 ids, err := c.DisableExtension(ctx, "some.scraper")                                     // and what depends on it

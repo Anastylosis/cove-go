@@ -48,7 +48,7 @@ func TestIntegrationSegments(t *testing.T) {
 		t.Errorf("GetSegment = %+v", got)
 	}
 	f := SegmentFilter{TitleIncludes: name, SourceKey: "user", VideoIDs: []int{video}, TagIDs: []int{tag.ID}}
-	if ss, total, err := c.FindSegments(ctx, f, 1, 10); err != nil || total != 2 || ss[0].ID != a.ID {
+	if ss, total, err := c.FindSegments(ctx, f, ListOptions{PerPage: 10}); err != nil || total != 2 || ss[0].ID != a.ID {
 		t.Errorf("FindSegments = %+v, %d, %v", ss, total, err)
 	}
 	if ss := must(c.FindAllSegments(ctx, SegmentFilter{Kind: name}))(t); len(ss) != 1 || ss[0].ID != b.ID {
@@ -110,8 +110,8 @@ func itSpans(t *testing.T, c *Client, video, tagID, segmentID int) {
 	if ss := must(c.QueryVideoSpans(ctx, video, 0, q))(t); len(ss) != 2 || ss[1].EndSec != 4 {
 		t.Errorf("QueryVideoSpans = %+v", ss)
 	}
-	s := SpanSearch{ProfileID: raw, TagIDs: []int{tagID}, Sort: "start_sec"}
-	if p := must(c.FindSpans(ctx, s, 1, 10))(t); len(p.Items) != 2 || p.Items[0].Span.StartSec != 0 || p.Items[0].VideoID != video {
+	s := SpanSearch{ProfileID: raw, TagIDs: []int{tagID}}
+	if p := must(c.FindSpans(ctx, s, ListOptions{PerPage: 10, Sort: "start_sec"}))(t); len(p.Items) != 2 || p.Items[0].Span.StartSec != 0 || p.Items[0].VideoID != video {
 		t.Errorf("FindSpans = %+v", p)
 	}
 	if n := must(c.CountSpans(ctx, s))(t); n.Count != 2 || n.DurationSec != 3 {

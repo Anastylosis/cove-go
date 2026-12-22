@@ -35,8 +35,7 @@ func (c *Client) AIRunFaces(ctx context.Context, started, completed time.Time, l
 
 // FaceReviewFilter narrows [Client.PerformerFaceReview].
 type FaceReviewFilter struct {
-	Query string // part of the label
-	Path  string // in a file under this folder
+	Path string // in a file under this folder
 }
 
 // FaceReviewItem is a face that may be a performer's.
@@ -59,13 +58,16 @@ type FaceSupport struct {
 	Strong              bool    `json:"strong"`
 }
 
-// PerformerFaceReview returns one page (1-based, at most [MaxPerPage]) of the
+// PerformerFaceReview returns one page of the
 // faces to review for a performer, best first (the rejected ones last changed
 // first), and how many there are. Answer
 // with [Client.LinkFaces].
-func (c *Client) PerformerFaceReview(ctx context.Context, performerID int, category FaceReviewCategory, f FaceReviewFilter, pageNum, perPage int) ([]FaceReviewItem, int, error) {
-	v := listPage(pageNum, perPage)
-	setValues(v, map[string]string{"category": string(category), "q": f.Query, "path": f.Path})
+func (c *Client) PerformerFaceReview(ctx context.Context, performerID int, category FaceReviewCategory, f FaceReviewFilter, o ListOptions) ([]FaceReviewItem, int, error) {
+	v, err := o.values(listRules{max: MaxPerPage})
+	if err != nil {
+		return nil, 0, err
+	}
+	setValues(v, map[string]string{"category": string(category), "path": f.Path})
 	is, n, err := getPage[FaceReviewItem](ctx, c, fmt.Sprintf("/api/faces/review/performer/%d", performerID), v)
 	for i := range is {
 		is[i].Face.scrub()
@@ -146,18 +148,16 @@ type AssignmentSample struct {
 	Flagged      bool     `json:"flagged"` // the doubtful one
 }
 
-const maxAssignmentPage = 25
-
-// FaceAssignments returns one page (1-based, at most 25) of the doubtful
+// FaceAssignments returns one page (at most 25) of the doubtful
 // links of one performer, or of all with 0, the gravest first, and how many
 // there are. You see each until you keep it. A page can hold fewer than the
 // count promises. Without GroupSuggestions Cove answers 403, here and in the
 // calls below: see [Client.FaceCapabilities].
-func (c *Client) FaceAssignments(ctx context.Context, performerID, pageNum, perPage int) ([]FaceAssignment, int, error) {
-	if perPage < 1 || perPage > maxAssignmentPage {
-		perPage = maxAssignmentPage
+func (c *Client) FaceAssignments(ctx context.Context, performerID int, o ListOptions) ([]FaceAssignment, int, error) {
+	v, err := o.values(listRules{max: 25, noSort: true, noQuery: true})
+	if err != nil {
+		return nil, 0, err
 	}
-	v := listPage(pageNum, perPage)
 	setID(v, "performerId", performerID)
 	return getPage[FaceAssignment](ctx, c, "/api/faces/review/assignments", v)
 }

@@ -53,7 +53,7 @@ func TestIntegrationAudios(t *testing.T) {
 		t.Errorf("updated audio = %+v", u)
 	}
 	f := AudioFilter{PathIncludes: s.box, TitleIncludes: name, StudioIDs: []int{studio.ID}, GroupIDs: []int{group.ID}}
-	if as, total, err := c.FindAudios(ctx, f, 1, 10); err != nil || total != 1 || as[0].ID != a.ID {
+	if as, total, err := c.FindAudios(ctx, f, ListOptions{PerPage: 10}); err != nil || total != 1 || as[0].ID != a.ID {
 		t.Errorf("FindAudios = %+v, %d, %v", as, total, err)
 	}
 	if tot := must(c.AudioTotals(ctx, f))(t); tot.Count != 1 || tot.DurationSec < 0.9 || tot.FileSize == 0 {

@@ -27,7 +27,7 @@ func TestGetsBypassTheOutputCache(t *testing.T) {
 	ctx := context.Background()
 	_, _ = c.GetVideo(ctx, 1)
 	_, _ = c.GetVideo(ctx, 1)
-	_, _, _ = c.FindVideos(ctx, VideoFilter{}, 1, 10)
+	_, _, _ = c.FindVideos(ctx, VideoFilter{}, ListOptions{PerPage: 10})
 	if len(seen) != 3 || seen[0] == seen[1] || !strings.HasPrefix(seen[0], "GET _cg=") {
 		t.Errorf("GET queries = %q, want distinct nonces", seen)
 	}
@@ -76,7 +76,7 @@ func TestAccessTokenIsStripped(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	vs, _, _ := c.FindVideos(ctx, VideoFilter{}, 1, 1)
+	vs, _, _ := c.FindVideos(ctx, VideoFilter{}, ListOptions{PerPage: 1})
 	s, _ := c.FindStudioByName(ctx, "S")
 	for _, got := range []string{*v.ImagePath, *vs[0].ImagePath, *s.ImagePath} {
 		if strings.Contains(got, "access_token") || !strings.Contains(got, "max=1280") {
@@ -95,7 +95,7 @@ func TestVideoFilterRequest(t *testing.T) {
 	no := false
 	_, _, err := c.FindVideos(context.Background(), VideoFilter{
 		PathIncludes: "clip", PerformerIDs: []int{3}, StudioIDs: []int{4}, HasRemoteID: &no,
-	}, 2, 5000)
+	}, ListOptions{Page: 2})
 	if err != nil {
 		t.Fatal(err)
 	}

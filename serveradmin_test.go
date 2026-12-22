@@ -166,7 +166,7 @@ func TestVideoListRequests(t *testing.T) {
 	}
 	wantReqs(t, *got, []reqCase{{"GET", "/api/videos/wall?count=3&q=a", ""}})
 	p, gotP := replier(t, 200, `{"items":[{"kind":"video","id":1,"video":{"id":1,"imagePath":"/i?access_token=s"}},{"kind":"compilation","id":2,"group":{"id":2,"frontImagePath":"/g?access_token=s"}}],"totalCount":2}`)
-	es, total, err := p.VideosWithGroups(ctx, VideoListFilter{Q: "a", Title: "t", StudioID: 1, TagIDs: []int{2, 3}, PerformerIDs: []int{4}, MinRating: 60, Organized: ptr(true), GroupID: 5, GalleryID: 6, IsVR: ptr(false)}, 0, 0)
+	es, total, err := p.VideosWithGroups(ctx, VideoListFilter{Title: "t", StudioID: 1, TagIDs: []int{2, 3}, PerformerIDs: []int{4}, MinRating: 60, Organized: ptr(true), GroupID: 5, GalleryID: 6, IsVR: ptr(false)}, ListOptions{Query: "a"})
 	if err != nil || total != 2 || *es[0].Video.ImagePath != "/i" || *es[1].Group.FrontImagePath != "/g" {
 		t.Errorf("VideosWithGroups = %+v, %d, %v", es, total, err)
 	}

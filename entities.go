@@ -238,23 +238,23 @@ func namedObject(name string, tags []int, extra map[string]any) map[string]any {
 	return o
 }
 
-// FindTags returns one page of tags (1-based, at most [MaxPerPage]) plus the
+// FindTags returns one page of tags plus the
 // total count, oldest first.
-func (c *Client) FindTags(ctx context.Context, f TagFilter, pageNum, perPage int) ([]Tag, int, error) {
-	return findItems[Tag](ctx, c, KindTag, namedObject(f.NameIncludes, nil, f.Criteria), pageNum, perPage)
+func (c *Client) FindTags(ctx context.Context, f TagFilter, o ListOptions) ([]Tag, int, error) {
+	return findItems[Tag](ctx, c, KindTag, namedObject(f.NameIncludes, nil, f.Criteria), o)
 }
 
 // FindAllTags returns every tag matching f, oldest first. On an error the pages
 // already read are returned with it. [Client.TagNames] is quicker for the names
 // alone.
 func (c *Client) FindAllTags(ctx context.Context, f TagFilter) ([]Tag, error) {
-	return findAllPages(func(pageNum int) ([]Tag, int, error) { return c.FindTags(ctx, f, pageNum, MaxPerPage) })
+	return findAllPages(func(pageNum int) ([]Tag, int, error) { return c.FindTags(ctx, f, ListOptions{Page: pageNum}) })
 }
 
 // FindPerformers returns one page of performers (1-based, at most
 // [MaxPerPage]) plus the total count, oldest first.
-func (c *Client) FindPerformers(ctx context.Context, f PerformerFilter, pageNum, perPage int) ([]Performer, int, error) {
-	ps, total, err := findItems[Performer](ctx, c, KindPerformer, namedObject(f.NameIncludes, f.TagIDs, f.Criteria), pageNum, perPage)
+func (c *Client) FindPerformers(ctx context.Context, f PerformerFilter, o ListOptions) ([]Performer, int, error) {
+	ps, total, err := findItems[Performer](ctx, c, KindPerformer, namedObject(f.NameIncludes, f.TagIDs, f.Criteria), o)
 	for i := range ps {
 		scrubImage(&ps[i].ImagePath)
 	}
@@ -264,13 +264,15 @@ func (c *Client) FindPerformers(ctx context.Context, f PerformerFilter, pageNum,
 // FindAllPerformers returns every performer matching f, oldest first. On an
 // error the pages already read are returned with it.
 func (c *Client) FindAllPerformers(ctx context.Context, f PerformerFilter) ([]Performer, error) {
-	return findAllPages(func(pageNum int) ([]Performer, int, error) { return c.FindPerformers(ctx, f, pageNum, MaxPerPage) })
+	return findAllPages(func(pageNum int) ([]Performer, int, error) {
+		return c.FindPerformers(ctx, f, ListOptions{Page: pageNum})
+	})
 }
 
-// FindStudios returns one page of studios (1-based, at most [MaxPerPage])
+// FindStudios returns one page of studios
 // plus the total count, oldest first.
-func (c *Client) FindStudios(ctx context.Context, f StudioFilter, pageNum, perPage int) ([]Studio, int, error) {
-	ss, total, err := findItems[Studio](ctx, c, KindStudio, namedObject(f.NameIncludes, f.TagIDs, f.Criteria), pageNum, perPage)
+func (c *Client) FindStudios(ctx context.Context, f StudioFilter, o ListOptions) ([]Studio, int, error) {
+	ss, total, err := findItems[Studio](ctx, c, KindStudio, namedObject(f.NameIncludes, f.TagIDs, f.Criteria), o)
 	for i := range ss {
 		scrubImage(&ss[i].ImagePath)
 	}
@@ -280,5 +282,5 @@ func (c *Client) FindStudios(ctx context.Context, f StudioFilter, pageNum, perPa
 // FindAllStudios returns every studio matching f, oldest first. On an error the
 // pages already read are returned with it.
 func (c *Client) FindAllStudios(ctx context.Context, f StudioFilter) ([]Studio, error) {
-	return findAllPages(func(pageNum int) ([]Studio, int, error) { return c.FindStudios(ctx, f, pageNum, MaxPerPage) })
+	return findAllPages(func(pageNum int) ([]Studio, int, error) { return c.FindStudios(ctx, f, ListOptions{Page: pageNum}) })
 }

@@ -84,23 +84,23 @@ func TestFaceLists(t *testing.T) {
 	if len(fs) != 1 || *fs[0].CoverImageURL != "/c" {
 		t.Errorf("FindAllFaces = %+v", fs)
 	}
-	as, n, err := c.FaceAppearances(ctx, 5, 2, 10)
+	as, n, err := c.FaceAppearances(ctx, 5, ListOptions{Page: 2, PerPage: 10})
 	noErr(t, err)
 	if n != 1 || as[0].ThumbnailURL != "/t" {
 		t.Errorf("FaceAppearances = %+v", as)
 	}
-	ss, _, err := c.SimilarFaces(ctx, 5, SimilarFaceFilter{Query: "q", Path: "/m", KindFamily: "k", Linked: ptr(true),
-		OtherPerformer: ptr(false), Rejected: ptr(false), Candidates: 200}, 1, 0)
+	ss, _, err := c.SimilarFaces(ctx, 5, SimilarFaceFilter{Path: "/m", KindFamily: "k", Linked: ptr(true),
+		OtherPerformer: ptr(false), Rejected: ptr(false), Candidates: 200}, ListOptions{Query: "q"})
 	noErr(t, err)
 	if ss[0].Distance != 0.25 || *ss[0].CoverImageURL != "/c" {
 		t.Errorf("SimilarFaces = %+v", ss)
 	}
-	if _, n, err := c.FindFaces(ctx, FaceFilter{}, 3, 10); n != 1 || err != nil {
+	if _, n, err := c.FindFaces(ctx, FaceFilter{}, ListOptions{Page: 3, PerPage: 10}); n != 1 || err != nil {
 		t.Errorf("FindFaces = %d, %v", n, err)
 	}
 	wantReqs(t, *got, []reqCase{
 		{"POST", "/api/faces/find", `{"findFilter":{"page":1,"perPage":1000,"sort":"created_at","direction":"asc"},"objectFilter":{"hasSuggestionCriterion":{"value":false},"ignoredCriterion":{"value":false},"labelCriterion":{"value":"a","modifier":"includes"},"linkedCriterion":{"value":true},"pathCriterion":{"value":"p","modifier":"includes"},"performerId":9,"performersCriterion":{"value":[9],"modifier":"includes"}}}`},
-		{"GET", "/api/faces/5/appearances?page=2&perPage=10&sort=title", ""},
+		{"GET", "/api/faces/5/appearances?direction=asc&page=2&perPage=10&sort=title", ""},
 		{"GET", "/api/faces/5/similar?k=200&kindFamily=k&linked=true&markedNotPerformer=false&otherPerformer=false&page=1&path=%2Fm&perPage=1000&q=q", ""},
 		{"POST", "/api/faces/find", `{"findFilter":{"page":3,"perPage":10,"sort":"created_at","direction":"asc"},"objectFilter":{}}`},
 	})

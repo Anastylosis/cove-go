@@ -48,7 +48,7 @@ func TestIntegrationSavedFilters(t *testing.T) {
 func TestIntegrationScrapeAttempts(t *testing.T) {
 	ctx := context.Background()
 	c := writeClient(t)
-	vs, _, err := c.FindVideos(ctx, VideoFilter{}, 1, 1)
+	vs, _, err := c.FindVideos(ctx, VideoFilter{}, ListOptions{PerPage: 1})
 	if err != nil || len(vs) == 0 {
 		t.Fatalf("a rig video: %v, %v", vs, err)
 	}

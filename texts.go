@@ -141,10 +141,10 @@ func (c *Client) GetText(ctx context.Context, id int) (*Text, error) {
 	return c.textCall(ctx, http.MethodGet, itemPath(KindText, id), nil)
 }
 
-// FindTexts returns one page of texts (1-based, at most [MaxPerPage])
+// FindTexts returns one page of texts
 // plus the total count, oldest first.
-func (c *Client) FindTexts(ctx context.Context, f TextFilter, pageNum, perPage int) ([]Text, int, error) {
-	items, total, err := findItems[Text](ctx, c, KindText, f.object(), pageNum, perPage)
+func (c *Client) FindTexts(ctx context.Context, f TextFilter, o ListOptions) ([]Text, int, error) {
+	items, total, err := findItems[Text](ctx, c, KindText, f.object(), o)
 	for i := range items {
 		items[i].scrub()
 	}
@@ -155,7 +155,7 @@ func (c *Client) FindTexts(ctx context.Context, f TextFilter, pageNum, perPage i
 // pages already read are returned with it.
 func (c *Client) FindAllTexts(ctx context.Context, f TextFilter) ([]Text, error) {
 	return findAllPages(func(pageNum int) ([]Text, int, error) {
-		return c.FindTexts(ctx, f, pageNum, MaxPerPage)
+		return c.FindTexts(ctx, f, ListOptions{Page: pageNum})
 	})
 }
 

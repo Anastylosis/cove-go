@@ -138,11 +138,11 @@ func TestExtensionInstallRequests(t *testing.T) {
 func TestRegistryRequests(t *testing.T) {
 	ctx := context.Background()
 	c, got := replier(t, 200, `{"id":"a.b","name":"A","version":"2.0.0","versions":[{"version":"2.0.0","dependencies":{"c":"*"}}],"items":[{"id":"a.b"}],"totalCount":7}`)
-	xs, n, err := c.SearchRegistry(ctx, RegistrySearch{Query: "q", Category: "theme", Type: "extension", Sort: "name"}, 2, 5)
+	xs, n, err := c.SearchRegistry(ctx, RegistrySearch{Category: "theme", Type: "extension"}, ListOptions{Page: 2, PerPage: 5, Query: "q", Sort: "name"})
 	if err != nil || n != 7 || xs[0].ID != "a.b" {
 		t.Errorf("SearchRegistry = %+v, %d, %v", xs, n, err)
 	}
-	_, _, _ = c.SearchRegistry(ctx, RegistrySearch{}, 0, 0)
+	_, _, _ = c.SearchRegistry(ctx, RegistrySearch{}, ListOptions{})
 	if e := must(c.RegistryExtension(ctx, "a.b"))(t); e.Versions[0].Dependencies["c"] != "*" {
 		t.Errorf("RegistryExtension = %+v", e)
 	}
@@ -155,7 +155,7 @@ func TestRegistryRequests(t *testing.T) {
 	}
 	wantReqs(t, *got, []reqCase{
 		{"GET", "/api/extensions/registry/search?category=theme&page=2&pageSize=5&q=q&sort=name&type=extension", ""},
-		{"GET", "/api/extensions/registry/search?page=1", ""},
+		{"GET", "/api/extensions/registry/search?page=1&pageSize=100", ""},
 		{"GET", "/api/extensions/registry/a.b", ""},
 	})
 	wantReqs(t, *gotL, []reqCase{
@@ -222,7 +222,10 @@ func TestExtensionRefusals(t *testing.T) {
 	ctx := context.Background()
 	c := serve(t, func(http.ResponseWriter, *http.Request) { t.Error("a refused call sent a request") })
 	second := func(_ any, err error) error { return err }
-	search := func(s RegistrySearch, n int) error { _, _, err := c.SearchRegistry(ctx, s, 1, n); return err }
+	search := func(s RegistrySearch, o ListOptions) error {
+		_, _, err := c.SearchRegistry(ctx, s, o)
+		return err
+	}
 	for i, err := range []error{
 		second(c.EnableExtension(ctx, " ")),
 		second(c.DisableExtension(ctx, "")),
@@ -233,9 +236,9 @@ func TestExtensionRefusals(t *testing.T) {
 		second(c.InstallExtension(ctx, ExtensionInstall{})),
 		second(c.RegistryExtension(ctx, "")),
 		second(c.RunPluginTask(ctx, "", "t", nil)),
-		search(RegistrySearch{Type: "scrapers"}, 0),
-		search(RegistrySearch{Sort: "downloads"}, 0),
-		search(RegistrySearch{}, 101),
+		search(RegistrySearch{Type: "scrapers"}, ListOptions{}),
+		search(RegistrySearch{}, ListOptions{Sort: "downloads"}),
+		search(RegistrySearch{}, ListOptions{PerPage: 101}),
 		c.SetPluginsEnabled(ctx, nil),
 		c.SetPluginConfig(ctx, "p", nil),
 		c.SetPluginConfig(ctx, "", map[string]any{}),

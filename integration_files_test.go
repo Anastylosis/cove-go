@@ -386,7 +386,7 @@ func TestIntegrationSystem(t *testing.T) {
 	ctx := context.Background()
 	c := client(t)
 	st := must(c.Stats(ctx))(t)
-	_, total, err := c.FindVideos(ctx, VideoFilter{}, 1, 1)
+	_, total, err := c.FindVideos(ctx, VideoFilter{}, ListOptions{PerPage: 1})
 	noErr(t, err)
 	if st.VideoCount != total || st.VideoFileSize <= 0 || st.VideoDuration <= 0 {
 		t.Errorf("stats = %+v, %d videos", st, total)

@@ -52,19 +52,19 @@ func TestIntegrationFaces(t *testing.T) {
 	if fs := must(c.FindAllFaces(ctx, FaceFilter{LabelIncludes: r.name, Linked: ptr(false), Ignored: ptr(false), HasSuggestion: ptr(false)}))(t); len(fs) != 2 || fs[0].ID != a.ID {
 		t.Errorf("FindAllFaces = %+v", fs)
 	}
-	if fs, n, err := c.FindFaces(ctx, FaceFilter{LabelIncludes: r.name}, 2, 1); err != nil || n != 2 || len(fs) != 1 || fs[0].ID != b.ID {
+	if fs, n, err := c.FindFaces(ctx, FaceFilter{LabelIncludes: r.name}, ListOptions{Page: 2, PerPage: 1}); err != nil || n != 2 || len(fs) != 1 || fs[0].ID != b.ID {
 		t.Errorf("FindFaces, page 2 = %+v, %d, %v", fs, n, err)
 	}
 	if ds := must(c.FaceDetections(ctx, a.ID))(t); len(ds) != 1 || ds[0].ID != d.ID {
 		t.Errorf("FaceDetections = %+v", ds)
 	}
-	if as, n, err := c.FaceAppearances(ctx, a.ID, 1, 10); err != nil || n != 1 || as[0].HostType != KindImage || as[0].HostID != r.image {
+	if as, n, err := c.FaceAppearances(ctx, a.ID, ListOptions{PerPage: 10}); err != nil || n != 1 || as[0].HostType != KindImage || as[0].HostID != r.image {
 		t.Errorf("FaceAppearances = %+v, %d, %v", as, n, err)
 	}
 	if hs := must(c.FacesIn(ctx, KindImage, r.image))(t); len(hs) != 0 {
 		t.Errorf("FacesIn found a face with only a detection: %+v", hs)
 	}
-	if ss, n, err := c.SimilarFaces(ctx, a.ID, SimilarFaceFilter{Path: "/", Linked: ptr(false), OtherPerformer: ptr(true), Rejected: ptr(false)}, 1, 5); err != nil || n != 0 {
+	if ss, n, err := c.SimilarFaces(ctx, a.ID, SimilarFaceFilter{Path: "/", Linked: ptr(false), OtherPerformer: ptr(true), Rejected: ptr(false)}, ListOptions{PerPage: 5}); err != nil || n != 0 {
 		t.Errorf("SimilarFaces without embeddings = %+v, %d, %v", ss, n, err)
 	}
 
@@ -230,7 +230,7 @@ func TestIntegrationFaceReview(t *testing.T) {
 	_ = must(c.LinkFaces(ctx, FaceLinks{PerformerID: r.performer.ID, RejectIDs: []int{f.ID}}))(t)
 	for cat, want := range map[FaceReviewCategory]int{FaceReviewRejected: 1, FaceReviewSuggested: 0, FaceReviewReady: 0, FaceReviewUnsure: 0,
 		FaceReviewConflicts: 0, FaceReviewVisual: 0, FaceReviewSupported: 0, FaceReviewShared: 0, FaceReviewLimited: 0} {
-		is, n, err := c.PerformerFaceReview(ctx, r.performer.ID, cat, FaceReviewFilter{Query: r.name}, 1, 5)
+		is, n, err := c.PerformerFaceReview(ctx, r.performer.ID, cat, FaceReviewFilter{}, ListOptions{PerPage: 5, Query: r.name})
 		if err != nil || n != want || len(is) != want {
 			t.Errorf("PerformerFaceReview %s = %+v, %d, %v", cat, is, n, err)
 		}
@@ -256,7 +256,7 @@ func TestIntegrationFaceReview(t *testing.T) {
 	for name, err := range map[string]error{
 		"HeldFaces":              second(c.HeldFaces(ctx, r.performer.ID)),
 		"MergeHeldFace":          c.MergeHeldFace(ctx, r.performer.ID, f.ID, f.ID),
-		"FaceAssignments":        third(c.FaceAssignments(ctx, 0, 1, 5)),
+		"FaceAssignments":        third(c.FaceAssignments(ctx, 0, ListOptions{PerPage: 5})),
 		"KeepFaceAssignment":     c.KeepFaceAssignment(ctx, r.performer.ID, 1),
 		"MoveFaceAssignment":     second(c.MoveFaceAssignment(ctx, doubt)),
 		"SeparateFaceAssignment": second(c.SeparateFaceAssignment(ctx, doubt, []int{1})),
@@ -269,8 +269,6 @@ func TestIntegrationFaceReview(t *testing.T) {
 		}
 	}
 }
-
-func third[A, B any](_ A, _ B, err error) error { return err }
 
 // A purge of faces and tags reaches beyond its scope, as AIDataPurge says.
 func TestIntegrationAIPurgeReach(t *testing.T) {

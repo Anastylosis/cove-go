@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -256,18 +258,20 @@ func (f FileHealthFilter) query() url.Values {
 	return v
 }
 
-// FileHealthIssues returns one page (at most 200, 50 unless PerPage is set) of
-// the issues matching f, last seen first, and the total. Sort may be
+// FileHealthIssues returns one page (at most 200) of the
+// issues matching f, last seen first, and the total. Sort may be
 // "firstSeen", "path" or "code" instead; Cove takes no Desc here, and Query
 // belongs in f.
 func (c *Client) FileHealthIssues(ctx context.Context, f FileHealthFilter, o ListOptions) ([]FileHealthIssue, int, error) {
+	paged, err := o.values(listRules{max: 200, noDesc: true, noQuery: true})
+	if err != nil {
+		return nil, 0, err
+	}
+	if !slices.Contains([]string{"", "firstSeen", "path", "code"}, o.Sort) {
+		return nil, 0, fmt.Errorf("cove: unknown file health order %q", o.Sort)
+	}
 	v := f.query()
-	if o.Query != "" || o.Desc {
-		return nil, 0, errors.New("cove: file health issues take no ListOptions.Query or Desc")
-	}
-	for k, x := range o.values() {
-		v[k] = x
-	}
+	maps.Copy(v, paged)
 	var p page[FileHealthIssue]
 	if err := c.do(ctx, http.MethodGet, withQuery("/api/file-health/issues", v), nil, &p); err != nil {
 		return nil, 0, err

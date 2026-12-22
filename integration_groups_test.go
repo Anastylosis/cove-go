@@ -54,7 +54,7 @@ func TestIntegrationGroups(t *testing.T) {
 	if got := must(c.FindGroupByName(ctx, name))(t); got.ID != g.ID {
 		t.Errorf("found group %d, want %d", got.ID, g.ID)
 	}
-	if gs, total, err := c.FindGroups(ctx, GroupFilter{TagIDs: []int{tag.ID}, Kind: GroupStatic}, 1, 10); err != nil || total != 1 || gs[0].ID != g.ID {
+	if gs, total, err := c.FindGroups(ctx, GroupFilter{TagIDs: []int{tag.ID}, Kind: GroupStatic}, ListOptions{PerPage: 10}); err != nil || total != 1 || gs[0].ID != g.ID {
 		t.Errorf("groups by tag = %v, %d, %v", gs, total, err)
 	}
 
@@ -75,7 +75,7 @@ func TestIntegrationGroups(t *testing.T) {
 		t.Errorf("sort orders %d, %d", a.SortOrder, b.SortOrder)
 	}
 
-	vs, _, err := c.FindVideos(ctx, VideoFilter{}, 1, 2)
+	vs, _, err := c.FindVideos(ctx, VideoFilter{}, ListOptions{PerPage: 2})
 	if err != nil || len(vs) < 2 {
 		t.Fatalf("two rig videos: %v, %v", vs, err)
 	}
@@ -117,7 +117,7 @@ func TestIntegrationGroups(t *testing.T) {
 		t.Errorf("items after reorder = %v, want %v", ids, []int{r.ID, a.ID})
 	}
 	noErr(t, c.ReorderGroupItems(ctx, g.ID, 0, a.ID, r.ID))
-	if its, total, err := c.FindGroupItems(ctx, g.ID, GroupItemQuery{Sort: "title"}, 1, 1); err != nil || total != 2 || len(its) != 1 {
+	if its, total, err := c.FindGroupItems(ctx, g.ID, ListOptions{PerPage: 1, Sort: "title"}); err != nil || total != 2 || len(its) != 1 {
 		t.Errorf("item page = %v, %d, %v", its, total, err)
 	}
 	if pm := must(c.GroupPlaybackManifest(ctx, g.ID))(t); len(pm) < 2 || pm[0].Src == "" {

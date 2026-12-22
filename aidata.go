@@ -60,14 +60,7 @@ type AIRunFilter struct {
 
 const maxAIPage = 250
 
-// aiPage sets the page, which Cove cuts to 250 items.
-func aiPage(v url.Values, pageNum, perPage int) {
-	v.Set("page", strconv.Itoa(max(pageNum, 1)))
-	if perPage < 1 || perPage > maxAIPage {
-		perPage = maxAIPage
-	}
-	v.Set("perPage", strconv.Itoa(perPage))
-}
+var aiList = listRules{max: maxAIPage, noSort: true, noQuery: true}
 
 func setValues(v url.Values, kv map[string]string) {
 	for k, x := range kv {
@@ -89,13 +82,15 @@ func getPage[T any](ctx context.Context, c *Client, path string, v url.Values) (
 	return p.Items, p.TotalCount, err
 }
 
-// FindAIRuns returns one page of AI runs (1-based, at most 250), newest
+// FindAIRuns returns one page (at most 250) of AI runs, newest
 // first, and how many match.
-func (c *Client) FindAIRuns(ctx context.Context, f AIRunFilter, pageNum, perPage int) ([]AIRun, int, error) {
-	v := url.Values{}
+func (c *Client) FindAIRuns(ctx context.Context, f AIRunFilter, o ListOptions) ([]AIRun, int, error) {
+	v, err := o.values(aiList)
+	if err != nil {
+		return nil, 0, err
+	}
 	setValues(v, map[string]string{"targetType": string(f.TargetType), "sourceKey": f.SourceKey, "runKey": f.RunKey, "status": string(f.Status)})
 	setID(v, "targetId", f.TargetID)
-	aiPage(v, pageNum, perPage)
 	return getPage[AIRun](ctx, c, "/api/ai-runs", v)
 }
 
@@ -186,15 +181,17 @@ type EmbeddingFilter struct {
 	SourceRunID string
 }
 
-// FindEmbeddings returns one page of embeddings (1-based, at most 250),
+// FindEmbeddings returns one page (at most 250) of embeddings,
 // newest first, and how many match. Cove does not order embeddings saved
 // together, so pages can repeat or skip some: check their ids against the
 // total, or narrow f to one item.
-func (c *Client) FindEmbeddings(ctx context.Context, f EmbeddingFilter, pageNum, perPage int) ([]Embedding, int, error) {
-	v := url.Values{}
+func (c *Client) FindEmbeddings(ctx context.Context, f EmbeddingFilter, o ListOptions) ([]Embedding, int, error) {
+	v, err := o.values(aiList)
+	if err != nil {
+		return nil, 0, err
+	}
 	setValues(v, map[string]string{"hostType": string(f.HostType), "kind": f.Kind, "kindFamily": f.KindFamily, "sourceKey": f.SourceKey, "sourceRunId": f.SourceRunID})
 	setID(v, "hostId", f.HostID)
-	aiPage(v, pageNum, perPage)
 	return getPage[Embedding](ctx, c, "/api/embeddings", v)
 }
 
@@ -364,7 +361,7 @@ func (c *Client) PurgeAIData(ctx context.Context, p AIDataPurge) (map[AIDataKind
 		return nil, errors.New("cove: a purge needs its Kinds: with none it takes all, and faces and tags reach beyond the scope")
 	}
 	if !p.DryRun && !p.WholeLibrary && p.SourceRunID == "" && strings.HasPrefix(strings.ToLower(strings.TrimSpace(p.SourceKey)), "ext:") {
-		_, n, err := c.FindAIRuns(ctx, AIRunFilter{SourceKey: p.SourceKey}, 1, 1)
+		_, n, err := c.FindAIRuns(ctx, AIRunFilter{SourceKey: p.SourceKey}, ListOptions{PerPage: 1})
 		if err != nil {
 			return nil, err
 		}

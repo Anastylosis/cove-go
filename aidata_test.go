@@ -59,11 +59,11 @@ func TestShotRequests(t *testing.T) {
 func TestAIRunRequests(t *testing.T) {
 	ctx := context.Background()
 	c, got := replier(t, 200, `{"id":1,"status":"completed","targetType":"video","models":[{"name":"m"}],"items":[{"id":1,"runKey":"r"}],"totalCount":4}`)
-	rs, n, err := c.FindAIRuns(ctx, AIRunFilter{TargetType: KindVideo, TargetID: 5, SourceKey: "s", RunKey: "r", Status: AIRunFailed}, 2, 10)
+	rs, n, err := c.FindAIRuns(ctx, AIRunFilter{TargetType: KindVideo, TargetID: 5, SourceKey: "s", RunKey: "r", Status: AIRunFailed}, ListOptions{Page: 2, PerPage: 10})
 	if err != nil || n != 4 || rs[0].RunKey != "r" {
 		t.Errorf("FindAIRuns = %+v, %d, %v", rs, n, err)
 	}
-	_, _, _ = c.FindAIRuns(ctx, AIRunFilter{}, 0, 1000)
+	_, _, _ = c.FindAIRuns(ctx, AIRunFilter{}, ListOptions{})
 	if r := must(c.GetAIRun(ctx, 1))(t); r.Status != AIRunCompleted || r.TargetType != KindVideo {
 		t.Errorf("GetAIRun = %+v", r)
 	}
@@ -82,7 +82,7 @@ func TestAIRunRequests(t *testing.T) {
 func TestEmbeddingRequests(t *testing.T) {
 	ctx := context.Background()
 	c, got := replier(t, 200, `{"id":1,"hostType":"face","hostId":2,"modality":"face","dim":2,"vector":[0.5,-1],"items":[{"id":1}],"totalCount":4,"removedCounts":{"embedding":6}}`)
-	if _, n, err := c.FindEmbeddings(ctx, EmbeddingFilter{HostType: KindFace, HostID: 2, Kind: "k", KindFamily: "f", SourceKey: "s", SourceRunID: "r"}, 1, 5); err != nil || n != 4 {
+	if _, n, err := c.FindEmbeddings(ctx, EmbeddingFilter{HostType: KindFace, HostID: 2, Kind: "k", KindFamily: "f", SourceKey: "s", SourceRunID: "r"}, ListOptions{PerPage: 5}); err != nil || n != 4 {
 		t.Errorf("FindEmbeddings = %d, %v", n, err)
 	}
 	if e := must(c.GetEmbedding(ctx, 1))(t); e.HostType != KindFace || e.Vector[1] != -1 || e.Modality != ModalityFace {

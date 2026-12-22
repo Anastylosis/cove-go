@@ -38,7 +38,10 @@ func wantReq(t *testing.T, got []recorded, i int, method, path, body string) {
 		p, _, _ = strings.Cut(p, "_cg=")
 		p = strings.TrimRight(p, "?&")
 	}
-	sent := seedRE.ReplaceAllString(string(r.body), "")
+	sent := string(r.body)
+	if !strings.Contains(sent, `"sort":"random"`) {
+		sent = seedRE.ReplaceAllString(sent, "")
+	}
 	if r.method != method || p != path || (body != "" && sent != body) {
 		t.Errorf("request %d = %s %s %s\nwant      %s %s %s", i, r.method, p, sent, method, path, body)
 	}
@@ -67,7 +70,7 @@ func TestVideoFilesDecode(t *testing.T) {
 func TestUpdatedAfterFilter(t *testing.T) {
 	c, got := replier(t, 200, `{"totalCount":0,"items":[]}`)
 	at := time.Date(2026, 12, 17, 18, 40, 0, 0, time.FixedZone("x", 3600))
-	if _, _, err := c.FindVideos(context.Background(), VideoFilter{UpdatedAfter: at}, 1, 10); err != nil {
+	if _, _, err := c.FindVideos(context.Background(), VideoFilter{UpdatedAfter: at}, ListOptions{PerPage: 10}); err != nil {
 		t.Fatal(err)
 	}
 	if b := string((*got)[0].body); !strings.Contains(b, `"updatedAtCriterion":{"value":"2026-12-17T17:40:00Z","modifier":"greaterThan"}`) {

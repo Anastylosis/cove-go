@@ -19,13 +19,13 @@ func TestIntegrationListsAndBulkDeletes(t *testing.T) {
 	studio := must(c.CreateStudio(ctx, StudioCreate{Name: name, TagIDs: []int{tag.ID}}))(t)
 	t.Cleanup(func() { _ = c.DeleteStudio(context.Background(), studio.ID) })
 
-	if xs, n, err := c.FindTags(ctx, TagFilter{NameIncludes: name}, 1, 10); err != nil || n != 1 || xs[0].ID != tag.ID {
+	if xs, n, err := c.FindTags(ctx, TagFilter{NameIncludes: name}, ListOptions{PerPage: 10}); err != nil || n != 1 || xs[0].ID != tag.ID {
 		t.Errorf("FindTags = %+v, %d, %v", xs, n, err)
 	}
-	if xs, n, err := c.FindPerformers(ctx, PerformerFilter{NameIncludes: name, TagIDs: []int{tag.ID}}, 1, 10); err != nil || n != 1 || xs[0].ID != perf.ID {
+	if xs, n, err := c.FindPerformers(ctx, PerformerFilter{NameIncludes: name, TagIDs: []int{tag.ID}}, ListOptions{PerPage: 10}); err != nil || n != 1 || xs[0].ID != perf.ID {
 		t.Errorf("FindPerformers = %+v, %d, %v", xs, n, err)
 	}
-	if xs, n, err := c.FindStudios(ctx, StudioFilter{TagIDs: []int{tag.ID}}, 1, 10); err != nil || n != 1 || xs[0].ID != studio.ID {
+	if xs, n, err := c.FindStudios(ctx, StudioFilter{TagIDs: []int{tag.ID}}, ListOptions{PerPage: 10}); err != nil || n != 1 || xs[0].ID != studio.ID {
 		t.Errorf("FindStudios = %+v, %d, %v", xs, n, err)
 	}
 	if xs := must(c.FindAllTags(ctx, TagFilter{}))(t); !slices.ContainsFunc(xs, func(x Tag) bool { return x.ID == tag.ID }) {
@@ -81,4 +81,76 @@ func TestIntegrationAllOfEachKind(t *testing.T) {
 
 	job, err := c.StartGenerate(ctx, GenerateOptions{ImageIDs: []int{im.ID}, ImagePhashes: true, ImageThumbnails: true})
 	waitJob(t, c, job, err)
+}
+
+// Every find takes an order and a text search, and random pages do not repeat.
+func TestIntegrationListOptions(t *testing.T) {
+	ctx := context.Background()
+	c := writeClient(t)
+	name := "cove-go-it-" + randHex(3)
+	var ids []int
+	for _, n := range []string{" b", " c", " a"} {
+		g := must(c.CreateTag(ctx, TagCreate{Name: name + n}))(t)
+		t.Cleanup(func() { noErr(t, c.DeleteTag(ctx, g.ID)) })
+		ids = append(ids, g.ID)
+	}
+	list := func(o ListOptions) (out []int) {
+		xs, n, err := c.FindTags(ctx, TagFilter{NameIncludes: name}, o)
+		noErr(t, err)
+		if n != 3 {
+			t.Errorf("%+v: %d match", o, n)
+		}
+		for _, x := range xs {
+			out = append(out, x.ID)
+		}
+		return out
+	}
+	for _, w := range []struct {
+		o    ListOptions
+		want []int
+	}{
+		{ListOptions{}, ids},
+		{ListOptions{Desc: true}, []int{ids[2], ids[1], ids[0]}},
+		{ListOptions{Sort: "name"}, []int{ids[2], ids[0], ids[1]}},
+		{ListOptions{Sort: "name", Desc: true, Page: 2, PerPage: 2}, []int{ids[2]}},
+		{ListOptions{Query: name}, ids},
+	} {
+		if got := list(w.o); !slices.Equal(got, w.want) {
+			t.Errorf("%+v = %v, want %v", w.o, got, w.want)
+		}
+	}
+	var random []int
+	for p := 1; p <= 3; p++ {
+		random = append(random, list(ListOptions{Sort: "random", Seed: 42, Page: p, PerPage: 1})...)
+	}
+	slices.Sort(random)
+	if want := slices.Sorted(slices.Values(ids)); !slices.Equal(random, want) {
+		t.Errorf("random pages = %v, want %v", random, want)
+	}
+	const none = "no-such-text-cove-go"
+	for kind, find := range map[Kind]func(ListOptions) (int, error){
+		KindVideo: func(o ListOptions) (int, error) { _, n, err := c.FindVideos(ctx, VideoFilter{}, o); return n, err },
+		KindPerformer: func(o ListOptions) (int, error) {
+			_, n, err := c.FindPerformers(ctx, PerformerFilter{}, o)
+			return n, err
+		},
+		KindStudio:  func(o ListOptions) (int, error) { _, n, err := c.FindStudios(ctx, StudioFilter{}, o); return n, err },
+		KindGroup:   func(o ListOptions) (int, error) { _, n, err := c.FindGroups(ctx, GroupFilter{}, o); return n, err },
+		KindImage:   func(o ListOptions) (int, error) { _, n, err := c.FindImages(ctx, ImageFilter{}, o); return n, err },
+		KindGallery: func(o ListOptions) (int, error) { _, n, err := c.FindGalleries(ctx, GalleryFilter{}, o); return n, err },
+		KindAudio:   func(o ListOptions) (int, error) { _, n, err := c.FindAudios(ctx, AudioFilter{}, o); return n, err },
+		KindText:    func(o ListOptions) (int, error) { _, n, err := c.FindTexts(ctx, TextFilter{}, o); return n, err },
+		KindSegment: func(o ListOptions) (int, error) { _, n, err := c.FindSegments(ctx, SegmentFilter{}, o); return n, err },
+		KindFace:    func(o ListOptions) (int, error) { _, n, err := c.FindFaces(ctx, FaceFilter{}, o); return n, err },
+		"with groups": func(o ListOptions) (int, error) {
+			_, n, err := c.VideosWithGroups(ctx, VideoListFilter{}, o)
+			return n, err
+		},
+	} {
+		for _, o := range []ListOptions{{Query: none}, {Query: none, Sort: "relevance"}, {Query: none, Sort: "random", Seed: 3, Desc: true}} {
+			if n, err := find(o); err != nil || n != 0 {
+				t.Errorf("%s: %+v = %d, %v", kind, o, n, err)
+			}
+		}
+	}
 }

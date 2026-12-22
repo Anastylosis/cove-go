@@ -88,14 +88,14 @@ func TestIntegrationAIReads(t *testing.T) {
 	ctx := context.Background()
 	c := writeClient(t)
 	video := rigVideos(t, c, 1)[0].ID
-	if _, _, err := c.FindAIRuns(ctx, AIRunFilter{TargetType: KindVideo, TargetID: video, Status: AIRunCompleted}, 1, 10); err != nil {
+	if _, _, err := c.FindAIRuns(ctx, AIRunFilter{TargetType: KindVideo, TargetID: video, Status: AIRunCompleted}, ListOptions{PerPage: 10}); err != nil {
 		t.Error(err)
 	}
 	_ = must(c.AIRunFacets(ctx, KindVideo, ""))(t)
 	if _, err := c.GetAIRun(ctx, 1<<30); !errors.Is(err, ErrNotFound) {
 		t.Errorf("GetAIRun = %v, want ErrNotFound", err)
 	}
-	if _, _, err := c.FindEmbeddings(ctx, EmbeddingFilter{HostType: KindVideo, HostID: video}, 1, 10); err != nil {
+	if _, _, err := c.FindEmbeddings(ctx, EmbeddingFilter{HostType: KindVideo, HostID: video}, ListOptions{PerPage: 10}); err != nil {
 		t.Error(err)
 	}
 	if _, err := c.GetEmbedding(ctx, 1<<30); !errors.Is(err, ErrNotFound) {

@@ -34,7 +34,7 @@ func client(t *testing.T) *Client {
 // so the suite runs against whatever library the rig holds.
 func rigVideos(t *testing.T, c *Client, n int) []Video {
 	t.Helper()
-	vs, _, err := c.FindVideos(context.Background(), VideoFilter{}, 1, n)
+	vs, _, err := c.FindVideos(context.Background(), VideoFilter{}, ListOptions{PerPage: n})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -132,17 +132,17 @@ func TestIntegrationFilterCriteria(t *testing.T) {
 	c := client(t)
 	path := rigVideos(t, c, 1)[0].PrimaryFile().Path
 	exact := map[string]any{"pathCriterion": map[string]any{"value": path, "modifier": "equals"}}
-	vs, _, err := c.FindVideos(ctx, VideoFilter{Criteria: exact}, 1, 10)
+	vs, _, err := c.FindVideos(ctx, VideoFilter{Criteria: exact}, ListOptions{PerPage: 10})
 	if err != nil || len(vs) == 0 || vs[0].PrimaryFile().Path != path {
 		t.Errorf("Criteria pathCriterion equals = %d videos, %v", len(vs), err)
 	}
 	// The passthrough replaces the typed field that sends the same criterion.
-	vs, _, err = c.FindVideos(ctx, VideoFilter{PathIncludes: "no-such-folder-cove-go", Criteria: exact}, 1, 10)
+	vs, _, err = c.FindVideos(ctx, VideoFilter{PathIncludes: "no-such-folder-cove-go", Criteria: exact}, ListOptions{PerPage: 10})
 	if err != nil || len(vs) == 0 {
 		t.Errorf("Criteria over PathIncludes = %d videos, %v", len(vs), err)
 	}
 	none := map[string]any{"durationCriterion": map[string]any{"value": 100000, "modifier": "greaterThan"}}
-	if vs, _, err := c.FindVideos(ctx, VideoFilter{Criteria: none}, 1, 10); err != nil || len(vs) != 0 {
+	if vs, _, err := c.FindVideos(ctx, VideoFilter{Criteria: none}, ListOptions{PerPage: 10}); err != nil || len(vs) != 0 {
 		t.Errorf("duration > 100000 s = %d videos, %v", len(vs), err)
 	}
 }
@@ -158,7 +158,7 @@ func TestIntegrationFindAllVideos(t *testing.T) {
 	if len(all) == 0 || calls == 0 {
 		t.Fatalf("got %d videos, %d progress calls", len(all), calls)
 	}
-	_, total, err := c.FindVideos(ctx, VideoFilter{}, 1, 1)
+	_, total, err := c.FindVideos(ctx, VideoFilter{}, ListOptions{PerPage: 1})
 	if err != nil || total != len(all) {
 		t.Errorf("FindVideos total = %d, %v; FindAllVideos = %d", total, err, len(all))
 	}

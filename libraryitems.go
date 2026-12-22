@@ -56,27 +56,23 @@ func (f itemFilter) object() map[string]any {
 	return o
 }
 
-// findItems returns one page of a kind, in creation order.
-func findItems[T any](ctx context.Context, c *Client, kind Kind, filter map[string]any, pageNum, perPage int) ([]T, int, error) {
+// findItems returns one page of a kind.
+func findItems[T any](ctx context.Context, c *Client, kind Kind, filter map[string]any, o ListOptions) ([]T, int, error) {
+	q, err := itemQuery(filter, o)
+	if err != nil {
+		return nil, 0, err
+	}
 	var p page[T]
-	if err := c.do(ctx, http.MethodPost, "/api/"+kind.plural()+"/find", itemQuery(filter, pageNum, perPage), &p); err != nil {
+	if err := c.do(ctx, http.MethodPost, "/api/"+kind.plural()+"/find", q, &p); err != nil {
 		return nil, 0, err
 	}
 	return p.Items, p.TotalCount, nil
 }
 
-// itemQuery sorts by creation: see docs/design.md#stable-paging.
-func itemQuery(filter map[string]any, pageNum, perPage int) filteredQuery[map[string]any] {
-	if pageNum < 1 {
-		pageNum = 1
-	}
-	if perPage < 1 || perPage > MaxPerPage {
-		perPage = MaxPerPage
-	}
-	return filteredQuery[map[string]any]{
-		FindFilter:   findFilter{Page: pageNum, PerPage: perPage, Sort: "created_at", Direction: "asc"},
-		ObjectFilter: filter,
-	}
+// itemQuery sorts by creation unless told otherwise: see docs/design.md#stable-paging.
+func itemQuery(filter map[string]any, o ListOptions) (filteredQuery[map[string]any], error) {
+	f, err := o.find(entityList)
+	return filteredQuery[map[string]any]{FindFilter: f, ObjectFilter: filter}, err
 }
 
 // findAllPages collects every page find returns.
@@ -95,8 +91,12 @@ func findAllPages[T any](find func(pageNum int) ([]T, int, error)) ([]T, error) 
 }
 
 func (c *Client) totals(ctx context.Context, kind Kind, filter map[string]any) (*Totals, error) {
+	q, err := itemQuery(filter, ListOptions{PerPage: 1})
+	if err != nil {
+		return nil, err
+	}
 	var out Totals
-	if err := c.do(ctx, http.MethodPost, "/api/"+kind.plural()+"/aggregate", itemQuery(filter, 1, 1), &out); err != nil {
+	if err := c.do(ctx, http.MethodPost, "/api/"+kind.plural()+"/aggregate", q, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil

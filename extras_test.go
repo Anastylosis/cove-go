@@ -47,7 +47,7 @@ func TestPerformerExtras(t *testing.T) {
 		t.Errorf("FindPerformerGroups = %+v, %v", gs, err)
 	}
 	wantReq(t, *gotP, 0, "GET", "/api/performers/2/appears-with?direction=desc&page=2&perPage=50&q=a&sort=name", "")
-	wantReq(t, *gotP, 1, "GET", "/api/performers/2/groups", "")
+	wantReq(t, *gotP, 1, "GET", "/api/performers/2/groups?page=1&perPage=250", "")
 
 	pr, gotR := replier(t, 200, `{"performerId":2,"videoCount":4,"soloVideoYears":{"2020":1},"videos":[],"coStars":[{"id":3,"name":"C","favorite":false,"imagePath":"/z?access_token=tok-secret"}]}`)
 	p, err := pr.PerformerPairings(ctx, 2)

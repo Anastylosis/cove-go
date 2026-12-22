@@ -32,7 +32,7 @@ func TestIntegrationGalleries(t *testing.T) {
 	if n := must(c.AddGalleryImages(ctx, g.ID, a.ID))(t); n != 0 {
 		t.Errorf("added an image twice: %d", n)
 	}
-	if ims, total, err := c.FindImages(ctx, ImageFilter{GalleryIDs: []int{g.ID}}, 1, 10); err != nil || total != 2 {
+	if ims, total, err := c.FindImages(ctx, ImageFilter{GalleryIDs: []int{g.ID}}, ListOptions{PerPage: 10}); err != nil || total != 2 {
 		t.Errorf("images of the gallery = %+v, %d, %v", ims, total, err)
 	}
 
@@ -75,7 +75,7 @@ func TestIntegrationGalleries(t *testing.T) {
 	if *u.Details != "D" || !u.Organized || len(u.VideoIDs) != 1 || len(u.URLs) != 0 {
 		t.Errorf("updated gallery = %+v", u)
 	}
-	if gs, total, err := c.FindGalleries(ctx, GalleryFilter{TitleIncludes: name}, 1, 10); err != nil || total != 1 || gs[0].ID != g.ID {
+	if gs, total, err := c.FindGalleries(ctx, GalleryFilter{TitleIncludes: name}, ListOptions{PerPage: 10}); err != nil || total != 1 || gs[0].ID != g.ID {
 		t.Errorf("FindGalleries = %+v, %d, %v", gs, total, err)
 	}
 	if tot := must(c.GalleryTotals(ctx, GalleryFilter{TitleIncludes: name}))(t); tot.Count != 1 {

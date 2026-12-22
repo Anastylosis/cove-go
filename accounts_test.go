@@ -129,16 +129,16 @@ func TestShareLinkAndAuditRequests(t *testing.T) {
 		t.Errorf("CreateShareLink = %+v", s)
 	}
 	noErr(t, c.RevokeShareLink(ctx, s.ID))
-	es, total, err := c.AuditEvents(ctx, AuditFilter{ActionPrefix: "user.", ActorID: 1, Outcome: "fail"}, 2, 10)
+	es, total, err := c.AuditEvents(ctx, AuditFilter{ActionPrefix: "user.", ActorID: 1, Outcome: "fail"}, ListOptions{Page: 2, PerPage: 10})
 	if err != nil || total != 1 || es[0].Action != "user.create" {
 		t.Errorf("AuditEvents = %+v, %d, %v", es, total, err)
 	}
-	_, _, _ = c.AuditEvents(ctx, AuditFilter{}, 0, 0)
+	_, _, _ = c.AuditEvents(ctx, AuditFilter{}, ListOptions{})
 	wantReqs(t, *got, []reqCase{
 		{"POST", "/api/share-links", `{"entityIds":["1","2"],"entityKind":"video","expiresAt":"2026-01-02T03:04:05Z","password":"pw"}`},
 		{"DELETE", "/api/share-links/" + s.ID, ""},
 		{"GET", "/api/audit?action=user.&actor=1&outcome=fail&page=2&perPage=10", ""},
-		{"GET", "/api/audit?page=1", ""},
+		{"GET", "/api/audit?page=1&perPage=200", ""},
 	})
 	if _, err := c.CreateShareLink(ctx, ShareLinkCreate{EntityKind: KindVideo}); err == nil {
 		t.Error("an empty share link accepted")

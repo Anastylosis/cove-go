@@ -6,40 +6,8 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
-	"strconv"
 	"time"
 )
-
-// ListOptions pages and orders a list that Cove serves a page at a time.
-// Zero fields take Cove's defaults: the first page, a small one whose size
-// depends on the list, in its usual order.
-type ListOptions struct {
-	Query   string // a substring to match
-	Page    int    // 1-based
-	PerPage int
-	Sort    string // Cove's sort key for the list
-	Desc    bool
-}
-
-func (o ListOptions) values() url.Values {
-	v := url.Values{}
-	if o.Query != "" {
-		v.Set("q", o.Query)
-	}
-	if o.Page > 0 {
-		v.Set("page", strconv.Itoa(o.Page))
-	}
-	if o.PerPage > 0 {
-		v.Set("perPage", strconv.Itoa(o.PerPage))
-	}
-	if o.Sort != "" {
-		v.Set("sort", o.Sort)
-	}
-	if o.Desc {
-		v.Set("direction", "desc")
-	}
-	return v
-}
 
 func withQuery(path string, v url.Values) string {
 	if len(v) == 0 {
@@ -65,10 +33,14 @@ func (c *Client) PerformerCountries(ctx context.Context) ([]PerformerCountry, er
 }
 
 // FindPerformersAppearingWith returns one page of the performers who share
-// a video with the performer, plus the total. Pages hold at most 250.
+// a video with the performer, plus the total. At most 250 a page.
 func (c *Client) FindPerformersAppearingWith(ctx context.Context, id int, o ListOptions) ([]Performer, int, error) {
+	v, err := o.values(listRules{max: 250})
+	if err != nil {
+		return nil, 0, err
+	}
 	var p page[Performer]
-	if err := c.do(ctx, http.MethodGet, withQuery(fmt.Sprintf("/api/performers/%d/appears-with", id), o.values()), nil, &p); err != nil {
+	if err := c.do(ctx, http.MethodGet, withQuery(fmt.Sprintf("/api/performers/%d/appears-with", id), v), nil, &p); err != nil {
 		return nil, 0, err
 	}
 	for i := range p.Items {
@@ -78,10 +50,14 @@ func (c *Client) FindPerformersAppearingWith(ctx context.Context, id int, o List
 }
 
 // FindPerformerGroups returns one page of the groups the performer appears
-// in, plus the total.
+// in, plus the total. At most 250 a page.
 func (c *Client) FindPerformerGroups(ctx context.Context, id int, o ListOptions) ([]Group, int, error) {
+	v, err := o.values(listRules{max: 250})
+	if err != nil {
+		return nil, 0, err
+	}
 	var p page[Group]
-	if err := c.do(ctx, http.MethodGet, withQuery(fmt.Sprintf("/api/performers/%d/groups", id), o.values()), nil, &p); err != nil {
+	if err := c.do(ctx, http.MethodGet, withQuery(fmt.Sprintf("/api/performers/%d/groups", id), v), nil, &p); err != nil {
 		return nil, 0, err
 	}
 	for i := range p.Items {

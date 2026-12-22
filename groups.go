@@ -246,37 +246,24 @@ func (c *Client) BulkUpdateGroups(ctx context.Context, ids []int, u GroupBulkUpd
 	return c.bulkUpdate(ctx, "groups", ids, u)
 }
 
-// FindGroups returns one page of groups (1-based, at most [MaxPerPage]) plus
+// FindGroups returns one page of groups plus
 // the total count, oldest first.
-func (c *Client) FindGroups(ctx context.Context, f GroupFilter, pageNum, perPage int) ([]Group, int, error) {
-	o, err := f.object()
+func (c *Client) FindGroups(ctx context.Context, f GroupFilter, o ListOptions) ([]Group, int, error) {
+	filter, err := f.object()
 	if err != nil {
 		return nil, 0, err
 	}
-	if pageNum < 1 {
-		pageNum = 1
+	gs, total, err := findItems[Group](ctx, c, KindGroup, filter, o)
+	for i := range gs {
+		gs[i].scrub()
 	}
-	if perPage < 1 || perPage > MaxPerPage {
-		perPage = MaxPerPage
-	}
-	var p page[Group]
-	q := filteredQuery[map[string]any]{
-		FindFilter:   findFilter{Page: pageNum, PerPage: perPage, Sort: "created_at", Direction: "asc"},
-		ObjectFilter: o,
-	}
-	if err := c.do(ctx, http.MethodPost, "/api/groups/find", q, &p); err != nil {
-		return nil, 0, err
-	}
-	for i := range p.Items {
-		p.Items[i].scrub()
-	}
-	return p.Items, p.TotalCount, nil
+	return gs, total, err
 }
 
 // FindAllGroups returns every group matching f, oldest first. On an error the
 // pages already read are returned with it.
 func (c *Client) FindAllGroups(ctx context.Context, f GroupFilter) ([]Group, error) {
-	return findAllPages(func(pageNum int) ([]Group, int, error) { return c.FindGroups(ctx, f, pageNum, MaxPerPage) })
+	return findAllPages(func(pageNum int) ([]Group, int, error) { return c.FindGroups(ctx, f, ListOptions{Page: pageNum}) })
 }
 
 // FindGroupByName returns the group with exactly this name, ignoring case.

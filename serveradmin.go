@@ -611,7 +611,6 @@ func (c *Client) RandomVideos(ctx context.Context, q string, count int) ([]Video
 
 // VideoListFilter narrows [Client.VideosWithGroups].
 type VideoListFilter struct {
-	Q            string // Cove's text search
 	Title        string // a substring of the title
 	StudioID     int
 	TagIDs       []int // any of them
@@ -632,15 +631,15 @@ type VideoListEntry struct {
 	Group *Group `json:"group"`
 }
 
-// VideosWithGroups returns one page (1-based, at most [MaxPerPage]) of the
+// VideosWithGroups returns one page of the
 // videos and, among them, the groups set to show in video lists
 // ([Group.ShowInVideoLists]), oldest first, plus the total.
-func (c *Client) VideosWithGroups(ctx context.Context, f VideoListFilter, pageNum, perPage int) ([]VideoListEntry, int, error) {
-	if perPage < 1 || perPage > MaxPerPage {
-		perPage = MaxPerPage
+func (c *Client) VideosWithGroups(ctx context.Context, f VideoListFilter, o ListOptions) ([]VideoListEntry, int, error) {
+	v, err := o.values(entityList)
+	if err != nil {
+		return nil, 0, err
 	}
-	v := url.Values{"page": {strconv.Itoa(max(pageNum, 1))}, "perPage": {strconv.Itoa(perPage)}, "sort": {"created_at"}, "direction": {"asc"}}
-	for k, s := range map[string]string{"q": f.Q, "title": f.Title, "tagIds": joinInts(f.TagIDs), "performerIds": joinInts(f.PerformerIDs)} {
+	for k, s := range map[string]string{"title": f.Title, "tagIds": joinInts(f.TagIDs), "performerIds": joinInts(f.PerformerIDs)} {
 		if s != "" {
 			v.Set(k, s)
 		}

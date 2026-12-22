@@ -245,15 +245,15 @@ func (c *Client) GetSegment(ctx context.Context, id int) (*Segment, error) {
 
 // FindSegments returns one page of segments across videos (1-based, at most
 // [MaxPerPage]) plus the total count, oldest first.
-func (c *Client) FindSegments(ctx context.Context, f SegmentFilter, pageNum, perPage int) ([]Segment, int, error) {
-	return findItems[Segment](ctx, c, KindSegment, f.object(), pageNum, perPage)
+func (c *Client) FindSegments(ctx context.Context, f SegmentFilter, o ListOptions) ([]Segment, int, error) {
+	return findItems[Segment](ctx, c, KindSegment, f.object(), o)
 }
 
 // FindAllSegments returns every segment matching f, oldest first. On an error
 // the pages already read are returned with it.
 func (c *Client) FindAllSegments(ctx context.Context, f SegmentFilter) ([]Segment, error) {
 	return findAllPages(func(pageNum int) ([]Segment, int, error) {
-		return c.FindSegments(ctx, f, pageNum, MaxPerPage)
+		return c.FindSegments(ctx, f, ListOptions{Page: pageNum})
 	})
 }
 
@@ -435,10 +435,6 @@ type SpanSearch struct {
 	PerformerIDs  []int      `json:"performerIds,omitempty"`
 	Kind          string     `json:"kind,omitempty"`
 	SourceKey     string     `json:"sourceKey,omitempty"`
-	// Sort is Cove's name for an order ("start_sec", "duration", "tag_name",
-	// "host_title", …); empty sorts by the last update.
-	Sort string `json:"sort,omitempty"`
-	Desc bool   `json:"-"`
 	// Criteria passes any other of Cove's search fields as they are
 	// ("durationSec", "durationModifier", …), merged in last.
 	Criteria map[string]any `json:"-"`
@@ -450,12 +446,8 @@ func (s SpanSearch) body(more map[string]any) (map[string]json.RawMessage, error
 			return nil, err
 		}
 	}
-	dir := "asc"
-	if s.Desc {
-		dir = "desc"
-	}
 	type plain SpanSearch
-	return mergeJSON(plain(s), map[string]string{"direction": dir}, more, s.Criteria)
+	return mergeJSON(plain(s), more, s.Criteria)
 }
 
 // FoundSpan is a span with its video.
@@ -492,12 +484,20 @@ type SpanPage struct {
 	PendingVideoCount int `json:"pendingVideoCount"`
 }
 
-// FindSpans returns one page (1-based, at most 100, Cove's default 24 when
-// perPage is not positive) of the spans matching s.
-func (c *Client) FindSpans(ctx context.Context, s SpanSearch, pageNum, perPage int) (*SpanPage, error) {
-	more := map[string]any{"page": max(pageNum, 1)}
-	if perPage > 0 {
-		more["perPage"] = perPage
+// FindSpans returns one page (at most 100) of the spans matching s, by
+// their last update, oldest first, unless o.Sort is "start_sec", "duration", "tag_name",
+// "host_title", …. The text to search for belongs in s.
+func (c *Client) FindSpans(ctx context.Context, s SpanSearch, o ListOptions) (*SpanPage, error) {
+	f, err := o.find(listRules{max: 100, noQuery: true})
+	if err != nil {
+		return nil, err
+	}
+	if o.Seed != 0 {
+		return nil, errors.New("cove: spans have no random order")
+	}
+	more := map[string]any{"page": f.Page, "perPage": f.PerPage, "direction": f.Direction}
+	if f.Sort != "" {
+		more["sort"] = f.Sort
 	}
 	body, err := s.body(more)
 	if err != nil {

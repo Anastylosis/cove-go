@@ -22,7 +22,7 @@ import (
 func TestIntegrationWreck(t *testing.T) {
 	ctx := context.Background()
 	c := writeClient(t)
-	videos, _, err := c.FindVideos(ctx, VideoFilter{}, 1, 1)
+	videos, _, err := c.FindVideos(ctx, VideoFilter{}, ListOptions{PerPage: 1})
 	noErr(t, err)
 	db, cfg := must(c.Backup(ctx))(t), must(c.BackupConfig(ctx))(t)
 	restored := false
@@ -45,7 +45,7 @@ func TestIntegrationWreck(t *testing.T) {
 		t.Run(s.name, func(t *testing.T) { s.do(t, c) })
 	}
 	restore(t)
-	if vs, _, err := c.FindVideos(ctx, VideoFilter{}, 1, 1); err != nil || len(vs) != 1 || vs[0].ID != videos[0].ID {
+	if vs, _, err := c.FindVideos(ctx, VideoFilter{}, ListOptions{PerPage: 1}); err != nil || len(vs) != 1 || vs[0].ID != videos[0].ID {
 		t.Errorf("videos after the restore = %+v, %v", vs, err)
 	}
 	if fs := must(c.LibraryFolders(ctx, ""))(t); len(fs) != 2 {
@@ -141,7 +141,7 @@ func twDownloads(t *testing.T, c *Client) {
 	d := Download{DownloaderID: ms[0].DownloaderID, URL: url, Entity: KindImage}
 	job, err := c.StartDownload(ctx, d)
 	waitJob(t, c, job, err)
-	ims, _, err := c.FindImages(ctx, ImageFilter{PathIncludes: "/scratch/"}, 1, 10)
+	ims, _, err := c.FindImages(ctx, ImageFilter{PathIncludes: "/scratch/"}, ListOptions{PerPage: 10})
 	if err != nil || len(ims) != 1 || ims[0].Files[0].Width != 32 {
 		t.Fatalf("downloaded image = %+v, %v", ims, err)
 	}
@@ -161,7 +161,7 @@ func twDownloads(t *testing.T, c *Client) {
 		t.Fatalf("a batch of a new image = %+v", r)
 	}
 	waitJob(t, c, *r.JobID, nil)
-	ims, _, err = c.FindImages(ctx, ImageFilter{PathIncludes: "/scratch/"}, 1, 10)
+	ims, _, err = c.FindImages(ctx, ImageFilter{PathIncludes: "/scratch/"}, ListOptions{PerPage: 10})
 	if err != nil || len(ims) != 1 {
 		t.Fatalf("image downloaded in a batch = %+v, %v", ims, err)
 	}

@@ -155,10 +155,10 @@ func (c *Client) GetAudio(ctx context.Context, id int) (*Audio, error) {
 	return c.audioCall(ctx, http.MethodGet, itemPath(KindAudio, id), nil)
 }
 
-// FindAudios returns one page of audios (1-based, at most [MaxPerPage])
+// FindAudios returns one page of audios
 // plus the total count, oldest first.
-func (c *Client) FindAudios(ctx context.Context, f AudioFilter, pageNum, perPage int) ([]Audio, int, error) {
-	items, total, err := findItems[Audio](ctx, c, KindAudio, f.object(), pageNum, perPage)
+func (c *Client) FindAudios(ctx context.Context, f AudioFilter, o ListOptions) ([]Audio, int, error) {
+	items, total, err := findItems[Audio](ctx, c, KindAudio, f.object(), o)
 	for i := range items {
 		items[i].scrub()
 	}
@@ -169,7 +169,7 @@ func (c *Client) FindAudios(ctx context.Context, f AudioFilter, pageNum, perPage
 // pages already read are returned with it.
 func (c *Client) FindAllAudios(ctx context.Context, f AudioFilter) ([]Audio, error) {
 	return findAllPages(func(pageNum int) ([]Audio, int, error) {
-		return c.FindAudios(ctx, f, pageNum, MaxPerPage)
+		return c.FindAudios(ctx, f, ListOptions{Page: pageNum})
 	})
 }
 

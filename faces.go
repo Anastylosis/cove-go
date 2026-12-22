@@ -110,8 +110,8 @@ func (f FaceFilter) object() map[string]any {
 
 // FindFaces returns one page of the faces matching f, oldest first, and how
 // many match. Pages are 1-based and hold at most [MaxPerPage].
-func (c *Client) FindFaces(ctx context.Context, f FaceFilter, pageNum, perPage int) ([]Face, int, error) {
-	fs, n, err := findItems[Face](ctx, c, KindFace, f.object(), pageNum, perPage)
+func (c *Client) FindFaces(ctx context.Context, f FaceFilter, o ListOptions) ([]Face, int, error) {
+	fs, n, err := findItems[Face](ctx, c, KindFace, f.object(), o)
 	return scrubFaces(fs), n, err
 }
 
@@ -119,7 +119,7 @@ func (c *Client) FindFaces(ctx context.Context, f FaceFilter, pageNum, perPage i
 // pages already read are returned with it.
 func (c *Client) FindAllFaces(ctx context.Context, f FaceFilter) ([]Face, error) {
 	return findAllPages(func(pageNum int) ([]Face, int, error) {
-		return c.FindFaces(ctx, f, pageNum, MaxPerPage)
+		return c.FindFaces(ctx, f, ListOptions{Page: pageNum})
 	})
 }
 
@@ -287,25 +287,20 @@ type FaceAppearance struct {
 	TopConfidence              *float64 `json:"topConfidence"`
 }
 
-// FaceAppearances returns one page (1-based, at most [MaxPerPage]) of where a
+// FaceAppearances returns one page of where a
 // face appears, by title, and how many there are. For a face without recorded
 // appearances Cove makes them up from its detections, and those are not what
 // [Client.FacesIn] reads.
-func (c *Client) FaceAppearances(ctx context.Context, id, pageNum, perPage int) ([]FaceAppearance, int, error) {
-	v := listPage(pageNum, perPage)
-	v.Set("sort", "title")
+func (c *Client) FaceAppearances(ctx context.Context, id int, o ListOptions) ([]FaceAppearance, int, error) {
+	v, err := o.values(listRules{max: MaxPerPage, sort: "title"})
+	if err != nil {
+		return nil, 0, err
+	}
 	as, n, err := getPage[FaceAppearance](ctx, c, facePath(id, "/appearances"), v)
 	for i := range as {
 		as[i].ThumbnailURL = stripAccessToken(as[i].ThumbnailURL)
 	}
 	return as, n, err
-}
-
-func listPage(pageNum, perPage int) url.Values {
-	if perPage < 1 || perPage > MaxPerPage {
-		perPage = MaxPerPage
-	}
-	return url.Values{"page": {strconv.Itoa(max(pageNum, 1))}, "perPage": {strconv.Itoa(perPage)}}
 }
 
 // FaceDetections returns the detections of a face and of those merged into
@@ -389,7 +384,6 @@ type SimilarFace struct {
 
 // SimilarFaceFilter narrows [Client.SimilarFaces]; set fields must all match.
 type SimilarFaceFilter struct {
-	Query      string // part of the label or the performer's name
 	Path       string // in a file under this folder
 	KindFamily string // of the embeddings to compare
 	Linked     *bool  // linked to a performer
@@ -403,14 +397,17 @@ type SimilarFaceFilter struct {
 	Candidates int
 }
 
-// SimilarFaces returns one page (1-based, at most [MaxPerPage]) of the faces
+// SimilarFaces returns one page of the faces
 // nearest to one, nearest first, and how many there are, never more than
 // Candidates. Cove compares
 // embeddings, so there is none for a face without; nor is a missing face an
 // error.
-func (c *Client) SimilarFaces(ctx context.Context, id int, f SimilarFaceFilter, pageNum, perPage int) ([]SimilarFace, int, error) {
-	v := listPage(pageNum, perPage)
-	setValues(v, map[string]string{"q": f.Query, "path": f.Path, "kindFamily": f.KindFamily})
+func (c *Client) SimilarFaces(ctx context.Context, id int, f SimilarFaceFilter, o ListOptions) ([]SimilarFace, int, error) {
+	v, err := o.values(listRules{max: MaxPerPage})
+	if err != nil {
+		return nil, 0, err
+	}
+	setValues(v, map[string]string{"path": f.Path, "kindFamily": f.KindFamily})
 	setID(v, "k", f.Candidates)
 	for k, b := range map[string]*bool{"linked": f.Linked, "otherPerformer": f.OtherPerformer, "markedNotPerformer": f.Rejected} {
 		if b != nil {

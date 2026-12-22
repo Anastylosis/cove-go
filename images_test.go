@@ -20,7 +20,7 @@ func TestImageRequests(t *testing.T) {
 	_ = must(c.ClearImageFields(ctx, 7, ImageFieldTitle, ImageFieldDate, ImageFieldStudio))(t)
 	_ = must(c.BulkUpdateImages(ctx, []int{7, 8}, ImageBulkUpdate{Code: ptr("C"), TagIDs: []int{3}, TagMode: BulkAdd, Rating: ptr(0), Favorite: ptr(true), GalleryIDs: []int{5}, GalleryMode: BulkRemove, Clear: []ImageField{ImageFieldDetails}}))(t)
 	its, total, err := c.FindImages(ctx, ImageFilter{PathIncludes: "p", TitleIncludes: "t", StudioIDs: []int{1}, PerformerIDs: []int{2}, TagIDs: []int{3}, GalleryIDs: []int{5},
-		Criteria: map[string]any{"organizedCriterion": map[string]any{"value": true}}}, 2, 10)
+		Criteria: map[string]any{"organizedCriterion": map[string]any{"value": true}}}, ListOptions{Page: 2, PerPage: 10})
 	if err != nil || total != 1 || len(its) != 1 {
 		t.Errorf("FindImages = %+v, %d, %v", its, total, err)
 	}

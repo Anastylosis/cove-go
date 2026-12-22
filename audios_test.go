@@ -20,7 +20,7 @@ func TestAudioRequests(t *testing.T) {
 	_ = must(c.ClearAudioFields(ctx, 7, AudioFieldTitle, AudioFieldDate, AudioFieldStudio))(t)
 	_ = must(c.BulkUpdateAudios(ctx, []int{7, 8}, AudioBulkUpdate{Code: ptr("C"), TagIDs: []int{3}, TagMode: BulkAdd, CustomFields: map[string]any{"k": 1}, CustomFieldMode: BulkSet, ClearCustomFields: []string{"old"}, Clear: []AudioField{AudioFieldDetails}}))(t)
 	its, total, err := c.FindAudios(ctx, AudioFilter{PathIncludes: "p", TitleIncludes: "t", StudioIDs: []int{1}, PerformerIDs: []int{2}, TagIDs: []int{3}, GroupIDs: []int{4},
-		Criteria: map[string]any{"organizedCriterion": map[string]any{"value": true}}}, 2, 10)
+		Criteria: map[string]any{"organizedCriterion": map[string]any{"value": true}}}, ListOptions{Page: 2, PerPage: 10})
 	if err != nil || total != 1 || len(its) != 1 || *its[0].ImagePath != "/i" {
 		t.Errorf("FindAudios = %+v, %d, %v", its, total, err)
 	}

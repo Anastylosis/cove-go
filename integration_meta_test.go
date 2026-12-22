@@ -347,7 +347,7 @@ func TestIntegrationResearchUnconfigured(t *testing.T) {
 	t.Cleanup(func() { _ = c.DeletePerformer(context.Background(), perf.ID) })
 	studio := must(c.CreateStudio(ctx, StudioCreate{Name: name}))(t)
 	t.Cleanup(func() { _ = c.DeleteStudio(context.Background(), studio.ID) })
-	vs, _, err := c.FindVideos(ctx, VideoFilter{}, 1, 1)
+	vs, _, err := c.FindVideos(ctx, VideoFilter{}, ListOptions{PerPage: 1})
 	if err != nil || len(vs) == 0 {
 		t.Fatalf("a rig video: %v, %v", vs, err)
 	}

@@ -86,7 +86,7 @@ func TestIntegrationUsersAndRoles(t *testing.T) {
 	if got := must(c.ClearUserRoles(ctx, u.ID))(t); len(got.Roles) != 0 {
 		t.Errorf("roles after emptying = %v", got.Roles)
 	}
-	es, total, err := c.AuditEvents(ctx, AuditFilter{ActionPrefix: "user."}, 1, 5)
+	es, total, err := c.AuditEvents(ctx, AuditFilter{ActionPrefix: "user."}, ListOptions{PerPage: 5})
 	if err != nil || total == 0 || len(es) == 0 || es[0].Action == "" || es[0].At.IsZero() {
 		t.Errorf("audit = %+v, %d, %v", es, total, err)
 	}

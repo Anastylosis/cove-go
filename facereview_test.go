@@ -32,12 +32,12 @@ func TestFaceReviewRequests(t *testing.T) {
 	p, got := replier(t, 200, `{"items":[{"id":3,"faceId":5,"concern":"mixed","assignmentVersion":"v","otherPerformerId":4,"samples":[{"appearanceId":2,"flagged":true},{"appearanceId":7}],
 		"face":{"id":5,"coverImageUrl":"/c?access_token=secret"},"distance":0.5,"support":{"similarity":0.9,"strong":true}}],"totalCount":4,
 		"outcomes":[{"hostType":"video","hostId":8,"targetFaceId":6}],"cover":{"hasStoredCover":true,"detectionId":8},"sources":[{"detectionId":8,"hostType":"video"}],"id":5}`)
-	is, n, err := p.PerformerFaceReview(ctx, 9, FaceReviewReady, FaceReviewFilter{Query: "q", Path: "/m"}, 2, 10)
+	is, n, err := p.PerformerFaceReview(ctx, 9, FaceReviewReady, FaceReviewFilter{Path: "/m"}, ListOptions{Page: 2, PerPage: 10, Query: "q"})
 	noErr(t, err)
 	if n != 4 || *is[0].Face.CoverImageURL != "/c" || *is[0].Distance != 0.5 || !is[0].Support.Strong {
 		t.Errorf("PerformerFaceReview = %+v", is)
 	}
-	as, _, err := p.FaceAssignments(ctx, 9, 1, 100)
+	as, _, err := p.FaceAssignments(ctx, 9, ListOptions{})
 	noErr(t, err)
 	if !as[0].Samples[0].Flagged {
 		t.Errorf("FaceAssignments = %+v", as)

@@ -120,7 +120,7 @@ func TestIntegrationImages(t *testing.T) {
 		t.Errorf("image rating = %+v", e)
 	}
 	f := ImageFilter{PathIncludes: s.box, TitleIncludes: name, StudioIDs: []int{studio.ID}, PerformerIDs: []int{perf.ID}, TagIDs: []int{tag.ID}}
-	if its, total, err := c.FindImages(ctx, f, 1, 10); err != nil || total != 1 || its[0].ID != im.ID || !slices.Equal(its[0].TagIDs, []int{tag.ID}) {
+	if its, total, err := c.FindImages(ctx, f, ListOptions{PerPage: 10}); err != nil || total != 1 || its[0].ID != im.ID || !slices.Equal(its[0].TagIDs, []int{tag.ID}) {
 		t.Errorf("FindImages = %+v, %d, %v", its, total, err)
 	}
 	if ids := must(c.FindImageIDs(ctx, f))(t); !slices.Equal(ids, []int{im.ID}) {

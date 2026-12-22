@@ -301,7 +301,32 @@ swapped:
 | `FindAllPerformers(ctx)`, `FindAllStudios(ctx)` | `…(ctx, PerformerFilter{})`, `…(ctx, StudioFilter{})`; oldest first, not by id |
 | `DeleteTags(ctx, 4, 5)`, `…Performers`, `…Studios`, `…Groups` | `DeleteTags(ctx, []int{4, 5})` |
 | `ListOptions.Direction` | `ListOptions.Desc` |
-| `GroupItemQuery.Q` | `GroupItemQuery.Query` |
+
+### Every paged list takes `ListOptions`
+
+```go
+// v0.7
+vs, total, err := c.FindVideos(ctx, f, 2, 50)
+items, total, err := c.FindGroupItems(ctx, id, cove.GroupItemQuery{Sort: "title"}, 1, 50)
+// v1.0
+vs, total, err := c.FindVideos(ctx, f, cove.ListOptions{Page: 2, PerPage: 50})
+items, total, err := c.FindGroupItems(ctx, id, cove.ListOptions{PerPage: 50, Sort: "title"})
+```
+
+This goes for every call that took `pageNum, perPage`, and gives them a `Sort`, `Desc`
+and `Query` where Cove has them. These moved there:
+
+| v0.7 | v1.0 |
+|---|---|
+| `GroupItemQuery` | gone, `ListOptions` |
+| `RegistrySearch.Query`, `.Sort` | `ListOptions.Query`, `.Sort` |
+| `SpanSearch.Sort`, `.Desc` | `ListOptions.Sort`, `.Desc` |
+| `FaceReviewFilter.Query`, `SimilarFaceFilter.Query`, `VideoListFilter.Q` | `ListOptions.Query` |
+
+**Behaviour.** A page larger than the list gives is refused; it was cut before. Without
+a `PerPage` you get the largest page everywhere, also where it was Cove's smaller
+default: performers' co-stars and groups, spans, the audit log, file health issues and
+the registry. A negative page or size is an error.
 
 ### Named types for fixed values
 

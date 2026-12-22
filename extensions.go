@@ -11,7 +11,6 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 )
@@ -438,41 +437,33 @@ type RegistryUpdate struct {
 // RegistrySearch picks extensions in the registry; the zero value, all.
 // Cove leaves out what it cannot read from the registry at the moment.
 type RegistrySearch struct {
-	Query    string
 	Category string
 	Type     string // "scraper", "downloader" or "extension"
-	Sort     string // "updated", "name" or the registry's own order
 }
 
-// SearchRegistry returns one page (1-based, of at most 100, Cove's default 20
-// when perPage is not positive) of the extensions in Cove's registry on the internet, and how
-// many match.
-func (c *Client) SearchRegistry(ctx context.Context, s RegistrySearch, pageNum, perPage int) ([]RegistryExtension, int, error) {
-	// Cove ignores a type or an order it does not know, and gives 100 at most.
+// SearchRegistry returns one page (at most 100) of the extensions in Cove's
+// registry on the internet, and how many match. They come in the registry's
+// own order unless o.Sort is "updated" or "name"; there is no Desc.
+func (c *Client) SearchRegistry(ctx context.Context, s RegistrySearch, o ListOptions) ([]RegistryExtension, int, error) {
+	// Cove ignores a type or an order it does not know.
 	if !slices.Contains([]string{"", "scraper", "downloader", "extension"}, s.Type) {
 		return nil, 0, fmt.Errorf("cove: unknown registry type %q", s.Type)
 	}
-	if !slices.Contains([]string{"", "updated", "name"}, s.Sort) {
-		return nil, 0, fmt.Errorf("cove: unknown registry order %q", s.Sort)
+	if !slices.Contains([]string{"", "updated", "name"}, o.Sort) {
+		return nil, 0, fmt.Errorf("cove: unknown registry order %q", o.Sort)
 	}
-	if perPage > 100 {
-		return nil, 0, errors.New("cove: the registry gives at most 100 a page")
+	v, err := o.values(listRules{max: 100, noDesc: true})
+	if err != nil {
+		return nil, 0, err
 	}
-	v := url.Values{}
-	for k, x := range map[string]string{"q": s.Query, "category": s.Category, "type": s.Type, "sort": s.Sort} {
-		if x != "" {
-			v.Set(k, x)
-		}
-	}
-	v.Set("page", strconv.Itoa(max(pageNum, 1)))
-	if perPage > 0 {
-		v.Set("pageSize", strconv.Itoa(perPage))
-	}
+	setValues(v, map[string]string{"category": s.Category, "type": s.Type})
+	v["pageSize"] = v["perPage"]
+	v.Del("perPage")
 	var out struct {
 		Items []RegistryExtension `json:"items"`
 		Total int                 `json:"totalCount"`
 	}
-	err := c.do(ctx, http.MethodGet, withQuery(extensionsPath+"/registry/search", v), nil, &out)
+	err = c.do(ctx, http.MethodGet, withQuery(extensionsPath+"/registry/search", v), nil, &out)
 	return out.Items, out.Total, err
 }
 

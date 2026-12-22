@@ -270,11 +270,12 @@ func (f VideoFilter) object() videoObjectFilter {
 // Cove's default order is updated_at, which shifts under a run that writes;
 // created_at (ties broken by id) does not.
 type findFilter struct {
+	Query     string `json:"q,omitempty"`
 	Page      int    `json:"page"`
 	PerPage   int    `json:"perPage"`
 	Sort      string `json:"sort"`
 	Direction string `json:"direction"`
-	Seed      int32  `json:"seed,omitempty"`
+	Seed      int    `json:"seed,omitempty"`
 }
 
 type filteredQuery[F any] struct {
@@ -301,10 +302,10 @@ func (c *Client) GetVideo(ctx context.Context, id int) (*Video, error) {
 	return &v, nil
 }
 
-// FindVideos returns one page of videos (1-based, at most [MaxPerPage])
-// plus the total count, in a stable order.
-func (c *Client) FindVideos(ctx context.Context, f VideoFilter, pageNum, perPage int) ([]Video, int, error) {
-	return c.findVideoPage(ctx, f.object(), pageNum, perPage)
+// FindVideos returns one page of videos
+// plus the total count, oldest first unless o says otherwise.
+func (c *Client) FindVideos(ctx context.Context, f VideoFilter, o ListOptions) ([]Video, int, error) {
+	return c.findVideoPage(ctx, f.object(), o)
 }
 
 // FindAllVideos returns every video matching f. progress, if non-nil, is
@@ -352,21 +353,18 @@ func (c *Client) FindVideosByFingerprint(ctx context.Context, typ, value string)
 	}, nil)
 }
 
-func (c *Client) findVideoPage(ctx context.Context, o videoObjectFilter, pageNum, perPage int) ([]Video, int, error) {
-	if pageNum < 1 {
-		pageNum = 1
-	}
-	if perPage < 1 || perPage > MaxPerPage {
-		perPage = MaxPerPage
+func (c *Client) findVideoPage(ctx context.Context, f videoObjectFilter, o ListOptions) ([]Video, int, error) {
+	find, err := o.find(entityList)
+	if err != nil {
+		return nil, 0, err
 	}
 	var p page[Video]
-	q := filteredQuery[videoObjectFilter]{
-		FindFilter:   findFilter{Page: pageNum, PerPage: perPage, Sort: "created_at", Direction: "asc"},
-		ObjectFilter: o,
-	}
+	q := filteredQuery[videoObjectFilter]{FindFilter: find, ObjectFilter: f}
 	// Cove keeps this answer for a second, whatever was rated or played since.
-	// The seed, unused by this order, makes each request its own.
-	q.FindFilter.Seed = 1 + mrand.Int32N(math.MaxInt32)
+	// The seed, unused by any order but random, makes each request its own.
+	if find.Sort != "random" {
+		q.FindFilter.Seed = 1 + mrand.IntN(math.MaxInt32)
+	}
 	if err := c.do(ctx, http.MethodPost, "/api/videos/find", q, &p); err != nil {
 		return nil, 0, err
 	}
@@ -379,7 +377,7 @@ func (c *Client) findVideoPage(ctx context.Context, o videoObjectFilter, pageNum
 func (c *Client) findAllVideos(ctx context.Context, o videoObjectFilter, progress func(done, total int)) ([]Video, error) {
 	var out []Video
 	for pageNum := 1; ; pageNum++ {
-		items, total, err := c.findVideoPage(ctx, o, pageNum, MaxPerPage)
+		items, total, err := c.findVideoPage(ctx, o, ListOptions{Page: pageNum})
 		if err != nil {
 			return out, err
 		}

@@ -19,7 +19,7 @@ func TestGalleryRequests(t *testing.T) {
 	_ = must(c.ClearGalleryFields(ctx, 7, GalleryFieldTitle, GalleryFieldDate, GalleryFieldStudio))(t)
 	_ = must(c.BulkUpdateGalleries(ctx, []int{7, 8}, GalleryBulkUpdate{Code: ptr("C"), TagIDs: []int{3}, TagMode: BulkAdd, Clear: []GalleryField{GalleryFieldDetails}}))(t)
 	its, total, err := c.FindGalleries(ctx, GalleryFilter{PathIncludes: "p", TitleIncludes: "t", StudioIDs: []int{1}, PerformerIDs: []int{2}, TagIDs: []int{3},
-		Criteria: map[string]any{"organizedCriterion": map[string]any{"value": true}}}, 2, 10)
+		Criteria: map[string]any{"organizedCriterion": map[string]any{"value": true}}}, ListOptions{Page: 2, PerPage: 10})
 	if err != nil || total != 1 || len(its) != 1 || *its[0].CoverPath != "/c" {
 		t.Errorf("FindGalleries = %+v, %d, %v", its, total, err)
 	}

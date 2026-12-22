@@ -44,7 +44,10 @@ error text, which some failures echo.
 
 Cove's default order is `updated_at`. A run that lists videos while updating
 them would see rows move between pages, skipping some and repeating others.
-Videos are listed by `created_at`, entities by `name`; both break ties by id.
+So the client asks for `created_at`, with ties broken by id, unless the caller names
+another order. `ListOptions` is the same for every list, and what a list cannot do is
+refused: Cove would ignore it, and cut a page that is too large, which a caller
+counting pages would not notice.
 
 `FindAllVideos` pages at 1000 (Cove's cap on GET lists; its POST finds have
 none) and returns the pages it has read along with an error, including

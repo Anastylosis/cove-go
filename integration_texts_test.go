@@ -36,7 +36,7 @@ func TestIntegrationTexts(t *testing.T) {
 		t.Errorf("updated text = %+v", u)
 	}
 	f := TextFilter{PathIncludes: s.box, TitleIncludes: name, StudioIDs: []int{studio.ID}}
-	if xs, total, err := c.FindTexts(ctx, f, 1, 10); err != nil || total != 1 || xs[0].ID != x.ID {
+	if xs, total, err := c.FindTexts(ctx, f, ListOptions{PerPage: 10}); err != nil || total != 1 || xs[0].ID != x.ID {
 		t.Errorf("FindTexts = %+v, %d, %v", xs, total, err)
 	}
 	if got := must(c.FindTextByPath(ctx, s.box+"/a.txt"))(t); got.ID != x.ID {

@@ -172,7 +172,7 @@ func TestVideoFilterCriteriaPassThrough(t *testing.T) {
 			"ratingCriterion": map[string]any{"value": 60, "modifier": "greaterThan"},
 			"pathCriterion":   map[string]any{"value": "/media/b/", "modifier": "includes"},
 		},
-	}, 1, 10)
+	}, ListOptions{PerPage: 10})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -184,15 +184,15 @@ func TestTaxonomyLists(t *testing.T) {
 	ctx := context.Background()
 	c, got := replier(t, 200, `{"items":[{"id":1,"name":"A","aliases":["B"],"imagePath":"/i?access_token=s"}],"totalCount":1}`)
 	crit := map[string]any{"favoriteCriterion": map[string]any{"value": true}}
-	ts, n, err := c.FindTags(ctx, TagFilter{NameIncludes: "a", Criteria: crit}, 1, 10)
+	ts, n, err := c.FindTags(ctx, TagFilter{NameIncludes: "a", Criteria: crit}, ListOptions{PerPage: 10})
 	if err != nil || n != 1 || *ts[0].ImagePath != "/i" || !ts[0].HasImage {
 		t.Errorf("FindTags = %+v, %d, %v", ts, n, err)
 	}
-	ps, _, err := c.FindPerformers(ctx, PerformerFilter{TagIDs: []int{4}}, 1, 10)
+	ps, _, err := c.FindPerformers(ctx, PerformerFilter{TagIDs: []int{4}}, ListOptions{PerPage: 10})
 	if err != nil || *ps[0].ImagePath != "/i" {
 		t.Errorf("FindPerformers = %+v, %v", ps, err)
 	}
-	ss, _, err := c.FindStudios(ctx, StudioFilter{NameIncludes: "a", TagIDs: []int{4}}, 1, 10)
+	ss, _, err := c.FindStudios(ctx, StudioFilter{NameIncludes: "a", TagIDs: []int{4}}, ListOptions{PerPage: 10})
 	if err != nil || *ss[0].ImagePath != "/i" {
 		t.Errorf("FindStudios = %+v, %v", ss, err)
 	}

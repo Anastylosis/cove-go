@@ -20,7 +20,7 @@ func TestSegmentRequests(t *testing.T) {
 	_ = must(c.CreateSegment(ctx, 7, SegmentCreate{StartSec: 0, EndSec: ptr(2.0), Kind: "tag", TagID: 4, Payload: json.RawMessage(`{"a":1}`)}))(t)
 	noErr(t, c.DeleteSegment(ctx, 7, 3))
 	its, total, err := c.FindSegments(ctx, SegmentFilter{TitleIncludes: "t", Kind: "k", SourceKey: "user", VideoIDs: []int{7}, TagIDs: []int{4}, PerformerIDs: []int{5},
-		Criteria: map[string]any{"tagged": true}}, 1, 10)
+		Criteria: map[string]any{"tagged": true}}, ListOptions{PerPage: 10})
 	if err != nil || total != 1 || len(its) != 1 {
 		t.Errorf("FindSegments = %v, %d, %v", its, total, err)
 	}
@@ -116,11 +116,11 @@ func TestSpanRequests(t *testing.T) {
 	if s := must(c.QueryVideoSpans(ctx, 7, 2, q))(t); len(s) != 1 {
 		t.Errorf("QueryVideoSpans = %+v", s)
 	}
-	p := must(c.FindSpans(ctx, SpanSearch{ProfileID: 2, Derived: &q, TagIDs: []int{4}, Sort: "duration", Desc: true, Criteria: map[string]any{"title": "x"}}, 2, 5))(t)
+	p := must(c.FindSpans(ctx, SpanSearch{ProfileID: 2, Derived: &q, TagIDs: []int{4}, Criteria: map[string]any{"title": "x"}}, ListOptions{Page: 2, PerPage: 5, Sort: "duration", Desc: true}))(t)
 	if len(p.Items) != 1 || p.TotalCount != 4 || !p.HasMore || *p.Items[0].Reference.PerformerID != 5 {
 		t.Errorf("FindSpans = %+v", p)
 	}
-	_ = must(c.FindSpans(ctx, SpanSearch{}, 0, 0))(t)
+	_ = must(c.FindSpans(ctx, SpanSearch{}, ListOptions{}))(t)
 	if n := must(c.CountSpans(ctx, SpanSearch{Kind: "tag"}))(t); n.Count != 4 || n.DurationSec != 9.5 {
 		t.Errorf("CountSpans = %+v", n)
 	}
@@ -130,8 +130,8 @@ func TestSpanRequests(t *testing.T) {
 		{"GET", "/api/videos/7/spans/k:1?profile=2", ""},
 		{"POST", "/api/videos/7/segments/spans/query", `{` + qj + `,"profile":2}`},
 		{"POST", "/api/segments/spans/search", `{"derivedQuery":{"operator":"intersection","operands":[{"kind":"face","refIds":[9]},{"tagIds":[4],"minConfidence":0.5}],"mergeGapSec":0},"direction":"desc","page":2,"perPage":5,"profile":2,"sort":"duration","tagIds":[4],"title":"x"}`},
-		{"POST", "/api/segments/spans/search", `{"direction":"asc","page":1}`},
-		{"POST", "/api/segments/spans/count", `{"direction":"asc","kind":"tag"}`},
+		{"POST", "/api/segments/spans/search", `{"direction":"asc","page":1,"perPage":100}`},
+		{"POST", "/api/segments/spans/count", `{"kind":"tag"}`},
 	} {
 		wantReq(t, *got, i, w.method, w.path, w.body)
 	}
@@ -140,7 +140,10 @@ func TestSpanRequests(t *testing.T) {
 	for i, err := range []error{
 		func() error { _, err := c.GetSpan(ctx, 7, "", 0); return err }(),
 		func() error { _, err := c.QueryVideoSpans(ctx, 7, 0, SpanQuery{Operator: SpanUnion}); return err }(),
-		func() error { _, err := c.FindSpans(ctx, SpanSearch{Derived: &SpanQuery{}}, 1, 1); return err }(),
+		func() error {
+			_, err := c.FindSpans(ctx, SpanSearch{Derived: &SpanQuery{}}, ListOptions{PerPage: 1})
+			return err
+		}(),
 	} {
 		if err == nil {
 			t.Errorf("refusal %d accepted", i)

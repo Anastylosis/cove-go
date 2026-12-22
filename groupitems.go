@@ -5,9 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"net/url"
 	"slices"
-	"strconv"
 	"time"
 )
 
@@ -66,32 +64,13 @@ func (c *Client) GroupItems(ctx context.Context, groupID int) ([]GroupItem, erro
 	return out, c.do(ctx, http.MethodGet, fmt.Sprintf("/api/groups/%d/items", groupID), nil, &out)
 }
 
-// GroupItemQuery sorts and searches a page of group items. The zero value
-// lists them in the group's order.
-type GroupItemQuery struct {
-	Sort  string // order (the default), title, kind or created_at
-	Desc  bool
-	Query string // words in the title
-}
-
-// FindGroupItems returns one page of the group's items (1-based, at most
-// [MaxPerPage]) plus the total count.
-func (c *Client) FindGroupItems(ctx context.Context, groupID int, q GroupItemQuery, pageNum, perPage int) ([]GroupItem, int, error) {
-	if pageNum < 1 {
-		pageNum = 1
-	}
-	if perPage < 1 || perPage > MaxPerPage {
-		perPage = MaxPerPage
-	}
-	v := url.Values{"page": {strconv.Itoa(pageNum)}, "perPage": {strconv.Itoa(perPage)}}
-	if q.Sort != "" {
-		v.Set("sort", q.Sort)
-	}
-	if q.Desc {
-		v.Set("direction", "desc")
-	}
-	if q.Query != "" {
-		v.Set("q", q.Query)
+// FindGroupItems returns one page of the group's items, in its order unless
+// o.Sort is title, kind or created_at, plus the total count. o.Query looks at
+// titles.
+func (c *Client) FindGroupItems(ctx context.Context, groupID int, o ListOptions) ([]GroupItem, int, error) {
+	v, err := o.values(listRules{max: MaxPerPage})
+	if err != nil {
+		return nil, 0, err
 	}
 	var p page[GroupItem]
 	if err := c.do(ctx, http.MethodGet, fmt.Sprintf("/api/groups/%d/items/page?%s", groupID, v.Encode()), nil, &p); err != nil {

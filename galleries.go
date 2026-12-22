@@ -149,10 +149,10 @@ func (c *Client) GetGallery(ctx context.Context, id int) (*Gallery, error) {
 	return c.galleryCall(ctx, http.MethodGet, itemPath(KindGallery, id), nil)
 }
 
-// FindGalleries returns one page of galleries (1-based, at most [MaxPerPage])
+// FindGalleries returns one page of galleries
 // plus the total count, oldest first.
-func (c *Client) FindGalleries(ctx context.Context, f GalleryFilter, pageNum, perPage int) ([]Gallery, int, error) {
-	items, total, err := findItems[Gallery](ctx, c, KindGallery, f.object(), pageNum, perPage)
+func (c *Client) FindGalleries(ctx context.Context, f GalleryFilter, o ListOptions) ([]Gallery, int, error) {
+	items, total, err := findItems[Gallery](ctx, c, KindGallery, f.object(), o)
 	for i := range items {
 		items[i].scrub()
 	}
@@ -163,7 +163,7 @@ func (c *Client) FindGalleries(ctx context.Context, f GalleryFilter, pageNum, pe
 // pages already read are returned with it.
 func (c *Client) FindAllGalleries(ctx context.Context, f GalleryFilter) ([]Gallery, error) {
 	return findAllPages(func(pageNum int) ([]Gallery, int, error) {
-		return c.FindGalleries(ctx, f, pageNum, MaxPerPage)
+		return c.FindGalleries(ctx, f, ListOptions{Page: pageNum})
 	})
 }
 

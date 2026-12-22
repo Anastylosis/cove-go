@@ -42,7 +42,7 @@ func TestIntegrationServerAdminReads(t *testing.T) {
 	if vs := must(c.RandomVideos(ctx, "", 1))(t); len(vs) != 1 || vs[0].ID == 0 {
 		t.Errorf("RandomVideos = %+v", vs)
 	}
-	es, total, err := c.VideosWithGroups(ctx, VideoListFilter{}, 1, 2)
+	es, total, err := c.VideosWithGroups(ctx, VideoListFilter{}, ListOptions{PerPage: 2})
 	if err != nil || total < 2 || len(es) != 2 || es[0].Video == nil {
 		t.Errorf("VideosWithGroups = %+v, %d, %v", es, total, err)
 	}
