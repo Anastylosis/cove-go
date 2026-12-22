@@ -84,6 +84,7 @@ func TestOutputTypesMatchTheSpec(t *testing.T) {
 		{"SegmentSpanSearchResponseDto", SpanPage{}, []string{"page", "perPage"}, nil},
 		{"SegmentSpanCountResponseDto", SpanTotals{}, nil, nil},
 		{"SavedFilterDto", SavedFilter{}, nil, nil},
+		{"BookmarkStateDto", Bookmark{}, nil, nil},
 		{"DashboardDto", Dashboard{}, nil, nil},
 		{"DashboardSummaryDto", DashboardSummary{}, nil, nil},
 		{"DashboardViewDto", DashboardView{}, nil, nil},

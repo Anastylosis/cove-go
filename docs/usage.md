@@ -1257,6 +1257,29 @@ clears the user's watching on everything (ratings, likes and favorites
 stay). `RecordInteraction` and `Interactions` write and read the finer
 events Cove's UI records (`"opendetail"`, `"searchquery"`, …).
 
+```go
+b, err := c.SetBookmark(ctx, cove.KindVideo, videoID, true)
+all, err := c.Bookmarks(ctx)
+states, err := c.BookmarkStates(ctx, cove.KindVideo, 1, 2, 3)
+```
+
+A player reports what it plays with `RecordPlayback`, every few seconds and once
+at the end:
+
+```go
+err = c.RecordPlayback(ctx, cove.PlaybackReport{
+    HostType: cove.KindVideo, HostID: videoID, MediaDurationSec: 600,
+    PositionSec: 42, State: cove.PlaybackActive,
+    Intervals: []cove.SpanInterval{{StartSec: 30, EndSec: 42}},
+})
+```
+
+`PositionSec` becomes the resume time, so a report without one sends the user
+back to the start; a negative one leaves it. Only a report that is
+`PlaybackEnded` or `PlaybackAbandoned` counts a play or a completion, and only
+if enough was watched, by the user's settings. Cove answers the same when
+the user has tracking turned off and nothing is saved.
+
 ## Accounts, tokens and the server
 
 ```go

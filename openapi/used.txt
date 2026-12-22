@@ -757,6 +757,17 @@ schema DashboardBootstrapRequest
 schema DashboardCreateRequest
 schema DashboardUpdateRequest
 schema DashboardDuplicateRequest
+GET /api/me/bookmarks
+POST /api/me/bookmarks
+POST /api/me/bookmarks/batch
+schema BookmarkDto
+schema BookmarkStateDto
+schema BookmarkToggleDto
+schema BookmarkBatchRequestDto
+schema AffinityHostType
+POST /api/playback/intervals
+schema PlaybackIntervalsRequestDto
+schema PlaybackIntervalInputDto
 # Not wrapped, each with the reason: the operation duplicates one above, or
 # Cove has retired it. The request check rejects them.
 # = POST /api/videos/find
