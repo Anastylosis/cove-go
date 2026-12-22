@@ -65,7 +65,8 @@ c := cove.NewClient(url,
 
 The default is a plain `http.Client` with a 30 s timeout and no retry. That
 timeout caps every context deadline, so for long calls pass a client without
-one. `WithMaxResponseBytes` overrides the 50 MiB response cap.
+one. `WithMaxResponseBytes` overrides the 50 MiB response cap. Neither applies to
+[`OpenMedia`](#streaming).
 
 A write that is redirected fails, with the address in the error, and so does
 anything redirected to another host: Go would turn the write into a read that
@@ -1039,6 +1040,53 @@ ch, err := c.CreateGalleryChapter(ctx, g.ID, "Day two", 40)
 `GalleryCover` downloads the cover Cove shows, whatever it comes from;
 `EntityImage` only an uploaded one. **Choosing or resetting the cover deletes an
 uploaded one for good.**
+
+## Streaming
+
+A `Media` names something Cove serves as bytes; `OpenMedia` reads it.
+
+```go
+s, err := c.OpenMedia(ctx, cove.MediaVideo(videoID, 0), 0) // 0: the primary file, from the start
+if err != nil {
+    return err
+}
+defer s.Close()
+_, err = io.Copy(f, s) // s.Size is the bytes to come, -1 when unknown
+```
+
+| | |
+|---|---|
+| `MediaVideo`, `MediaAudio`, `MediaImage` | the file as it is on disk |
+| `MediaTranscode` | a video encoded to MP4 while it is read |
+| `MediaHLSMaster`, `MediaHLS`, `MediaHLSSegment` | HLS playlists and their pieces |
+| `MediaScreenshot`, `MediaImageThumbnail` | pictures |
+| `MediaPreview`, `MediaSprite`, `MediaSpriteVTT`, `MediaVRCard`, `MediaVRPreview` | what `StartGenerate` made; `ErrNotFound` until then |
+| `MediaCaption` | a caption file, as WebVTT if you like |
+| `MediaDetectionCrop` | the part of a frame around a detection |
+
+To resume a download pass the bytes you have as the offset. Transcodes and
+playlists have none: a transcode starts at `TranscodeOptions.StartSec`.
+
+The read is not held to the HTTP client's timeout, nor to the response limit;
+only `ctx` ends it, so give it a deadline or a cancel. **Close the stream**, also
+when you stop early: Cove runs two transcodes at a time, and one left open holds
+its place.
+
+`MediaScreenshot` never makes a picture. For a time it has none of, Cove sends
+the nearest frame of the sprite, or else the cover, without saying so.
+
+### Playing in a browser or player
+
+```go
+u := c.MediaURL(cove.MediaHLSMaster(videoID, 0))
+```
+
+The address carries no credentials, so on its own it gets a 401. A player that
+can send headers needs `Authorization: Bearer <token>` with every request. For
+one that cannot, add `?share_token=` with the token of a
+[share link](#users-roles-and-sharing) to the item. Cove also takes your own
+token as `?access_token=`, but then it is in the logs and history of everything on
+the way. In an HLS playlist Cove repeats the one you used on every address in it.
 
 ## Segments and spans
 

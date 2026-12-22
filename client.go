@@ -199,8 +199,16 @@ func (c *Client) doBody(ctx context.Context, method, path, contentType string, b
 	if method == http.MethodGet {
 		path = withNonce(path)
 	}
+	return c.authed(ctx, path, func(token string) error {
+		return c.send(ctx, method, path, contentType, body, token, out)
+	})
+}
+
+// authed runs send with the token to use for path, and once more on a fresh
+// session if a login's token is refused.
+func (c *Client) authed(ctx context.Context, path string, send func(token string) error) error {
 	if c.user != "" && anonymous(path) {
-		return c.send(ctx, method, path, contentType, body, "", out)
+		return send("")
 	}
 	used := ""
 	for attempt := 0; ; attempt++ {
@@ -209,7 +217,7 @@ func (c *Client) doBody(ctx context.Context, method, path, contentType string, b
 			return err
 		}
 		used = tok
-		err = c.send(ctx, method, path, contentType, body, tok, out)
+		err = send(tok)
 		var he *HTTPError
 		if attempt == 0 && c.user != "" && errors.As(err, &he) && he.StatusCode == http.StatusUnauthorized {
 			continue
@@ -223,37 +231,16 @@ func (c *Client) doBody(ctx context.Context, method, path, contentType string, b
 type noTimeout struct{}
 
 func (c *Client) send(ctx context.Context, method, path, contentType string, body []byte, token string, out any) error {
-	var rd io.Reader
-	if body != nil {
-		rd = bytes.NewReader(body)
-	}
-	req, err := http.NewRequestWithContext(ctx, method, c.baseURL+path, rd)
-	if err != nil {
-		return fmt.Errorf("cove: %w", err)
-	}
-	req.Header.Set("Accept", "application/json")
+	h := http.Header{"Accept": {"application/json"}}
 	if contentType != "" {
-		req.Header.Set("Content-Type", contentType)
+		h.Set("Content-Type", contentType)
 	}
-	if token != "" {
-		req.Header.Set("Authorization", "Bearer "+token)
-	}
-
-	hc := c.http
-	if ctx.Value(noTimeout{}) != nil {
-		h := *hc
-		h.Timeout = 0
-		hc = &h
-	}
-	resp, err := hc.Do(req)
+	resp, err := c.request(ctx, method, path, h, body, token)
 	if err != nil {
-		return fmt.Errorf("cove: %s %s: %w", method, c.redact(path), c.redactErr(err))
+		return err
 	}
 	defer func() { _ = resp.Body.Close() }()
 
-	if resp.StatusCode < 200 || resp.StatusCode > 299 {
-		return c.httpError(resp)
-	}
 	if out == nil || resp.StatusCode == http.StatusNoContent {
 		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, c.maxBytes))
 		return nil
@@ -277,6 +264,39 @@ func (c *Client) send(ctx context.Context, method, path, contentType string, bod
 		return fmt.Errorf("cove: decode %s %s: %w", method, c.redact(path), err)
 	}
 	return nil
+}
+
+// request sends one request and returns an answer of success, its body to be
+// closed by the caller.
+func (c *Client) request(ctx context.Context, method, path string, h http.Header, body []byte, token string) (*http.Response, error) {
+	var rd io.Reader
+	if body != nil {
+		rd = bytes.NewReader(body)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, c.baseURL+path, rd)
+	if err != nil {
+		return nil, fmt.Errorf("cove: %w", err)
+	}
+	req.Header = h
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
+
+	hc := c.http
+	if ctx.Value(noTimeout{}) != nil {
+		h := *hc
+		h.Timeout = 0
+		hc = &h
+	}
+	resp, err := hc.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("cove: %s %s: %w", method, c.redact(path), c.redactErr(err))
+	}
+	if resp.StatusCode < 200 || resp.StatusCode > 299 {
+		defer func() { _ = resp.Body.Close() }()
+		return nil, c.httpError(resp)
+	}
+	return resp, nil
 }
 
 // rawBody, as do's out, takes the response body as it is.

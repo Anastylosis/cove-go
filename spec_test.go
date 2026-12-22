@@ -283,9 +283,10 @@ func templateRegexp(p string) (*regexp.Regexp, []string, int) {
 	var groups []string
 	lit := 0
 	for i, s := range segs {
-		if strings.HasPrefix(s, "{") && strings.HasSuffix(s, "}") {
-			segs[i] = "([^/]+)"
-			groups = append(groups, s[1:len(s)-1])
+		// A parameter may have a fixed ending: {profile}.m3u8.
+		if name, ending, ok := strings.Cut(s, "}"); ok && strings.HasPrefix(name, "{") {
+			segs[i] = "([^/]+)" + regexp.QuoteMeta(ending)
+			groups = append(groups, name[1:])
 			continue
 		}
 		segs[i] = regexp.QuoteMeta(s)
@@ -504,6 +505,8 @@ func TestRequestCheckRejects(t *testing.T) {
 		{"valid multipart", "POST", "/api/videos/1/image", goodCT, string(goodMP), true},
 		{"nonce allowed", "GET", "/api/videos/1?_cg=ab", "", "", true},
 		{"unknown path", "GET", "/api/nowhere", "", "", false},
+		{"parameter with an ending", "GET", "/api/stream/video/1/hls/720p.m3u8", "", "", true},
+		{"parameter without its ending", "GET", "/api/stream/video/1/hls/720p", "", "", false},
 		{"wrong method", "PATCH", "/api/videos/1", "", "", false},
 		{"not in used.txt", "GET", "/api/faces/1", "", "", false},
 		{"bad path value", "GET", "/api/videos/x1", "", "", false},

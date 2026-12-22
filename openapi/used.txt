@@ -768,6 +768,27 @@ schema AffinityHostType
 POST /api/playback/intervals
 schema PlaybackIntervalsRequestDto
 schema PlaybackIntervalInputDto
+GET /api/stream/video/{videoId}
+GET /api/stream/video/{videoId}/screenshot
+GET /api/stream/video/{videoId}/vr-card
+GET /api/stream/video/{videoId}/vr-preview
+GET /api/stream/video/{videoId}/preview
+GET /api/stream/video/{videoId}/preview/status
+GET /api/stream/video/{videoId}/sprite
+GET /api/stream/video/{videoId}/vtt/thumbs
+GET /api/stream/video/{videoId}/caption/{captionId}
+GET /api/stream/video/{videoId}/captions
+GET /api/stream/video/{videoId}/transcode
+GET /api/stream/video/{videoId}/hls/master.m3u8
+GET /api/stream/video/{videoId}/hls/{profile}.m3u8
+GET /api/stream/video/{videoId}/hls/segment/{segment}
+GET /api/stream/video/{videoId}/resolutions
+GET /api/stream/image/{imageId}
+GET /api/stream/image/{imageId}/thumbnail
+GET /api/stream/detection/{detectionId}/crop
+GET /api/audios/{id}/stream
+# Called only by the integration tests, to have something to read.
+POST /api/videos/{videoId}/detections
 # Not wrapped, each with the reason: the operation duplicates one above, or
 # Cove has retired it. The request check rejects them.
 # = POST /api/videos/find
@@ -803,3 +824,5 @@ GET /api/audios
 GET /api/texts
 # = POST /api/segments/find
 GET /api/segments
+# = GET /api/stream/video/{videoId}/preview/status
+HEAD /api/stream/video/{videoId}/preview
