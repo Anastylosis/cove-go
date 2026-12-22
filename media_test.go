@@ -135,3 +135,21 @@ func TestMediaQuestions(t *testing.T) {
 	}
 	wantReqs(t, *got, []reqCase{{"GET", "/api/stream/video/7/resolutions?fileId=3", ""}})
 }
+
+func TestMediaFromPath(t *testing.T) {
+	c := NewClient("http://cove.test")
+	for p, want := range map[string]string{
+		"/api/stream/video/5/hls/segment/240p_001.ts?access_token=s&fileId=3": "http://cove.test/api/stream/video/5/hls/segment/240p_001.ts?fileId=3",
+		"/api/extensions/assets/a.b/main.js?v=1":                              "http://cove.test/api/extensions/assets/a.b/main.js?v=1",
+		"http://other.test/api/stream/video/5":                                "",
+		"//other.test/api/stream/video/5":                                     "",
+		"/api/stream/../users":                                                "",
+		"/api/stream/%2e%2e/users":                                            "",
+		"/api/users":                                                          "",
+		"":                                                                    "",
+	} {
+		if got := c.MediaURL(MediaFromPath(p)); got != want {
+			t.Errorf("%q = %q, want %q", p, got, want)
+		}
+	}
+}

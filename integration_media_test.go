@@ -130,4 +130,10 @@ func itTranscodes(t *testing.T, c *Client, video int) {
 	}
 	seg, _, _ = strings.Cut(strings.Fields(seg)[0], "?")
 	readMedia(t, c, MediaHLSSegment(video, seg, 0), 0, "video/mp2t")
+	for line := range strings.Lines(list) {
+		if strings.HasPrefix(line, "/") {
+			readMedia(t, c, MediaFromPath(strings.TrimSpace(line)), 0, "video/mp2t")
+			break
+		}
+	}
 }

@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 )
 
 // Media names something Cove serves as bytes: a video, a thumbnail, a
@@ -170,6 +171,20 @@ func MediaHLS(videoID int, o TranscodeOptions) Media {
 // MediaHLSSegment is a piece of video named in a [MediaHLS] playlist.
 func MediaHLSSegment(videoID int, name string, fileID int) Media {
 	return videoMedia(videoID, "/hls/segment/"+url.PathEscape(name), fileQuery(fileID))
+}
+
+// MediaFromPath is media by the server path Cove gave for it: a line of an HLS
+// playlist, or a ScriptURL or StylesURL of [ExtensionUI].
+func MediaFromPath(path string) Media {
+	u, err := url.Parse(path)
+	if err != nil || u.IsAbs() || u.Host != "" || climbs(u.Path) ||
+		!strings.HasPrefix(u.Path, "/api/stream/") && !strings.HasPrefix(u.Path, "/api/extensions/") {
+		return Media{err: errors.New("cove: this is not the server path of a stream or an extension's file")}
+	}
+	q := u.Query()
+	q.Del("access_token")
+	q.Del("share_token")
+	return Media{path: withQuery(u.EscapedPath(), q)}
 }
 
 func formatSec(s float64) string { return strconv.FormatFloat(s, 'f', -1, 64) }
