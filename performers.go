@@ -13,7 +13,7 @@ type Performer struct {
 	Name           string         `json:"name"`
 	Disambiguation *string        `json:"disambiguation"`
 	Aliases        []string       `json:"aliases"`
-	Gender         *string        `json:"gender"` // a Gender value
+	Gender         *Gender        `json:"gender"`
 	Birthdate      *string        `json:"birthdate"`
 	DeathDate      *string        `json:"deathDate"`
 	Ethnicity      *string        `json:"ethnicity"`
@@ -25,7 +25,7 @@ type Performer struct {
 	Measurements   *string        `json:"measurements"`
 	FakeTits       *string        `json:"fakeTits"`
 	PenisLength    *float64       `json:"penisLength"`
-	Circumcised    *string        `json:"circumcised"` // a Circumcised value
+	Circumcised    *Circumcised   `json:"circumcised"`
 	CareerStart    *string        `json:"careerStart"`
 	CareerEnd      *string        `json:"careerEnd"`
 	Tattoos        *string        `json:"tattoos"`
@@ -56,46 +56,52 @@ type Performer struct {
 	Provenance []FieldProvenance `json:"fieldProvenance"`
 }
 
-// Gender values Cove accepts for a performer.
+// Gender is a performer's gender, as Cove spells it.
+type Gender string
+
+// Genders.
 const (
-	GenderMale              = "Male"
-	GenderFemale            = "Female"
-	GenderTransgenderMale   = "TransgenderMale"
-	GenderTransgenderFemale = "TransgenderFemale"
-	GenderIntersex          = "Intersex"
-	GenderNonBinary         = "NonBinary"
+	GenderMale              Gender = "Male"
+	GenderFemale            Gender = "Female"
+	GenderTransgenderMale   Gender = "TransgenderMale"
+	GenderTransgenderFemale Gender = "TransgenderFemale"
+	GenderIntersex          Gender = "Intersex"
+	GenderNonBinary         Gender = "NonBinary"
 )
 
-// Circumcised values Cove accepts for a performer.
+// Circumcised says whether a performer is.
+type Circumcised string
+
+// Circumcised values.
 const (
-	CircumcisedCut   = "Cut"
-	CircumcisedUncut = "Uncut"
+	CircumcisedCut   Circumcised = "Cut"
+	CircumcisedUncut Circumcised = "Uncut"
 )
 
 // PerformerCreate is a new performer. Empty fields are not sent; dates are
 // YYYY, YYYY-MM or YYYY-MM-DD.
 type PerformerCreate struct {
-	Name           string   `json:"name"`
-	Disambiguation string   `json:"disambiguation,omitempty"`
-	Aliases        []string `json:"aliases,omitempty"`
-	Gender         string   `json:"gender,omitempty"`
-	Birthdate      string   `json:"birthdate,omitempty"`
-	DeathDate      string   `json:"deathDate,omitempty"`
-	Ethnicity      string   `json:"ethnicity,omitempty"`
-	Country        string   `json:"country,omitempty"`
-	EyeColor       string   `json:"eyeColor,omitempty"`
-	HairColor      string   `json:"hairColor,omitempty"`
-	HeightCm       int      `json:"heightCm,omitempty"`
-	Weight         int      `json:"weight,omitempty"`
-	Measurements   string   `json:"measurements,omitempty"`
-	FakeTits       string   `json:"fakeTits,omitempty"`
-	PenisLength    float64  `json:"penisLength,omitempty"`
-	Circumcised    string   `json:"circumcised,omitempty"`
-	CareerStart    string   `json:"careerStart,omitempty"`
-	CareerEnd      string   `json:"careerEnd,omitempty"`
-	Tattoos        string   `json:"tattoos,omitempty"`
-	Piercings      string   `json:"piercings,omitempty"`
-	Details        string   `json:"details,omitempty"`
+	Name           string      `json:"name"`
+	Disambiguation string      `json:"disambiguation,omitempty"`
+	Aliases        []string    `json:"aliases,omitempty"`
+	Gender         Gender      `json:"gender,omitempty"`
+	Birthdate      string      `json:"birthdate,omitempty"`
+	DeathDate      string      `json:"deathDate,omitempty"`
+	Ethnicity      string      `json:"ethnicity,omitempty"`
+	Country        string      `json:"country,omitempty"`
+	EyeColor       string      `json:"eyeColor,omitempty"`
+	HairColor      string      `json:"hairColor,omitempty"`
+	HeightCm       int         `json:"heightCm,omitempty"`
+	Weight         int         `json:"weight,omitempty"`
+	Measurements   string      `json:"measurements,omitempty"`
+	FakeTits       string      `json:"fakeTits,omitempty"`
+	PenisLength    float64     `json:"penisLength,omitempty"`
+	Circumcised    Circumcised `json:"circumcised,omitempty"`
+	CareerStart    string      `json:"careerStart,omitempty"`
+	CareerEnd      string      `json:"careerEnd,omitempty"`
+	Tattoos        string      `json:"tattoos,omitempty"`
+	Piercings      string      `json:"piercings,omitempty"`
+	Details        string      `json:"details,omitempty"`
 	// Favorite is always sent: Cove's create request requires it.
 	Favorite     bool           `json:"favorite"`
 	Rating       int            `json:"rating,omitempty"` // 1 to 100; 0 is not sent
@@ -109,27 +115,27 @@ type PerformerCreate struct {
 // leaves a field, a set list replaces it, blank strings are refused and
 // clearing goes through [Client.ClearPerformerFields].
 type PerformerUpdate struct {
-	Name           *string  `json:"name,omitempty"`
-	Disambiguation *string  `json:"disambiguation,omitempty"`
-	Gender         *string  `json:"gender,omitempty"`
-	Birthdate      *string  `json:"birthdate,omitempty"`
-	DeathDate      *string  `json:"deathDate,omitempty"`
-	Ethnicity      *string  `json:"ethnicity,omitempty"`
-	Country        *string  `json:"country,omitempty"`
-	EyeColor       *string  `json:"eyeColor,omitempty"`
-	HairColor      *string  `json:"hairColor,omitempty"`
-	HeightCm       *int     `json:"heightCm,omitempty"`
-	Weight         *int     `json:"weight,omitempty"`
-	Measurements   *string  `json:"measurements,omitempty"`
-	FakeTits       *string  `json:"fakeTits,omitempty"`
-	PenisLength    *float64 `json:"penisLength,omitempty"`
-	Circumcised    *string  `json:"circumcised,omitempty"`
-	CareerStart    *string  `json:"careerStart,omitempty"`
-	CareerEnd      *string  `json:"careerEnd,omitempty"`
-	Tattoos        *string  `json:"tattoos,omitempty"`
-	Piercings      *string  `json:"piercings,omitempty"`
-	Details        *string  `json:"details,omitempty"`
-	Favorite       *bool    `json:"favorite,omitempty"`
+	Name           *string      `json:"name,omitempty"`
+	Disambiguation *string      `json:"disambiguation,omitempty"`
+	Gender         *Gender      `json:"gender,omitempty"`
+	Birthdate      *string      `json:"birthdate,omitempty"`
+	DeathDate      *string      `json:"deathDate,omitempty"`
+	Ethnicity      *string      `json:"ethnicity,omitempty"`
+	Country        *string      `json:"country,omitempty"`
+	EyeColor       *string      `json:"eyeColor,omitempty"`
+	HairColor      *string      `json:"hairColor,omitempty"`
+	HeightCm       *int         `json:"heightCm,omitempty"`
+	Weight         *int         `json:"weight,omitempty"`
+	Measurements   *string      `json:"measurements,omitempty"`
+	FakeTits       *string      `json:"fakeTits,omitempty"`
+	PenisLength    *float64     `json:"penisLength,omitempty"`
+	Circumcised    *Circumcised `json:"circumcised,omitempty"`
+	CareerStart    *string      `json:"careerStart,omitempty"`
+	CareerEnd      *string      `json:"careerEnd,omitempty"`
+	Tattoos        *string      `json:"tattoos,omitempty"`
+	Piercings      *string      `json:"piercings,omitempty"`
+	Details        *string      `json:"details,omitempty"`
+	Favorite       *bool        `json:"favorite,omitempty"`
 	// Rating is 0 to 100, the rating of the user behind the token or
 	// login; Cove has no way to unset it here.
 	Rating *int `json:"rating,omitempty"`
@@ -180,10 +186,10 @@ var performerClearable = []PerformerField{PerformerFieldDisambiguation, Performe
 // name and disambiguation another performer has gives [ErrConflict].
 func (c *Client) UpdatePerformer(ctx context.Context, id int, u PerformerUpdate) (*Performer, error) {
 	if err := refuseBlank("ClearPerformerFields", map[string]*string{"name": u.Name,
-		"disambiguation": u.Disambiguation, "gender": u.Gender, "birthdate": u.Birthdate,
+		"disambiguation": u.Disambiguation, "gender": (*string)(u.Gender), "birthdate": u.Birthdate,
 		"deathDate": u.DeathDate, "ethnicity": u.Ethnicity, "country": u.Country, "eyeColor": u.EyeColor,
 		"hairColor": u.HairColor, "measurements": u.Measurements, "fakeTits": u.FakeTits,
-		"circumcised": u.Circumcised, "careerStart": u.CareerStart, "careerEnd": u.CareerEnd,
+		"circumcised": (*string)(u.Circumcised), "careerStart": u.CareerStart, "careerEnd": u.CareerEnd,
 		"tattoos": u.Tattoos, "piercings": u.Piercings, "details": u.Details}); err != nil {
 		return nil, err
 	}

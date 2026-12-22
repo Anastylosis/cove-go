@@ -41,7 +41,7 @@ type TagBulkUpdate struct {
 // [TagBulkUpdate]. Only [PerformerFieldCountry] can be cleared in bulk;
 // ClearCustomFields names custom fields to empty.
 type PerformerBulkUpdate struct {
-	Gender            *string          `json:"gender,omitempty"`
+	Gender            *Gender          `json:"gender,omitempty"`
 	Country           *string          `json:"country,omitempty"`
 	Details           *string          `json:"details,omitempty"`
 	Favorite          *bool            `json:"favorite,omitempty"`
@@ -82,7 +82,7 @@ func (c *Client) BulkUpdateTags(ctx context.Context, ids []int, u TagBulkUpdate)
 // BulkUpdatePerformers applies u to every performer in ids. An id that does
 // not exist is skipped.
 func (c *Client) BulkUpdatePerformers(ctx context.Context, ids []int, u PerformerBulkUpdate) (int, error) {
-	if err := refuseBlank("Clear", map[string]*string{"gender": u.Gender, "country": u.Country, "details": u.Details}); err != nil {
+	if err := refuseBlank("Clear", map[string]*string{"gender": (*string)(u.Gender), "country": u.Country, "details": u.Details}); err != nil {
 		return 0, err
 	}
 	body, err := clearBody("performer (bulk)", []PerformerField{PerformerFieldCountry}, u.Clear)
