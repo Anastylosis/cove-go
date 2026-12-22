@@ -43,7 +43,7 @@ videos, err := c.FindAllVideos(ctx, cove.VideoFilter{PathIncludes: "/media/studi
 
 ## What it covers
 
-It wraps 500 of the 611 operations in Cove 1.9.0's OpenAPI document, and
+It wraps 529 of the 611 operations in Cove 1.9.0's OpenAPI document, and
 lists 17 more it leaves out on purpose (duplicates of a wrapped one, and one
 Cove has retired). A test keeps this count honest.
 
@@ -85,9 +85,12 @@ Cove has retired). A test keeps this count honest.
   a Stash library.
 - **Accounts:** sessions, API tokens, first-owner setup, users, invitations,
   roles, content rules, share links and the audit log.
+- **Extensions and plugins:** installing, updating, enabling and removing them,
+  their settings, data and jobs, and Cove's registry.
 - **File health:** running the checks, their issues and fixes.
 
-Faces and other AI results and extensions are not wrapped yet; they come in the next releases, toward the whole API.
+Faces and other AI results are not wrapped yet; they come in the next
+releases, toward the whole API.
 
 ## Which Cove it works against
 

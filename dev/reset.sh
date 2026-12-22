@@ -33,6 +33,11 @@ done
 # for the test that restores one.
 docker compose exec -T -u postgres cove psql -qc 'ALTER ROLE cove SUPERUSER'
 
+# A Python plugin for the tests to run; Cove has no call to install one.
+docker compose exec -T cove sh -c 'mkdir -p /config/plugins/cove-go-it && cd /config/plugins/cove-go-it &&
+printf "name: Test plugin\nversion: 1.0.0\nexec:\n  tasks:\n    - name: hello\n      description: Says hello\nsettings:\n  greeting:\n    type: string\n    displayName: Greeting\n" >plugin.yml &&
+echo "print(\"hello\")" >main.py'
+
 PW=$(openssl rand -base64 18 | tr -d '/+=')
 curl -sf -X POST "$URL/api/auth/bootstrap-owner" -H 'Content-Type: application/json' \
 	-d "{\"username\":\"admin\",\"password\":\"$PW\"}" >/dev/null

@@ -181,6 +181,12 @@ func loadSpec(specPath, usedPath string) error {
 						// Cove documents some uploads as this, with the file's own
 						// properties; they are multipart with a "file" field.
 						so.multi = map[string]bool{"file": true}
+						all, _ := schema["allOf"].([]any)
+						for _, part := range all[min(1, len(all)):] { // the fields beside the file
+							for name := range resolveRef(doc, part)["properties"].(map[string]any) {
+								so.multi[name] = true
+							}
+						}
 					default:
 						slot(schema, func(s *jsonschema.Schema) { so.body[ct] = s })
 					}
@@ -285,7 +291,11 @@ func templateRegexp(p string) (*regexp.Regexp, []string, int) {
 	for i, s := range segs {
 		// A parameter may have a fixed ending: {profile}.m3u8.
 		if name, ending, ok := strings.Cut(s, "}"); ok && strings.HasPrefix(name, "{") {
-			segs[i] = "([^/]+)" + regexp.QuoteMeta(ending)
+			one := "([^/]+)"
+			if name == "{path" { // the one parameter that takes slashes
+				one = "(.+)"
+			}
+			segs[i] = one + regexp.QuoteMeta(ending)
 			groups = append(groups, name[1:])
 			continue
 		}

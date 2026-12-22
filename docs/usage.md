@@ -1402,6 +1402,38 @@ and `SetUIPreferences` replaces the web UI's preferences. `LoginMethods`,
 `RedeemLoginCode` and the `…ExternalLink` calls serve sign-in through an
 extension; their codes belong to the browser that began.
 
+### Extensions and plugins
+
+```go
+es, err := c.Extensions(ctx, "") // or of one category
+found, total, err := c.SearchRegistry(ctx, cove.RegistrySearch{Type: "scraper"}, 1, 20)
+in, err := c.InstallExtension(ctx, cove.ExtensionInstall{ExtensionID: "some.scraper"}) // the newest that fits
+ups, err := c.RegistryUpdates(ctx)                                                      // InstallExtension updates, too
+ids, err := c.DisableExtension(ctx, "some.scraper")                                     // and what depends on it
+ids, err = c.UninstallExtension(ctx, cove.ExtensionUninstall{ExtensionID: "some.scraper"})
+```
+
+**An extension is code that runs inside Cove with all its rights.** Cove asks
+callers to confirm that they trust a package from elsewhere;
+`InstallExtensionFromURL` and `InstallExtensionFromZIP` give that confirmation,
+so call them only with a package you do trust.
+
+Cove answers some requests with success though it did nothing. The client makes
+these an error: an install that lacks other extensions and an uninstall of one
+that others need are an `*ExtensionDependencyError` naming them, until
+`WithDependencies` or `WithDependents` is set; so is enabling an extension
+whose dependency is missing. An extension that is enabled but failed to start has
+a `FailureReason` or a `RestartRequiredReason`.
+
+`RunExtensionJob` starts one of an extension's `Jobs`, `ExtensionData` and
+`SetExtensionData` reach what it stores, and `ExtensionUI` is what all of them add
+to the web UI, whose files are the `MediaExtension…` ones.
+
+`Plugins` lists the older Python plugins, from Cove's `plugins` folder, along with
+the extensions. `RunPluginTask` runs a task of one, `SetPluginConfig` replaces its
+settings, and `SetPluginsEnabled` turns it on or off. **The job of a Python plugin
+completes even if the plugin failed** or has no such task; Cove only logs it.
+
 ### File health
 
 Cove checks for missing files, media it cannot read and failed previews.
