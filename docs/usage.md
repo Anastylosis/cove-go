@@ -35,7 +35,8 @@ trusted hosts.
 A token is made in Cove's settings, or with `POST /api/apitokens` while signed
 in; Cove shows its plaintext once. A session token from `/api/auth/login`
 works the same way. Both go in `Authorization: Bearer`, which is all the
-client sends; Cove rejects `X-Api-Key` and query-string keys.
+client sends; Cove rejects `X-Api-Key`, and takes a token
+in the address only for [media](#playing-in-a-browser-or-player).
 
 The client is safe for concurrent use: build one and share it.
 
@@ -527,8 +528,8 @@ job, err := c.WaitJob(ctx, id, time.Second) // *cove.JobError if it failed or wa
 
 `StartScan`, `StartGenerate`, `StartIdentify` and `StartClean` refuse an empty scope or
 a blank path, where Cove would work on the whole library; a scan or a clean of
-everything says so with `WholeLibrary: true`. Cove skips a scan path outside the
-library folders without a word. `StartIdentify`
+everything says so with `WholeLibrary: true`. Cove skips a scan path that is outside
+the library folders, or does not exist, without a word. `StartIdentify`
 refuses a source (`IdentifyOptions.Sources`, metadata server endpoints) Cove
 is not configured with, which Cove itself would skip silently; a completed
 identify job may still have identified nothing, so read `Job.SubTask` or
@@ -1075,6 +1076,9 @@ its place.
 `MediaScreenshot` never makes a picture. For a time it has none of, Cove sends
 the nearest frame of the sprite, or else the cover, without saying so.
 
+**A transcode that ends cleanly may still be cut short**: Cove does not say when
+the encoder fails partway. If it matters, compare the length with the video's.
+
 ### Playing in a browser or player
 
 ```go
@@ -1083,10 +1087,11 @@ u := c.MediaURL(cove.MediaHLSMaster(videoID, 0))
 
 The address carries no credentials, so on its own it gets a 401. A player that
 can send headers needs `Authorization: Bearer <token>` with every request. For
-one that cannot, add `?share_token=` with the token of a
-[share link](#users-roles-and-sharing) to the item. Cove also takes your own
-token as `?access_token=`, but then it is in the logs and history of everything on
-the way. In an HLS playlist Cove repeats the one you used on every address in it.
+one that cannot, add the parameter `share_token` with the token of a
+[share link](#users-roles-and-sharing) to the item, and `share_password` if the
+link has one. Some addresses have a query already, so add it with `net/url`.
+Cove also takes your own token as `access_token`, but then it is in the logs and history of everything on
+the way. Neither works for the `MediaExtension…` files. In an HLS playlist Cove repeats the one you used on every address in it.
 
 ## Segments and spans
 
@@ -1108,7 +1113,7 @@ segments and **deletes those of kind `"tag"`**, which mark nothing without it.
 
 Cove shows segments as spans: a display profile hides some and joins
 neighbours. **The built-in default profile hides spans under 10 seconds and joins
-gaps of up to 8**, so a short segment has no span there.
+gaps of up to 8**, so a short segment has no span there; one without an end does.
 
 ```go
 set, err := c.VideoSpans(ctx, videoID, 0)                // 0: the default profile
@@ -1133,11 +1138,18 @@ r, err := c.CreateDisplayRule(ctx, p.ID, cove.DisplayRuleCreate{Kind: "tag", Mer
 ss, err := c.PreviewDisplayRules(ctx, videoID, []cove.DisplayRuleCreate{{Kind: "face", Hidden: true}}) // saves nothing
 ```
 
-A new profile has no rules and shows every segment as it is. For each segment
+A new profile has no rules and hides nothing; it only joins segments of the same
+tag and source that touch or overlap. For each segment
 the most specific matching rule decides: one naming a tag beats one naming a
 kind, which beats one naming a source; the higher `Priority` settles a tie.
+Naming a kind beside a tag does not make a rule more specific, so give the
+narrower one a `Priority`.
 Rules without a `Priority` count as 0 in a saved profile, but a preview ranks
 them by their order, so set it when a preview has to match.
+
+**Deleting a tag widens its rules**: they lose the tag and stay, so a rule that hid
+only that tag then hides every segment no other rule covers. It shows some minutes
+later, or at the next change of a rule. Delete the rules first. Merging tags moves them to the tag that is kept.
 
 Profiles belong to the user who made them, and **a user's first one becomes
 their default at once**, for the web UI too. The shared, built-in ones can only
@@ -1294,7 +1306,7 @@ n, err := c.AddLike(ctx, cove.KindVideo, videoID)
 n, err = c.AddLikeAt(ctx, cove.KindVideo, videoID, when) // a past like, for an import
 err = c.RemoveLikeAt(ctx, cove.KindVideo, videoID, when) // RemoveLike, ResetLikes
 h, err := c.History(ctx, cove.KindVideo, videoID)        // plays, likes, sessions
-err = c.ResetActivity(ctx, cove.KindVideo, videoID)      // plays and watching; likes stay
+err = c.ResetActivity(ctx, cove.KindVideo, videoID)      // watching; play counts and likes stay
 ```
 
 Plays are for videos, activity resets for videos and audios; likes and
@@ -1322,10 +1334,12 @@ err = c.RecordPlayback(ctx, cove.PlaybackReport{
 })
 ```
 
-`PositionSec` becomes the resume time, so a report without one sends the user
-back to the start; a negative one leaves it. Only a report that is
+`PositionSec` becomes the resume time of a video, audio or segment, so a report
+without one sends the user back to the start; a negative one leaves it. Without
+`MediaDurationSec` nothing is ever completed. Fields such as `Surface` or
+`Context` go into every report: one without them clears them. Only a report that is
 `PlaybackEnded` or `PlaybackAbandoned` counts a play or a completion, and only
-if enough was watched, by the user's settings. Cove answers the same when
+if enough was watched, by the user's settings. Groups never count a play. Cove answers the same when
 the user has tracking turned off and nothing is saved.
 
 ## Accounts, tokens and the server
@@ -1419,11 +1433,16 @@ callers to confirm that they trust a package from elsewhere;
 so call them only with a package you do trust.
 
 Cove answers some requests with success though it did nothing. The client makes
-these an error: an install that lacks other extensions and an uninstall of one
-that others need are an `*ExtensionDependencyError` naming them, until
+these an error: an `InstallExtension` that lacks other extensions and an uninstall of
+one that others need are an `*ExtensionDependencyError` naming them, until
 `WithDependencies` or `WithDependents` is set; so is enabling an extension
-whose dependency is missing. An extension that is enabled but failed to start has
-a `FailureReason` or a `RestartRequiredReason`.
+that then does not start or lacks a dependency. An install from a URL or ZIP does
+not check dependencies. An extension whose code could not be loaded has a
+`FailureReason` or a `RestartRequiredReason`; one that failed to start is only not
+`Enabled`, and Cove's log says why.
+
+**Updating or replacing an extension turns off those that depend on it**, and Cove
+leaves them off. `TurnedOff` in the result names them, for `EnableExtension`.
 
 `RunExtensionJob` starts one of an extension's `Jobs`, `ExtensionData` and
 `SetExtensionData` reach what it stores, and `ExtensionUI` is what all of them add
@@ -1431,7 +1450,8 @@ to the web UI, whose files are the `MediaExtension…` ones.
 
 `Plugins` lists the older Python plugins, from Cove's `plugins` folder, along with
 the extensions. `RunPluginTask` runs a task of one, `SetPluginConfig` replaces its
-settings, and `SetPluginsEnabled` turns it on or off. **The job of a Python plugin
+settings, and `SetPluginsEnabled` turns it on or off; for an extension use `EnableExtension`
+and `DisableExtension`, which Cove keeps apart from it. **The job of a Python plugin
 completes even if the plugin failed** or has no such task; Cove only logs it.
 
 ### File health

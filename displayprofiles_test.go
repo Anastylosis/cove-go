@@ -2,6 +2,8 @@ package cove
 
 import (
 	"context"
+	"encoding/json"
+	"reflect"
 	"testing"
 )
 
@@ -82,5 +84,19 @@ func TestDisplayRuleRequests(t *testing.T) {
 	}
 	if len(*got) != n {
 		t.Error("refused calls sent requests")
+	}
+}
+
+func TestDisplayRuleJSONRoundTrip(t *testing.T) {
+	in := []DisplayRuleDefinition{
+		{ID: 9, DisplayRuleCreate: DisplayRuleCreate{Kind: "tag", Hidden: true, Lane: ptr(2)}},
+		{DisplayRuleCreate: DisplayRuleCreate{TagID: 5}},
+	}
+	b, err := json.Marshal(in)
+	noErr(t, err)
+	var out []DisplayRuleDefinition
+	noErr(t, json.Unmarshal(b, &out))
+	if !reflect.DeepEqual(in, out) {
+		t.Errorf("%s came back as %+v", b, out)
 	}
 }

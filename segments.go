@@ -323,8 +323,8 @@ type SpanSet struct {
 }
 
 // VideoSpans returns a video's spans under a display profile, the default
-// one when profileID is 0. Cove's own default hides spans under 10 seconds
-// and joins gaps of up to 8.
+// one when profileID is 0. Cove's own default hides spans under 10 seconds,
+// but not instants, and joins gaps of up to 8.
 func (c *Client) VideoSpans(ctx context.Context, videoID, profileID int) (*SpanSet, error) {
 	return itemCall[SpanSet](ctx, c, http.MethodGet, withProfile(segmentsPath(videoID)+"/spans", profileID), nil)
 }

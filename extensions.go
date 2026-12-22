@@ -47,7 +47,8 @@ type Extension struct {
 	Source               string               `json:"source"` // "builtin", "registry", "url", "upload", …
 	InstalledAt          *time.Time           `json:"installedAt"`
 	Jobs                 []ExtensionJob       `json:"jobs"`
-	// RestartRequiredReason and FailureReason say why it does not run.
+	// RestartRequiredReason and FailureReason say why its code was not loaded.
+	// One that was loaded but failed to start is only not Enabled.
 	RestartRequiredReason *string `json:"restartRequiredReason"`
 	FailureReason         *string `json:"failureReason"`
 }
@@ -75,7 +76,6 @@ type ExternalDependency struct {
 	DockerHint           *string  `json:"dockerHint"`
 	URL                  *string  `json:"url"`
 	ExtensionIDs         []string `json:"extensionIds"`
-	SettingsKey          *string  `json:"settingsKey"`
 }
 
 // ExtensionSetting is a setting an extension declares; its value is among
@@ -86,10 +86,6 @@ type ExtensionSetting struct {
 	DisplayName  *string  `json:"displayName"`
 	Description  *string  `json:"description"`
 	ExtensionIDs []string `json:"extensionIds"`
-	Key          *string  `json:"key"`
-	Label        *string  `json:"label"`
-	DefaultValue *string  `json:"defaultValue"`
-	Scope        *string  `json:"scope"`
 }
 
 const extensionsPath = "/api/extensions"
@@ -125,15 +121,18 @@ type ExtensionProblem struct {
 	Message      string  `json:"message"`
 }
 
-// ExtensionProblems returns the unmet requirements of all loaded extensions.
+// ExtensionProblems returns the unmet requirements of the extensions with
+// code of their own. One without, such as a bundle or scraper pack, is not
+// looked at, and counts as missing where another needs it.
 func (c *Client) ExtensionProblems(ctx context.Context) ([]ExtensionProblem, error) {
 	var out []ExtensionProblem
 	return out, c.do(ctx, http.MethodGet, extensionsPath+"/dependencies/validate", nil, &out)
 }
 
 // MissingDependencies returns the ids of the extensions a loaded one needs,
-// at any remove, that are not installed. One without code of its own, such as
-// a scraper pack, gives [ErrNotFound].
+// at any remove, that are not loaded. One without code of its own, such as a
+// bundle or scraper pack, gives [ErrNotFound], and is listed as missing even
+// when it is installed.
 func (c *Client) MissingDependencies(ctx context.Context, id string) ([]string, error) {
 	path, err := extensionPath(id, "/dependencies/missing")
 	if err != nil {
@@ -144,9 +143,9 @@ func (c *Client) MissingDependencies(ctx context.Context, id string) ([]string, 
 }
 
 // EnableExtension turns an extension on, and those it depends on, and
-// returns the ids of all it turned on. It is an error when Cove leaves the
-// extension off, as it does without saying so when a dependency is missing.
-// Whether it then started is in its [Extension].FailureReason.
+// returns the ids of all it turned on. Cove reports success even when one
+// does not start or a dependency is missing; this reads the extensions back
+// and makes that an error.
 func (c *Client) EnableExtension(ctx context.Context, id string) ([]string, error) {
 	path, err := extensionPath(id, "/enable")
 	if err != nil {
@@ -158,10 +157,39 @@ func (c *Client) EnableExtension(ctx context.Context, id string) ([]string, erro
 	if err := c.do(ctx, http.MethodPost, path, nil, &out); err != nil {
 		return nil, err
 	}
-	if !slices.ContainsFunc(out.IDs, func(x string) bool { return strings.EqualFold(x, id) }) {
-		return out.IDs, fmt.Errorf("cove: extension %s stays disabled; an extension it depends on may be missing", id)
+	now, err := c.enabledExtensions(ctx)
+	if err != nil {
+		return out.IDs, err
 	}
-	return out.IDs, nil
+	var on, off []string
+	for _, x := range out.IDs {
+		if now[strings.ToLower(x)] {
+			on = append(on, x)
+		} else {
+			off = append(off, x)
+		}
+	}
+	if len(off) > 0 {
+		return on, fmt.Errorf("cove: extension %s did not start; Cove's log says why", strings.Join(off, ", "))
+	}
+	if !now[strings.ToLower(id)] {
+		return on, fmt.Errorf("cove: extension %s stays disabled; an extension it depends on may be missing", id)
+	}
+	return on, nil
+}
+
+// enabledExtensions tells the enabled extensions by their id in lower case,
+// as Cove ignores the case of an id.
+func (c *Client) enabledExtensions(ctx context.Context) (map[string]bool, error) {
+	es, err := c.Extensions(ctx, "")
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]bool{}
+	for _, e := range es {
+		out[strings.ToLower(e.ID)] = e.Enabled
+	}
+	return out, nil
 }
 
 // DisableExtension turns an extension off, **and every one that depends on
@@ -178,7 +206,8 @@ func (c *Client) DisableExtension(ctx context.Context, id string) ([]string, err
 }
 
 // ExtensionData returns what an extension stored, by key. One that stores
-// nothing by design (HasState is false) gives [ErrNotFound].
+// nothing by design (HasState is false) gives [ErrNotFound]. The id has to be
+// in the case [Client.Extensions] gives.
 func (c *Client) ExtensionData(ctx context.Context, id string) (map[string]string, error) {
 	path, err := extensionPath(id, "/data")
 	if err != nil {
@@ -188,8 +217,9 @@ func (c *Client) ExtensionData(ctx context.Context, id string) (map[string]strin
 	return out, c.do(ctx, http.MethodGet, path, nil, &out)
 }
 
-// SetExtensionData changes one value an extension stored. Cove cannot take
-// a key with a slash.
+// SetExtensionData changes one value an extension stored. An id in another
+// case than [Client.Extensions] gives is no error, but the extension never
+// sees the value. Cove cannot take a key with a slash.
 func (c *Client) SetExtensionData(ctx context.Context, id, key, value string) error {
 	if strings.TrimSpace(key) == "" || strings.Contains(key, "/") {
 		return errors.New("cove: extension data needs a key, without slashes")
@@ -250,16 +280,47 @@ type InstalledExtension struct {
 	Version      string   `json:"version"` // empty from the registry unless asked for
 	Path         string   `json:"path"`    // on the server
 	Dependencies []string `json:"installedDependencies"`
+	// TurnedOff are the extensions the install left off: those that depend on
+	// one it replaced, which Cove does not turn on again, and dependencies
+	// that did not start. [Client.EnableExtension] turns them on.
+	TurnedOff []string `json:"-"`
+}
+
+// install runs call and finds what it turned off, which Cove does not tell.
+func (c *Client) install(ctx context.Context, call func() (*InstalledExtension, error)) (*InstalledExtension, error) {
+	before, err := c.enabledExtensions(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out, err := call()
+	if err != nil {
+		return nil, err
+	}
+	es, err := c.Extensions(ctx, "")
+	if err != nil {
+		return out, fmt.Errorf("cove: installed, but what it turned off is not known: %w", err)
+	}
+	for _, e := range es {
+		if !e.Enabled && (before[strings.ToLower(e.ID)] || slices.ContainsFunc(out.Dependencies, func(d string) bool { return strings.EqualFold(d, e.ID) })) {
+			out.TurnedOff = append(out.TurnedOff, e.ID)
+		}
+	}
+	return out, nil
 }
 
 // InstallExtensionFromURL has Cove download an extension's ZIP and install
-// it, replacing the one installed. **An extension is code that runs in Cove
+// it, replacing the one installed; see [InstalledExtension].TurnedOff for
+// what that does to others. It does not check that what the extension
+// depends on is there. **An extension is code that runs in Cove
 // with all its rights**, and Cove does not check this one: calling this is
 // the confirmation Cove asks for. It is not held to the HTTP client's
 // timeout.
 func (c *Client) InstallExtensionFromURL(ctx context.Context, packageURL string) (*InstalledExtension, error) {
-	return itemCall[InstalledExtension](context.WithValue(ctx, noTimeout{}, true), c, http.MethodPost, extensionsPath+"/install-from-url",
-		map[string]any{"url": packageURL, "trustUnverified": true})
+	ctx = context.WithValue(ctx, noTimeout{}, true)
+	return c.install(ctx, func() (*InstalledExtension, error) {
+		return itemCall[InstalledExtension](ctx, c, http.MethodPost, extensionsPath+"/install-from-url",
+			map[string]any{"url": packageURL, "trustUnverified": true})
+	})
 }
 
 // InstallExtensionFromZIP uploads an extension's ZIP and installs it, as
@@ -282,11 +343,11 @@ func (c *Client) InstallExtensionFromZIP(ctx context.Context, file io.Reader) (*
 	if err != nil {
 		return nil, fmt.Errorf("cove: extension: %w", err)
 	}
-	var out InstalledExtension
-	if err := c.doBody(context.WithValue(ctx, noTimeout{}, true), http.MethodPost, extensionsPath+"/install-from-zip", mw.FormDataContentType(), buf.Bytes(), &out); err != nil {
-		return nil, err
-	}
-	return &out, nil
+	ctx = context.WithValue(ctx, noTimeout{}, true)
+	return c.install(ctx, func() (*InstalledExtension, error) {
+		var out InstalledExtension
+		return &out, c.doBody(ctx, http.MethodPost, extensionsPath+"/install-from-zip", mw.FormDataContentType(), buf.Bytes(), &out)
+	})
 }
 
 // ExtensionUninstall names an extension to uninstall.
@@ -298,7 +359,8 @@ type ExtensionUninstall struct {
 }
 
 // UninstallExtension removes an extension and its files, wherever it was
-// installed from, and returns the ids of all it removed.
+// installed from, and returns the ids of all it removed. A built-in one is
+// back at Cove's next start: [Client.DisableExtension] lasts.
 func (c *Client) UninstallExtension(ctx context.Context, u ExtensionUninstall) ([]string, error) {
 	if strings.TrimSpace(u.ExtensionID) == "" {
 		return nil, errors.New("cove: an extension needs its id")
@@ -362,24 +424,34 @@ type RegistryDependency struct {
 
 // RegistryUpdate is a newer version of an installed extension.
 type RegistryUpdate struct {
-	ExtensionID    string  `json:"extensionId"`
-	CurrentVersion string  `json:"currentVersion"`
-	LatestVersion  string  `json:"latestVersion"`
-	Changelog      *string `json:"changelog"`
+	ExtensionID    string `json:"extensionId"`
+	CurrentVersion string `json:"currentVersion"`
+	LatestVersion  string `json:"latestVersion"`
 }
 
 // RegistrySearch picks extensions in the registry; the zero value, all.
+// Cove leaves out what it cannot read from the registry at the moment.
 type RegistrySearch struct {
 	Query    string
 	Category string
 	Type     string // "scraper", "downloader" or "extension"
-	Sort     string // "relevance" (the default), "downloads", "updated" or "name"
+	Sort     string // "updated", "name" or the registry's own order
 }
 
-// SearchRegistry returns one page (1-based, Cove's default 20 when perPage is
-// not positive) of the extensions in Cove's registry on the internet, and how
+// SearchRegistry returns one page (1-based, of at most 100, Cove's default 20
+// when perPage is not positive) of the extensions in Cove's registry on the internet, and how
 // many match.
 func (c *Client) SearchRegistry(ctx context.Context, s RegistrySearch, pageNum, perPage int) ([]RegistryExtension, int, error) {
+	// Cove ignores a type or an order it does not know, and gives 100 at most.
+	if !slices.Contains([]string{"", "scraper", "downloader", "extension"}, s.Type) {
+		return nil, 0, fmt.Errorf("cove: unknown registry type %q", s.Type)
+	}
+	if !slices.Contains([]string{"", "updated", "name"}, s.Sort) {
+		return nil, 0, fmt.Errorf("cove: unknown registry order %q", s.Sort)
+	}
+	if perPage > 100 {
+		return nil, 0, errors.New("cove: the registry gives at most 100 a page")
+	}
 	v := url.Values{}
 	for k, x := range map[string]string{"q": s.Query, "category": s.Category, "type": s.Type, "sort": s.Sort} {
 		if x != "" {
@@ -399,6 +471,7 @@ func (c *Client) SearchRegistry(ctx context.Context, s RegistrySearch, pageNum, 
 }
 
 // RegistryExtension returns one extension of the registry with its versions.
+// [ErrNotFound] can also mean that Cove did not reach the registry.
 func (c *Client) RegistryExtension(ctx context.Context, id string) (*RegistryExtension, error) {
 	path, err := extensionPath(id, "")
 	if err != nil {
@@ -426,7 +499,8 @@ func (c *Client) RegistryUpdates(ctx context.Context) ([]RegistryUpdate, error) 
 }
 
 // RegistryDependencies returns what else installing the newest version of an
-// extension that runs on this Cove would install.
+// extension that runs on this Cove would install. [ErrNotFound] can also mean
+// that no version does, or that Cove did not reach the registry.
 func (c *Client) RegistryDependencies(ctx context.Context, id string) ([]RegistryDependency, error) {
 	path, err := extensionPath(id, "/dependencies")
 	if err != nil {
@@ -446,25 +520,31 @@ type ExtensionInstall struct {
 }
 
 // InstallExtension installs an extension from Cove's registry, or updates it.
+// **An update turns off the extensions that depend on it**, also when it
+// fails: see [InstalledExtension].TurnedOff. [ErrNotFound] is as for
+// [Client.RegistryDependencies].
 // **An extension is code that runs in Cove with all its rights.** The call is
 // not held to the HTTP client's timeout.
 func (c *Client) InstallExtension(ctx context.Context, i ExtensionInstall) (*InstalledExtension, error) {
 	if strings.TrimSpace(i.ExtensionID) == "" {
 		return nil, errors.New("cove: an extension needs its id")
 	}
-	var out struct {
-		InstalledExtension
-		Blocked bool                 `json:"requiresDependencies"`
-		Missing []RegistryDependency `json:"missingDependencies"`
-	}
-	if err := c.do(context.WithValue(ctx, noTimeout{}, true), http.MethodPost, extensionsPath+"/registry/install", i, &out); err != nil {
-		return nil, err
-	}
-	if out.Blocked {
-		return nil, &ExtensionDependencyError{ExtensionID: i.ExtensionID, Missing: out.Missing}
-	}
-	out.ID, out.Version = i.ExtensionID, i.Version
-	return &out.InstalledExtension, nil
+	ctx = context.WithValue(ctx, noTimeout{}, true)
+	return c.install(ctx, func() (*InstalledExtension, error) {
+		var out struct {
+			InstalledExtension
+			Blocked bool                 `json:"requiresDependencies"`
+			Missing []RegistryDependency `json:"missingDependencies"`
+		}
+		if err := c.do(ctx, http.MethodPost, extensionsPath+"/registry/install", i, &out); err != nil {
+			return nil, err
+		}
+		if out.Blocked {
+			return nil, &ExtensionDependencyError{ExtensionID: i.ExtensionID, Missing: out.Missing}
+		}
+		out.ID, out.Version = i.ExtensionID, i.Version
+		return &out.InstalledExtension, nil
+	})
 }
 
 // ExtensionUI is what the enabled extensions add to the web UI.
@@ -516,11 +596,11 @@ func (c *Client) ExtensionUI(ctx context.Context) (*ExtensionUI, error) {
 
 // MediaExtensionScript is the JavaScript module that loads every enabled
 // extension's.
-func MediaExtensionScript() Media { return Media{extensionsPath + "/bundles/ui.mjs"} }
+func MediaExtensionScript() Media { return Media{path: extensionsPath + "/bundles/ui.mjs"} }
 
 // MediaExtensionStyles is the style sheet that loads every enabled
 // extension's.
-func MediaExtensionStyles() Media { return Media{extensionsPath + "/bundles/ui.css"} }
+func MediaExtensionStyles() Media { return Media{path: extensionsPath + "/bundles/ui.css"} }
 
 // MediaExtensionAsset is a file of a loaded extension, by its path in the
 // package.
@@ -529,5 +609,5 @@ func MediaExtensionAsset(id, path string) Media {
 	for i, p := range parts {
 		parts[i] = url.PathEscape(p)
 	}
-	return Media{extensionsPath + "/assets/" + url.PathEscape(id) + "/" + strings.Join(parts, "/")}
+	return Media{path: extensionsPath + "/assets/" + url.PathEscape(id) + "/" + strings.Join(parts, "/")}
 }

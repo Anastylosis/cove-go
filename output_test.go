@@ -87,8 +87,8 @@ func TestOutputTypesMatchTheSpec(t *testing.T) {
 		{"BookmarkStateDto", Bookmark{}, nil, nil},
 		{"ExtensionInfo", Extension{}, nil, nil},
 		{"JobInfo", ExtensionJob{}, nil, nil},
-		{"ExtensionExternalDependency", ExternalDependency{}, []string{"optional"}, nil}, // always null
-		{"ExtensionSettingManifest", ExtensionSetting{}, nil, nil},
+		{"ExtensionExternalDependency", ExternalDependency{}, []string{"optional", "settingsKey"}, nil}, // always null
+		{"ExtensionSettingManifest", ExtensionSetting{}, []string{"defaultValue", "key", "label", "scope"}, nil},
 		{"DependencyProblem", ExtensionProblem{}, nil, nil},
 		{"UIExtensionBundle", ExtensionUIBundle{}, nil, nil},
 		{"PluginDto", Plugin{}, nil, nil},

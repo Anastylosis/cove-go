@@ -64,10 +64,13 @@ type DisplayRule struct {
 
 // DisplayRuleCreate says which segments a rule covers and how they show.
 // The most specific matching rule decides, then the highest Priority; a
-// segment no rule covers shows as it is.
+// segment no rule covers shows, joined with those of its tag and source it
+// touches or overlaps.
 type DisplayRuleCreate struct {
 	// The segments covered: every set field must match, and none set covers
 	// them all. SourceKey takes the wildcards % and _.
+	// **Deleting a tag leaves its rules without one**, covering whatever the
+	// other fields allow, so delete those rules first.
 	SourceKey   string `json:"sourceKey,omitempty"`
 	Kind        string `json:"kind,omitempty"`
 	TagID       int    `json:"tagId,omitempty"`
@@ -76,7 +79,8 @@ type DisplayRuleCreate struct {
 
 	Hidden bool `json:"-"` // show none of them
 	// MinConfidence also hides segments that have no confidence.
-	MinConfidence     *float64 `json:"minConfidence,omitempty"`
+	MinConfidence *float64 `json:"minConfidence,omitempty"`
+	// MinDurationSec does not hide instants.
 	MinDurationSec    *float64 `json:"minDurationSec,omitempty"`
 	MergeGapSec       *float64 `json:"mergeGapSec,omitempty"`
 	CollapseToInstant bool     `json:"collapseToInstant"`
@@ -95,6 +99,20 @@ func (r DisplayRuleCreate) MarshalJSON() ([]byte, error) {
 	}{plain(r), !r.Hidden})
 }
 
+// UnmarshalJSON reads what MarshalJSON writes.
+func (r *DisplayRuleCreate) UnmarshalJSON(b []byte) error {
+	type plain DisplayRuleCreate
+	in := struct {
+		*plain
+		Visible *bool `json:"visible"`
+	}{plain: (*plain)(r)}
+	if err := json.Unmarshal(b, &in); err != nil {
+		return err
+	}
+	r.Hidden = in.Visible != nil && !*in.Visible
+	return nil
+}
+
 // DisplayRuleDefinition is a rule for [Client.ReplaceDisplayRules]: one the
 // profile has when ID is set, else a new one.
 type DisplayRuleDefinition struct {
@@ -111,6 +129,18 @@ func (d DisplayRuleDefinition) MarshalJSON() ([]byte, error) {
 		return nil, err
 	}
 	return json.Marshal(m)
+}
+
+// UnmarshalJSON reads what MarshalJSON writes.
+func (d *DisplayRuleDefinition) UnmarshalJSON(b []byte) error {
+	var in struct {
+		ID int `json:"id"`
+	}
+	if err := json.Unmarshal(b, &in); err != nil {
+		return err
+	}
+	d.ID = in.ID
+	return json.Unmarshal(b, &d.DisplayRuleCreate)
 }
 
 // Definition is the rule as [Client.ReplaceDisplayRules] takes it back; its
@@ -153,8 +183,8 @@ func (c *Client) GetDisplayProfile(ctx context.Context, id int) (*DisplayProfile
 	return itemCall[DisplayProfile](ctx, c, http.MethodGet, displayProfilePath(id), nil)
 }
 
-// CreateDisplayProfile adds a display profile without rules, which shows
-// every segment as it is.
+// CreateDisplayProfile adds a display profile without rules, which hides
+// nothing.
 func (c *Client) CreateDisplayProfile(ctx context.Context, p DisplayProfileCreate) (*DisplayProfile, error) {
 	if strings.TrimSpace(p.Name) == "" {
 		return nil, errors.New("cove: a display profile needs a name")

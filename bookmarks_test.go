@@ -47,6 +47,7 @@ func TestRecordPlayback(t *testing.T) {
 		{HostType: KindVideo, HostID: 7},
 		{HostType: KindVideo, HostID: 7, State: "playing"},
 		{HostType: KindVideo, HostID: 7, State: PlaybackEnded, Intervals: []SpanInterval{{5, 5}}},
+		{HostType: KindVideo, HostID: 7, State: PlaybackEnded, Intervals: []SpanInterval{{-5, 0}}},
 	} {
 		if c.RecordPlayback(ctx, r) == nil {
 			t.Errorf("accepted %+v", r)

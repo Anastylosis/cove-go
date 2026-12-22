@@ -22,14 +22,17 @@ const (
 
 // PlaybackReport is what a player tells Cove about the user watching,
 // listening to or reading one item. Only the first group matters to most
-// callers; empty fields after it are not sent.
+// callers. The rest belongs in every report: one without a field clears it on
+// Cove's session.
 type PlaybackReport struct {
 	HostType Kind `json:"hostType"` // video, image, audio, text, segment or group
 	HostID   int  `json:"hostId"`
-	// MediaDurationSec cuts the intervals off at the end; 0 when unknown.
+	// MediaDurationSec cuts the intervals off at the end. When it is 0, and
+	// was in the session's earlier reports, a video or audio is never
+	// completed and its resume time stays at the end.
 	MediaDurationSec float64 `json:"mediaDurationSec"`
-	// PositionSec becomes the resume time, 0 included; a negative one
-	// leaves it.
+	// PositionSec becomes the resume time of a video, audio or segment, 0
+	// included; a negative one leaves it. Reaching the end resets it to 0.
 	PositionSec float64        `json:"currentPositionSec"`
 	State       PlaybackState  `json:"state"`
 	Intervals   []SpanInterval `json:"intervals"` // watched since the last report
@@ -72,8 +75,8 @@ func (c *Client) RecordPlayback(ctx context.Context, r PlaybackReport) error {
 		return fmt.Errorf("cove: unknown playback state %q", r.State)
 	}
 	for _, i := range r.Intervals {
-		if i.EndSec <= i.StartSec { // Cove would skip it
-			return errors.New("cove: a playback interval ends before it starts")
+		if i.EndSec <= max(i.StartSec, 0) { // Cove would skip it
+			return errors.New("cove: a playback interval ends before it starts, or before 0")
 		}
 	}
 	if r.Intervals == nil {

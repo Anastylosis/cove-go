@@ -217,8 +217,9 @@ func (c *Client) ResetLikes(ctx context.Context, kind Kind, id int) error {
 	return c.do(ctx, http.MethodPost, fmt.Sprintf("/api/%s/%d/like/reset", kind.plural(), id), nil, nil)
 }
 
-// ResetActivity removes the user's plays, sessions and watch history of one
-// video or audio; likes, ratings and favorites stay.
+// ResetActivity removes the user's sessions, resume position and watched time
+// of one video or audio. The play and completion counts stay, as do likes,
+// ratings and favorites: see [Client.ResetPlays] and [Client.ResetAllActivity].
 func (c *Client) ResetActivity(ctx context.Context, kind Kind, id int) error {
 	return c.do(ctx, http.MethodPost, fmt.Sprintf("/api/%s/%d/activity/reset", kind.plural(), id), nil, nil)
 }

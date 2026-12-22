@@ -11,14 +11,16 @@ import (
 // Plugin is a Python plugin in Cove's plugins folder, or an [Extension] seen
 // through the older plugin calls.
 type Plugin struct {
-	ID          string          `json:"id"` // a Python plugin's folder
-	Name        string          `json:"name"`
-	Description string          `json:"description"`
-	Version     string          `json:"version"`
-	Enabled     bool            `json:"enabled"`
-	Tasks       []PluginTask    `json:"tasks"`
-	Settings    []PluginSetting `json:"settings"`
-	URL         *string         `json:"url"`
+	ID          string `json:"id"` // a Python plugin's folder
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	Version     string `json:"version"`
+	// Enabled is only what [Client.SetPluginsEnabled] set. Whether an extension
+	// runs is [Extension].Enabled.
+	Enabled  bool            `json:"enabled"`
+	Tasks    []PluginTask    `json:"tasks"`
+	Settings []PluginSetting `json:"settings"`
+	URL      *string         `json:"url"`
 }
 
 // PluginTask is a task a plugin offers. For an extension's job, Name is the
@@ -60,11 +62,13 @@ func (c *Client) RunPluginTask(ctx context.Context, pluginID, task string, args 
 	return c.startJob(ctx, "/api/plugins/run-task", map[string]any{"pluginId": pluginID, "taskName": task, "args": args})
 }
 
-// SetPluginsEnabled turns plugins on or off by id and leaves the others. For
-// an extension it does what [Client.EnableExtension] and
-// [Client.DisableExtension] do, dependents included; one that does not start
-// stays off and gives [ErrConflict], with the ones after it not looked at. An
-// unknown id is no error.
+// SetPluginsEnabled turns plugins on or off by id and leaves the others. It is
+// meant for Python plugins; use [Client.EnableExtension] and
+// [Client.DisableExtension] for extensions. Cove keeps the two apart: an
+// extension turned off here gives [ErrConflict] in [Client.RunPluginTask]
+// until it is turned on here, and one without code, such as a bundle, is not
+// turned on here at all. One that does not start gives [ErrConflict], with the
+// ones after it not looked at. An unknown id is no error.
 func (c *Client) SetPluginsEnabled(ctx context.Context, enabled map[string]bool) error {
 	if len(enabled) == 0 {
 		return errors.New("cove: no plugins to turn on or off")

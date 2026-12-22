@@ -147,7 +147,8 @@ func (c *Client) startJob(ctx context.Context, path string, body any) (string, e
 // images it generates.
 type ScanOptions struct {
 	// Paths are server paths, files or folders, inside the library: Cove
-	// skips one outside it without a word. One is required, or WholeLibrary.
+	// skips one outside it, or not there, without a word. One is required, or
+	// WholeLibrary.
 	Paths []string `json:"paths"`
 	// WholeLibrary scans every library folder.
 	WholeLibrary bool `json:"-"`

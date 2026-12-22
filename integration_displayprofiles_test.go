@@ -122,3 +122,46 @@ func TestIntegrationDisplayProfiles(t *testing.T) {
 		t.Error("a deleted profile is still the default")
 	}
 }
+
+func TestIntegrationDisplayRuleEdges(t *testing.T) {
+	ctx := context.Background()
+	c := writeClient(t)
+	video := rigVideos(t, c, 1)[0].ID
+	name := "cove-go-it-" + randHex(3)
+	tag := must(c.CreateTag(ctx, TagCreate{Name: name}))(t)
+	t.Cleanup(func() { _ = c.DeleteTag(context.Background(), tag.ID) })
+	for _, s := range []SegmentCreate{
+		{StartSec: 0, EndSec: ptr(1.0), Kind: name, Title: name},
+		{StartSec: 1, EndSec: ptr(2.0), Kind: name, Title: name},
+	} {
+		seg := must(c.CreateSegment(ctx, video, s))(t)
+		t.Cleanup(func() { _ = c.DeleteSegment(context.Background(), video, seg.ID) })
+	}
+	p := must(c.CreateDisplayProfile(ctx, DisplayProfileCreate{Name: name}))(t)
+	t.Cleanup(func() { _ = c.DeleteDisplayProfile(context.Background(), p.ID) })
+	mine := func() (n int) {
+		for _, s := range must(c.VideoSpans(ctx, video, p.ID))(t).Spans {
+			if s.Kind != nil && *s.Kind == name {
+				n++
+			}
+		}
+		return n
+	}
+
+	if n := mine(); n != 1 {
+		t.Errorf("two touching segments show as %d spans, want one", n)
+	}
+	_ = must(c.CreateDisplayRule(ctx, p.ID, DisplayRuleCreate{TagID: tag.ID, Hidden: true}))(t)
+	if n := mine(); n != 1 {
+		t.Errorf("a rule for another tag left %d spans, want one", n)
+	}
+	noErr(t, c.DeleteTag(ctx, tag.ID))
+	if rs := must(c.DisplayRules(ctx, p.ID))(t); len(rs) != 1 || rs[0].TagID != nil {
+		t.Errorf("rules after deleting the tag = %+v, want one without a tag", rs)
+	}
+	// Cove keeps the old rules in memory until one of the profile changes.
+	_ = must(c.CreateDisplayRule(ctx, p.ID, DisplayRuleCreate{Kind: name + " other"}))(t)
+	if n := mine(); n != 0 {
+		t.Errorf("the rule left without a tag shows %d spans, want it to hide all", n)
+	}
+}

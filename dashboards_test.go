@@ -3,6 +3,7 @@ package cove
 import (
 	"context"
 	"encoding/json"
+	"net/http"
 	"testing"
 )
 
@@ -64,4 +65,15 @@ func TestDashboardRequests(t *testing.T) {
 		t.Errorf("Dashboards = %+v", ds)
 	}
 	wantReqs(t, *gotL, []reqCase{{"GET", "/api/dashboards", ""}})
+}
+
+func TestDashboardWidgetNeedsConfiguration(t *testing.T) {
+	c := serve(t, func(http.ResponseWriter, *http.Request) { t.Error("a refused call sent a request") })
+	ws := []DashboardWidget{{InstanceID: "a"}}
+	if _, err := c.BootstrapDashboard(context.Background(), ws); err == nil {
+		t.Error("BootstrapDashboard accepted a widget without a configuration")
+	}
+	if _, err := c.SaveDashboard(context.Background(), Dashboard{DashboardSummary: DashboardSummary{ID: 1, Name: "n"}, Widgets: ws}); err == nil {
+		t.Error("SaveDashboard accepted a widget without a configuration")
+	}
 }

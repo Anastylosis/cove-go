@@ -104,6 +104,11 @@ func TestOpenMedia(t *testing.T) {
 	if _, err := c.OpenMedia(ctx, MediaVideo(7, 0), 100); err == nil {
 		t.Error("an offset past the end was accepted")
 	}
+	for _, m := range []Media{MediaTranscode(7, TranscodeOptions{Resolution: "4k"}), MediaHLS(7, TranscodeOptions{Resolution: "720"})} {
+		if _, err := c.OpenMedia(ctx, m, 0); err == nil || c.MediaURL(m) != "" {
+			t.Errorf("an unknown resolution = %v, %q", err, c.MediaURL(m))
+		}
+	}
 	if _, err := c.OpenMedia(ctx, Media{}, 0); err == nil {
 		t.Error("the zero Media was accepted")
 	}

@@ -223,3 +223,27 @@ re-checks them.
   without `createEntityIfMissing`, and the job still completes.
 - `PUT /api/content-rules/{id}` stores a blank `scopeValue` as it is, which is not
   JSON: 500. The create turns it into `{}`.
+- The first display profile a user creates becomes their default. A rule preview
+  ranks rules without a priority by their order; saved, they all count as 0.
+- `POST /api/extensions/registry/install` answers 200 with `requiresDependencies`
+  and installs nothing when dependencies are missing; `registry/uninstall` does the
+  same with `requiresDependents`. `/{id}/enable` answers 200 with an empty list when
+  a dependency is missing. Disabling an extension disables its dependents too.
+- `POST /api/extensions/install-from-zip` is documented as a URL-encoded form but
+  takes multipart. A manifest whose `dependencies` is null is unpacked, answers 500,
+  and from then on every disable fails with a 500 until the folder is removed and
+  Cove restarted.
+- `POST /api/plugins/{id}/config` replaces all settings. A Python plugin's job
+  completes even when its script failed or has no such task.
+- With activity tracking off, a playback report answers 204 and saves nothing. An
+  unknown playback state counts as active.
+- A video's screenshot falls back to a sprite frame or the cover. Media URLs also
+  take `?access_token=`, which HLS playlists repeat in their lines.
+- Updating or replacing an extension disables everything that depends on it and
+  does not enable it again. `/{id}/enable` answers 200 with an extension's id in the
+  list even when it failed to start; only `enabled` in the list of extensions tells.
+- `/api/plugins` keeps its own list of what is disabled, apart from the extensions'.
+- A transcode with an unknown `resolution` comes at full size, and one whose encoder
+  fails partway ends like a whole one.
+- Deleting a tag clears it from segment display rules, which then match any tag;
+  the rules are cached, so that shows minutes later or at the next rule change.

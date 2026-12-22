@@ -13,12 +13,15 @@ import (
 // Media names something Cove serves as bytes: a video, a thumbnail, a
 // playlist. Make one with the Media functions, then read it with
 // [Client.OpenMedia] or give a player its [Client.MediaURL].
-type Media struct{ path string }
+type Media struct {
+	path string
+	err  error
+}
 
 const streamPath = "/api/stream"
 
 func videoMedia(videoID int, rest string, v url.Values) Media {
-	return Media{withQuery(fmt.Sprintf("%s/video/%d%s", streamPath, videoID, rest), v)}
+	return Media{path: withQuery(fmt.Sprintf("%s/video/%d%s", streamPath, videoID, rest), v)}
 }
 
 func fileQuery(fileID int) url.Values {
@@ -34,22 +37,26 @@ func fileQuery(fileID int) url.Values {
 func MediaVideo(videoID, fileID int) Media { return videoMedia(videoID, "", fileQuery(fileID)) }
 
 // MediaAudio is an audio's file, the longest when it has several.
-func MediaAudio(audioID int) Media { return Media{fmt.Sprintf("/api/audios/%d/stream", audioID)} }
+func MediaAudio(audioID int) Media { return Media{path: fmt.Sprintf("/api/audios/%d/stream", audioID)} }
 
 // MediaImage is an image's file.
-func MediaImage(imageID int) Media { return Media{fmt.Sprintf("%s/image/%d", streamPath, imageID)} }
+func MediaImage(imageID int) Media {
+	return Media{path: fmt.Sprintf("%s/image/%d", streamPath, imageID)}
+}
 
 // MediaImageThumbnail is an image, at most maxSize pixels on its long side
-// (Cove's own thumbnail size when 0).
+// (Cove's own thumbnail size when 0, 64 to 4096 otherwise). One Cove cannot
+// shrink, such as an SVG, comes as it is.
 func MediaImageThumbnail(imageID, maxSize int) Media {
 	path := fmt.Sprintf("%s/image/%d/thumbnail", streamPath, imageID)
 	if maxSize > 0 {
 		path += fmt.Sprintf("?max=%d", maxSize)
 	}
-	return Media{path}
+	return Media{path: path}
 }
 
-// MediaScreenshot is a picture of a video: its cover when atSec is nil. For a
+// MediaScreenshot is a picture of a video: its cover when atSec is nil, or for
+// a clip of another video the frame it starts at. For a
 // time Cove has no picture of, it is the nearest frame of the sprite, else
 // the cover.
 func MediaScreenshot(videoID int, atSec *float64) Media {
@@ -90,7 +97,7 @@ func MediaCaption(videoID, captionID int, asVTT bool) Media {
 // MediaDetectionCrop is the part of a frame or image around a detection.
 // context is how much of the surroundings to show, as a multiple of the box
 // (Cove's 1.8 when 0; near 1 to keep neighbours out); maxSize limits the
-// long side when positive.
+// long side, to 640 when 0 and 64 to 2048 otherwise.
 func MediaDetectionCrop(detectionID, maxSize int, context float64) Media {
 	v := url.Values{}
 	if maxSize > 0 {
@@ -99,15 +106,26 @@ func MediaDetectionCrop(detectionID, maxSize int, context float64) Media {
 	if context > 0 {
 		v.Set("context", strconv.FormatFloat(context, 'f', -1, 64))
 	}
-	return Media{withQuery(fmt.Sprintf("%s/detection/%d/crop", streamPath, detectionID), v)}
+	return Media{path: withQuery(fmt.Sprintf("%s/detection/%d/crop", streamPath, detectionID), v)}
 }
 
 // TranscodeOptions picks what Cove encodes; the zero value is the primary
 // file, whole, at its own size.
 type TranscodeOptions struct {
-	Resolution string // one of [Client.Resolutions], such as "720p"
+	// Resolution is one of [Client.Resolutions], such as "720p". A name Cove
+	// does not have makes [Client.OpenMedia] fail.
+	Resolution string
 	StartSec   float64
 	FileID     int
+}
+
+// err refuses a resolution that Cove would answer with the full size.
+func (o TranscodeOptions) err() error {
+	switch o.Resolution {
+	case "", "240p", "360p", "480p", "720p", "1080p", "1440p", "4K":
+		return nil
+	}
+	return fmt.Errorf("cove: unknown resolution %q", o.Resolution)
 }
 
 func (o TranscodeOptions) query() url.Values {
@@ -119,13 +137,16 @@ func (o TranscodeOptions) query() url.Values {
 }
 
 // MediaTranscode is a video encoded to MP4 while it is read. Its size is not
-// known and it cannot be read from an offset: use StartSec.
+// known and it cannot be read from an offset: use StartSec. **A clean end does
+// not mean it is whole**: Cove ends it the same way when the encoder fails.
 func MediaTranscode(videoID int, o TranscodeOptions) Media {
 	v := o.query()
 	if o.Resolution != "" {
 		v.Set("resolution", o.Resolution)
 	}
-	return videoMedia(videoID, "/transcode", v)
+	m := videoMedia(videoID, "/transcode", v)
+	m.err = o.err()
+	return m
 }
 
 // MediaHLSMaster is the HLS playlist listing a video's resolutions, for a
@@ -141,7 +162,9 @@ func MediaHLS(videoID int, o TranscodeOptions) Media {
 	if profile == "" {
 		profile = "original"
 	}
-	return videoMedia(videoID, "/hls/"+url.PathEscape(profile)+".m3u8", o.query())
+	m := videoMedia(videoID, "/hls/"+url.PathEscape(profile)+".m3u8", o.query())
+	m.err = o.err()
+	return m
 }
 
 // MediaHLSSegment is a piece of video named in a [MediaHLS] playlist.
@@ -152,8 +175,14 @@ func MediaHLSSegment(videoID int, name string, fileID int) Media {
 func formatSec(s float64) string { return strconv.FormatFloat(s, 'f', -1, 64) }
 
 // MediaURL is m's address, for a player or browser. It carries no
-// credentials: see docs/usage.md#playing-in-a-browser-or-player.
-func (c *Client) MediaURL(m Media) string { return c.baseURL + m.path }
+// credentials: see docs/usage.md#playing-in-a-browser-or-player. It is empty
+// when [Client.OpenMedia] would refuse m.
+func (c *Client) MediaURL(m Media) string {
+	if m.err != nil || m.path == "" {
+		return ""
+	}
+	return c.baseURL + m.path
+}
 
 // MediaStream is media being read. Close it, or Cove keeps encoding for it.
 type MediaStream struct {
@@ -167,6 +196,9 @@ type MediaStream struct {
 // the response limit applies: ctx covers the whole read, until Close.
 // Something not there, or not generated yet, gives [ErrNotFound].
 func (c *Client) OpenMedia(ctx context.Context, m Media, offset int64) (*MediaStream, error) {
+	if m.err != nil {
+		return nil, m.err
+	}
 	if m.path == "" || offset < 0 {
 		return nil, errors.New("cove: reading media needs one of the Media functions and an offset from 0")
 	}
@@ -209,8 +241,8 @@ func (c *Client) VideoCaptions(ctx context.Context, videoID int) ([]Caption, err
 }
 
 // Resolutions returns the sizes Cove offers to encode a video's file to (the
-// primary one when fileID is 0): none above its own, so none at all for a
-// file under 240 lines.
+// primary one when fileID is 0): none above its own or the limit in Cove's
+// settings, so none at all for a file under 240 lines.
 func (c *Client) Resolutions(ctx context.Context, videoID, fileID int) ([]string, error) {
 	var out []string
 	return out, c.do(ctx, http.MethodGet, videoMedia(videoID, "/resolutions", fileQuery(fileID)).path, nil, &out)

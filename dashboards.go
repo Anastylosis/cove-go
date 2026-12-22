@@ -32,7 +32,7 @@ type DashboardWidget struct {
 	Owner      string `json:"owner"`      // "cove.core" or an extension's id
 	Key        string `json:"widgetKey"`  // such as "collection"
 	Label      string `json:"label"`
-	// Configuration is the widget's own JSON.
+	// Configuration is the widget's own JSON, {} at least.
 	Configuration json.RawMessage `json:"configuration"`
 	// Presentation is "flow" (the default) or "canvas", which must be the
 	// dashboard's only widget.
@@ -54,7 +54,7 @@ type DashboardView struct {
 	Dashboards []DashboardSummary `json:"dashboards"`
 	Dashboard  *Dashboard         `json:"dashboard"` // nil when the user has none
 	// RequestedFound is false when Dashboard is the default one because the
-	// one asked for is not there.
+	// one asked for is not there, or when there is none at all.
 	RequestedFound bool          `json:"requestedFound"`
 	SavedFilters   []SavedFilter `json:"savedFilters"` // those the widgets use
 }
@@ -79,7 +79,7 @@ func (c *Client) GetDashboard(ctx context.Context, id int) (*Dashboard, error) {
 // there, with the list of all and the saved filters it uses.
 func (c *Client) DashboardView(ctx context.Context, id int) (*DashboardView, error) {
 	path := dashboardsPath + "/view"
-	if id > 0 {
+	if id != 0 {
 		path += fmt.Sprintf("?id=%d", id)
 	}
 	return itemCall[DashboardView](ctx, c, http.MethodGet, path, nil)
@@ -89,6 +89,9 @@ func (c *Client) DashboardView(ctx context.Context, id int) (*DashboardView, err
 // any first gets one named "Home" with widgets, or with Cove's own choice
 // when widgets is nil.
 func (c *Client) BootstrapDashboard(ctx context.Context, widgets []DashboardWidget) (*Dashboard, error) {
+	if err := checkWidgets(widgets); err != nil {
+		return nil, err
+	}
 	return itemCall[Dashboard](ctx, c, http.MethodPost, dashboardsPath+"/bootstrap", map[string]any{"widgets": widgets})
 }
 
@@ -123,9 +126,23 @@ func (c *Client) SaveDashboard(ctx context.Context, d Dashboard) (*Dashboard, er
 	if d.Widgets == nil {
 		return nil, errors.New("cove: saving a dashboard needs its widgets; read it with GetDashboard first")
 	}
+	if err := checkWidgets(d.Widgets); err != nil {
+		return nil, err
+	}
 	return itemCall[Dashboard](ctx, c, http.MethodPut, dashboardPath(d.ID), map[string]any{
 		"name": d.Name, "expectedVersion": d.Version, "widgets": d.Widgets,
 	})
+}
+
+// checkWidgets refuses a widget without a configuration: it would be saved
+// as null.
+func checkWidgets(ws []DashboardWidget) error {
+	for _, w := range ws {
+		if len(w.Configuration) == 0 {
+			return fmt.Errorf("cove: dashboard widget %q needs a configuration, {} at least", w.InstanceID)
+		}
+	}
+	return nil
 }
 
 // SetDefaultDashboard makes a dashboard the user's default.

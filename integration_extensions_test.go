@@ -89,6 +89,12 @@ func TestIntegrationExtensions(t *testing.T) {
 		t.Errorf("data of an extension that stores none = %v, want ErrNotFound", err)
 	}
 
+	// So does replacing it, and Cove leaves the dependent off.
+	if in := must(c.InstallExtensionFromZIP(ctx, packExtension(t, base, map[string]string{})))(t); !slices.Equal(in.TurnedOff, []string{user}) || find(user).Enabled {
+		t.Errorf("TurnedOff = %v, want the dependent", in.TurnedOff)
+	}
+	_ = must(c.EnableExtension(ctx, user))(t)
+
 	// Off takes the dependent along; on brings the dependency back.
 	if ids := must(c.DisableExtension(ctx, base))(t); len(ids) != 2 || find(user).Enabled {
 		t.Errorf("DisableExtension = %v", ids)

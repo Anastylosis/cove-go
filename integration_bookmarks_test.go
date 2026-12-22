@@ -40,8 +40,9 @@ func TestIntegrationPlayback(t *testing.T) {
 	ctx := context.Background()
 	c := writeClient(t)
 	video := rigVideos(t, c, 1)[0].ID
-	noErr(t, c.ResetActivity(ctx, KindVideo, video))
-	t.Cleanup(func() { _ = c.ResetActivity(context.Background(), KindVideo, video) })
+	// ResetActivity would leave the play and completion counts.
+	_ = must(c.ResetAllActivity(ctx))(t)
+	t.Cleanup(func() { _, _ = c.ResetAllActivity(context.Background()) })
 
 	r := PlaybackReport{HostType: KindVideo, HostID: video, MediaDurationSec: 10, PositionSec: 3, State: PlaybackActive, Intervals: []SpanInterval{{0, 3}}}
 	noErr(t, c.RecordPlayback(ctx, r))

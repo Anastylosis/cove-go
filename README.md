@@ -100,6 +100,7 @@ each release of this module is tested against one Cove release,
 
 | cove-go | Cove |
 |---|---|
+| 0.7.x | 1.9.0 |
 | 0.6.x | 1.9.0 |
 | 0.5.x | 1.9.0 |
 | 0.4.x | 1.8.0 |

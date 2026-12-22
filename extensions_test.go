@@ -34,13 +34,7 @@ func TestExtensionRequests(t *testing.T) {
 		{"GET", "/api/extensions/registry/categories", ""},
 	})
 
-	c, got := replier(t, 200, `{"enabledExtensions":["c","A.B"],"disabledExtensions":["d","a.b"],"jobId":"j-1"}`)
-	if ids := must(c.EnableExtension(ctx, "a.b"))(t); len(ids) != 2 {
-		t.Errorf("EnableExtension = %v", ids)
-	}
-	if _, err := c.EnableExtension(ctx, "other"); err == nil {
-		t.Error("an extension Cove left off counts as enabled")
-	}
+	c, got := replier(t, 200, `{"disabledExtensions":["d","a.b"],"jobId":"j-1"}`)
 	if ids := must(c.DisableExtension(ctx, "a.b"))(t); len(ids) != 2 || ids[0] != "d" {
 		t.Errorf("DisableExtension = %v", ids)
 	}
@@ -50,8 +44,6 @@ func TestExtensionRequests(t *testing.T) {
 	}
 	_ = must(c.RunExtensionJob(ctx, "a.b", "j", nil))(t)
 	wantReqs(t, *got, []reqCase{
-		{"POST", "/api/extensions/a.b/enable", ""},
-		{"POST", "/api/extensions/other/enable", ""},
 		{"POST", "/api/extensions/a.b/disable", ""},
 		{"PUT", "/api/extensions/a.b/data/k%201", `"v"`},
 		{"POST", "/api/extensions/a.b/jobs/j/run", `{"x":"1"}`},
@@ -64,9 +56,53 @@ func TestExtensionRequests(t *testing.T) {
 	wantReqs(t, *gotD, []reqCase{{"GET", "/api/extensions/a.b/data", ""}})
 }
 
+// extensionServer answers the lists of extensions in order, repeating the last,
+// and every other request with body.
+func extensionServer(t *testing.T, body string, lists ...string) (*Client, *[]recorded) {
+	var got []recorded
+	return serve(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet {
+			_, _ = io.WriteString(w, lists[0])
+			if len(lists) > 1 {
+				lists = lists[1:]
+			}
+			return
+		}
+		b, _ := io.ReadAll(r.Body)
+		got = append(got, recorded{r.Method, r.URL.RequestURI(), r.Header.Get("Content-Type"), b})
+		_, _ = io.WriteString(w, body)
+	}), &got
+}
+
+func TestEnableExtension(t *testing.T) {
+	ctx := context.Background()
+	c, got := extensionServer(t, `{"enabledExtensions":["c","A.B"]}`,
+		`[{"id":"A.B","enabled":true},{"id":"c","enabled":true}]`, `[{"id":"A.B","enabled":true},{"id":"c"}]`)
+	if ids := must(c.EnableExtension(ctx, "a.b"))(t); len(ids) != 2 {
+		t.Errorf("EnableExtension = %v", ids)
+	}
+	if ids, err := c.EnableExtension(ctx, "a.b"); err == nil || !strings.Contains(err.Error(), "extension c did not start") || len(ids) != 1 {
+		t.Errorf("one that did not start = %v, %v", ids, err)
+	}
+	wantReqs(t, *got, []reqCase{{"POST", "/api/extensions/a.b/enable", ""}, {"POST", "/api/extensions/a.b/enable", ""}})
+	c, _ = extensionServer(t, `{"enabledExtensions":[]}`, `[{"id":"a.b"}]`)
+	if _, err := c.EnableExtension(ctx, "a.b"); err == nil {
+		t.Error("an extension Cove left off counts as enabled")
+	}
+}
+
+func TestInstallTellsWhatItTurnedOff(t *testing.T) {
+	c, _ := extensionServer(t, `{"installedDependencies":["dep"]}`,
+		`[{"id":"a","enabled":true},{"id":"user","enabled":true},{"id":"was-off"}]`,
+		`[{"id":"a","enabled":true},{"id":"user"},{"id":"was-off"},{"id":"dep"}]`)
+	if e := must(c.InstallExtension(context.Background(), ExtensionInstall{ExtensionID: "a"}))(t); strings.Join(e.TurnedOff, " ") != "user dep" {
+		t.Errorf("TurnedOff = %v, want user and dep", e.TurnedOff)
+	}
+}
+
 func TestExtensionInstallRequests(t *testing.T) {
 	ctx := context.Background()
-	c, got := replier(t, 200, `{"message":"m","extensionId":"a.b","version":"1.2.0","path":"/config/extensions/a.b","installedDependencies":["c"],"requiresDependents":false,"uninstalledExtensions":["d","a.b"]}`)
+	c, got := extensionServer(t, `{"message":"m","extensionId":"a.b","version":"1.2.0","path":"/config/extensions/a.b","installedDependencies":["c"],"requiresDependents":false,"uninstalledExtensions":["d","a.b"]}`, `[]`)
 	if e := must(c.InstallExtensionFromURL(ctx, "https://host.test/a.zip"))(t); e.ID != "a.b" || e.Version != "1.2.0" {
 		t.Errorf("InstallExtensionFromURL = %+v", e)
 	}
@@ -88,7 +124,7 @@ func TestExtensionInstallRequests(t *testing.T) {
 	}
 
 	// A 200 that did nothing is an error.
-	c, _ = replier(t, 200, `{"requiresDependencies":true,"extension":{"id":"x"},"missingDependencies":[{"id":"dep","versionConstraint":">=2","available":true}]}`)
+	c, _ = extensionServer(t, `{"requiresDependencies":true,"extension":{"id":"x"},"missingDependencies":[{"id":"dep","versionConstraint":">=2","available":true}]}`, `[]`)
 	var de *ExtensionDependencyError
 	if _, err := c.InstallExtension(ctx, ExtensionInstall{ExtensionID: "x", Version: "1.0.0"}); !errors.As(err, &de) || de.Missing[0].ID != "dep" || !strings.Contains(err.Error(), "dep") {
 		t.Errorf("an install short of dependencies = %v", err)
@@ -186,6 +222,7 @@ func TestExtensionRefusals(t *testing.T) {
 	ctx := context.Background()
 	c := serve(t, func(http.ResponseWriter, *http.Request) { t.Error("a refused call sent a request") })
 	second := func(_ any, err error) error { return err }
+	search := func(s RegistrySearch, n int) error { _, _, err := c.SearchRegistry(ctx, s, 1, n); return err }
 	for i, err := range []error{
 		second(c.EnableExtension(ctx, " ")),
 		second(c.DisableExtension(ctx, "")),
@@ -196,6 +233,9 @@ func TestExtensionRefusals(t *testing.T) {
 		second(c.InstallExtension(ctx, ExtensionInstall{})),
 		second(c.RegistryExtension(ctx, "")),
 		second(c.RunPluginTask(ctx, "", "t", nil)),
+		search(RegistrySearch{Type: "scrapers"}, 0),
+		search(RegistrySearch{Sort: "downloads"}, 0),
+		search(RegistrySearch{}, 101),
 		c.SetPluginsEnabled(ctx, nil),
 		c.SetPluginConfig(ctx, "p", nil),
 		c.SetPluginConfig(ctx, "", map[string]any{}),
