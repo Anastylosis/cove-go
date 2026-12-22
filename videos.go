@@ -54,6 +54,9 @@ type Video struct {
 	ImportWarnings   []string `json:"importWarnings"`
 	// OpenHealthIssueCount counts the file health issues open on the video.
 	OpenHealthIssueCount int `json:"openHealthIssueCount"`
+	// Provenance is where the fields a scraper, metadata server or extension
+	// set came from. Only a single read has it.
+	Provenance []FieldProvenance `json:"fieldProvenance"`
 }
 
 // GroupRef is a group as embedded in a video, with the video's place in it.

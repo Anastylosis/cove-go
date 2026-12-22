@@ -39,6 +39,9 @@ type Segment struct {
 	RefLabel      *string `json:"refLabel"`
 	PerformerID   *int    `json:"performerId"`
 	PerformerName *string `json:"performerName"`
+	// Provenance is where the fields a scraper, metadata server or extension
+	// set came from. Only a single read has it.
+	Provenance []FieldProvenance `json:"fieldProvenance"`
 }
 
 // SegmentCreate is a new segment of a video. Empty fields are not sent.

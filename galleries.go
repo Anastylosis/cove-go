@@ -39,6 +39,9 @@ type Gallery struct {
 	BackCoverPath *string   `json:"backCoverPath"`
 	CreatedAt     time.Time `json:"createdAt"`
 	UpdatedAt     time.Time `json:"updatedAt"`
+	// Provenance is where the fields a scraper, metadata server or extension
+	// set came from. Only a single read has it.
+	Provenance []FieldProvenance `json:"fieldProvenance"`
 }
 
 func (g *Gallery) scrub() {

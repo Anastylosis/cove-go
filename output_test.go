@@ -30,8 +30,8 @@ func readKeys(t reflect.Type, out map[string]bool) {
 // tag is unknown to Cove, and a property nobody reads is listed here.
 func TestOutputTypesMatchTheSpec(t *testing.T) {
 	schemas := specDoc["components"].(map[string]any)["schemas"].(map[string]any)
-	provenance := []string{"contextTagApplications", "fieldProvenance"} // who set what; not wrapped yet
-	tagKeys := []string{}                                               // Tag reads three schemas: what one lacks another has
+	contextTags := []string{"contextTagApplications"} // TagApplications
+	tagKeys := []string{}                             // Tag reads three schemas: what one lacks another has
 	for _, k := range []string{"TagDto", "TagDetailDto", "TagListDto"} {
 		for p := range schemas[k].(map[string]any)["properties"].(map[string]any) {
 			tagKeys = append(tagKeys, p)
@@ -44,8 +44,9 @@ func TestOutputTypesMatchTheSpec(t *testing.T) {
 		unread []string
 		extra  []string
 	}{
-		{"VideoDto", Video{}, provenance, nil},
+		{"VideoDto", Video{}, contextTags, nil},
 		{"VideoFileDto", VideoFile{}, nil, nil},
+		{"FieldProvenanceDto", FieldProvenance{}, nil, nil},
 		{"CaptionDto", Caption{}, nil, nil},
 		{"FingerprintDto", Fingerprint{}, nil, nil},
 		{"GroupSummaryDto", GroupRef{}, nil, nil},
@@ -53,27 +54,27 @@ func TestOutputTypesMatchTheSpec(t *testing.T) {
 		{"PerformerSummaryDto", PerformerRef{}, []string{"gender", "birthdate", "deathDate", "country", "favorite", "imagePath", "videoCount", "imageCount", "galleryCount", "audioCount", "textCount"}, nil},
 		{"VrDescriptorDto", VideoVR{}, nil, nil},
 		{"TagDto", Tag{}, []string{"provenance", "effectiveDurationSec", "effectiveDurationPercent", "canReportIncorrect", "tagGroupSortOrder"}, tagKeys},
-		{"TagDetailDto", Tag{}, provenance[1:], tagKeys},
+		{"TagDetailDto", Tag{}, nil, tagKeys},
 		{"TagListDto", Tag{}, []string{"tagGroupSortOrder"}, tagKeys},
-		{"PerformerDto", Performer{}, provenance[1:], nil},
-		{"StudioDto", Studio{}, provenance[1:], nil},
-		{"ImageDto", Image{}, provenance, nil},
+		{"PerformerDto", Performer{}, nil, nil},
+		{"StudioDto", Studio{}, nil, nil},
+		{"ImageDto", Image{}, contextTags, nil},
 		{"ImageFileDto", ImageFile{}, nil, nil},
-		{"GalleryDto", Gallery{}, provenance[1:], nil},
+		{"GalleryDto", Gallery{}, nil, nil},
 		{"GalleryFileInfoDto", GalleryFile{}, nil, nil},
 		{"GalleryChapterDto", GalleryChapter{}, nil, nil},
-		{"AudioDto", Audio{}, provenance, nil},
+		{"AudioDto", Audio{}, contextTags, nil},
 		{"AudioFileDto", AudioFile{}, nil, nil},
 		{"AudioTrackDto", AudioTrack{}, nil, nil},
-		{"TextDocumentDto", Text{}, provenance, nil},
+		{"TextDocumentDto", Text{}, contextTags, nil},
 		{"TextFileDto", TextFile{}, nil, nil},
 		{"TextContentDto", TextContent{}, nil, nil},
-		{"GroupDto", Group{}, provenance[1:], nil},
+		{"GroupDto", Group{}, nil, nil},
 		{"GroupItemDto", GroupItem{}, nil, nil},
 		{"GroupPlaybackManifestItemDto", PlaybackItem{}, nil, nil},
 		{"DynamicGroupSourceDto", DynamicGroupSource{}, nil, nil},
-		{"SegmentDto", Segment{}, provenance[1:], []string{"hostTitle", "performerId", "performerName", "refLabel"}},
-		{"SegmentRecordDto", Segment{}, provenance[1:], nil},
+		{"SegmentDto", Segment{}, nil, []string{"hostTitle", "performerId", "performerName", "refLabel"}},
+		{"SegmentRecordDto", Segment{}, nil, nil},
 		{"SegmentDistinctValueDto", ValueCount{}, nil, nil},
 		{"ResolvedSpan", Span{}, nil, nil},
 		{"VideoResolvedSpansDto", SpanSet{}, nil, nil},
@@ -96,7 +97,7 @@ func TestOutputTypesMatchTheSpec(t *testing.T) {
 		{"EmbeddingSearchResultDto", EmbeddingMatch{}, nil, nil},
 		{"AiDataSummaryDto", AIDataSummary{}, nil, nil},
 		{"AiDataSummaryItemDto", AIDataCount{}, nil, nil},
-		{"FaceDto", Face{}, provenance[1:], nil},
+		{"FaceDto", Face{}, nil, nil},
 		{"FaceTopSuggestionDto", FaceMatch{}, nil, nil},
 		{"FaceSuggestionDto", FaceSuggestion{}, nil, nil},
 		{"FaceSuggestionEvidenceDto", FaceEvidence{}, nil, nil},
@@ -126,7 +127,7 @@ func TestOutputTypesMatchTheSpec(t *testing.T) {
 		{"ExtensionInfo", Extension{}, nil, nil},
 		{"JobInfo", ExtensionJob{}, nil, nil},
 		{"ExtensionExternalDependency", ExternalDependency{}, []string{"optional", "settingsKey"}, nil}, // always null
-		{"ExtensionSettingManifest", ExtensionSetting{}, []string{"defaultValue", "key", "label", "scope"}, nil},
+		{"ExtensionSettingManifest", ExtensionSetting{}, nil, nil},
 		{"DependencyProblem", ExtensionProblem{}, nil, nil},
 		{"UIExtensionBundle", ExtensionUIBundle{}, nil, nil},
 		{"PluginDto", Plugin{}, nil, nil},

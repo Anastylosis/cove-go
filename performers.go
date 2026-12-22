@@ -51,6 +51,9 @@ type Performer struct {
 	UpdatedAt    time.Time `json:"updatedAt"`
 	// ImportWarnings say what the last metadata-server import could not do.
 	ImportWarnings []string `json:"importWarnings"`
+	// Provenance is where the fields a scraper, metadata server or extension
+	// set came from. Only a single read has it.
+	Provenance []FieldProvenance `json:"fieldProvenance"`
 }
 
 // Gender values Cove accepts for a performer.

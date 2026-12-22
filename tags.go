@@ -54,6 +54,9 @@ type Tag struct {
 	CreatedAt      time.Time  `json:"createdAt"`
 	UpdatedAt      time.Time  `json:"updatedAt"`
 	ImportWarnings []string   `json:"importWarnings"`
+	// Provenance is where the fields a scraper, metadata server or extension
+	// set came from. Only a single read has it.
+	Provenance []FieldProvenance `json:"fieldProvenance"`
 }
 
 // UnmarshalJSON takes Cove's token out of the image path.

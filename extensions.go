@@ -81,9 +81,13 @@ type ExternalDependency struct {
 // the [Client.PluginConfig].
 type ExtensionSetting struct {
 	Name         string   `json:"name"`
+	Key          *string  `json:"key"`
 	Type         string   `json:"type"`
 	DisplayName  *string  `json:"displayName"`
+	Label        *string  `json:"label"`
 	Description  *string  `json:"description"`
+	DefaultValue *string  `json:"defaultValue"`
+	Scope        *string  `json:"scope"`
 	ExtensionIDs []string `json:"extensionIds"`
 }
 

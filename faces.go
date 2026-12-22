@@ -39,6 +39,9 @@ type Face struct {
 	// performer has; both are 0 where Cove does not work them out.
 	PerformerFaceIndex int `json:"performerFaceIndex"`
 	PerformerFaceCount int `json:"performerFaceCount"`
+	// Provenance is where the fields a scraper, metadata server or extension
+	// set came from. Only a single read has it.
+	Provenance []FieldProvenance `json:"fieldProvenance"`
 }
 
 func (f *Face) scrub() {

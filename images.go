@@ -30,6 +30,9 @@ type Image struct {
 	CustomFields map[string]any `json:"customFields"`
 	CreatedAt    time.Time      `json:"createdAt"`
 	UpdatedAt    time.Time      `json:"updatedAt"`
+	// Provenance is where the fields a scraper, metadata server or extension
+	// set came from. Only a single read has it.
+	Provenance []FieldProvenance `json:"fieldProvenance"`
 }
 
 // ImageFile is a file of an [Image].

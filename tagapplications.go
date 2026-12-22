@@ -2,6 +2,7 @@ package cove
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -94,4 +95,15 @@ func (c *Client) DeleteTagApplication(ctx context.Context, id int) error {
 // [ErrNotFound].
 func (c *Client) RemoveTagFromEntity(ctx context.Context, kind Kind, hostID, tagID int) error {
 	return c.do(ctx, http.MethodDelete, fmt.Sprintf("/api/tagapplications/host/%s/%d/tag/%d", kind, hostID, tagID), nil, nil)
+}
+
+// FieldProvenance says where a field's value came from.
+type FieldProvenance struct {
+	Field       string          `json:"fieldKey"`
+	SourceKey   string          `json:"sourceKey"`
+	SourceRunID *string         `json:"sourceRunId"`
+	ModelKey    *string         `json:"modelKey"`
+	Value       json.RawMessage `json:"value"`
+	Confidence  *float64        `json:"confidence"`
+	CreatedAt   time.Time       `json:"createdAt"`
 }

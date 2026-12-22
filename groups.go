@@ -54,6 +54,9 @@ type Group struct {
 	// OrderIndexInParent is the group's place in the group listing it as a
 	// sub-group.
 	OrderIndexInParent *int `json:"orderIndexInParent"`
+	// Provenance is where the fields a scraper, metadata server or extension
+	// set came from. Only a single read has it.
+	Provenance []FieldProvenance `json:"fieldProvenance"`
 }
 
 func (g *Group) scrub() {

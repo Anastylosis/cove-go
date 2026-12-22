@@ -35,6 +35,9 @@ type Text struct {
 	ImagePath *string   `json:"imagePath"`
 	CreatedAt time.Time `json:"createdAt"`
 	UpdatedAt time.Time `json:"updatedAt"`
+	// Provenance is where the fields a scraper, metadata server or extension
+	// set came from. Only a single read has it.
+	Provenance []FieldProvenance `json:"fieldProvenance"`
 }
 
 func (t *Text) scrub() { scrubImage(&t.ImagePath) }
