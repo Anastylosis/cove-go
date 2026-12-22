@@ -1206,6 +1206,23 @@ are `ErrNotFound`. The filters are JSON text as Cove's interface writes them,
 and come back re-spaced. A name the user already has for the list is
 `ErrConflict`.
 
+## Dashboards
+
+```go
+d, err := c.BootstrapDashboard(ctx, nil) // the default one, made first if there is none
+d.Widgets = append(d.Widgets, cove.DashboardWidget{
+    InstanceID: "to-sort", Owner: "cove.core", Key: "collection", Label: "To sort",
+    Configuration: json.RawMessage(`{"source":"saved","savedFilterId":12}`),
+})
+d, err = c.SaveDashboard(ctx, *d)
+```
+
+Dashboards are the user's own, like saved filters. `SaveDashboard` replaces the
+name and all widgets, and gives `ErrConflict` when the dashboard was saved
+since you read it: read it again and redo the change. A widget's
+`Configuration` is its owner's JSON, which Cove stores without checking; copy
+one from a dashboard made in the web UI. The last dashboard cannot be deleted.
+
 ## Ratings, favorites, plays and likes
 
 Cove keeps these per user, for the user behind the token or login, and

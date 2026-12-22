@@ -738,6 +738,25 @@ schema SegmentDisplayRulesReplaceDto
 schema SegmentDisplayRuleReplaceItemDto
 schema SegmentDisplayRulesSavedDto
 schema SegmentDisplayProfilePreviewRequestDto
+GET /api/dashboards
+POST /api/dashboards
+POST /api/dashboards/bootstrap
+GET /api/dashboards/view
+GET /api/dashboards/{id}
+PUT /api/dashboards/{id}
+DELETE /api/dashboards/{id}
+POST /api/dashboards/{id}/duplicate
+PUT /api/dashboards/{id}/default
+schema DashboardDto
+schema DashboardSummaryDto
+schema DashboardViewDto
+schema DashboardWidgetDto
+schema DashboardWidgetLayoutDto
+schema DashboardWidgetPresentation
+schema DashboardBootstrapRequest
+schema DashboardCreateRequest
+schema DashboardUpdateRequest
+schema DashboardDuplicateRequest
 # Not wrapped, each with the reason: the operation duplicates one above, or
 # Cove has retired it. The request check rejects them.
 # = POST /api/videos/find
