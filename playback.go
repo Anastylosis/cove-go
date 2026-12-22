@@ -31,10 +31,10 @@ type PlaybackReport struct {
 	// was in the session's earlier reports, a video or audio is never
 	// completed and its resume time stays at the end.
 	MediaDurationSec float64 `json:"mediaDurationSec"`
-	// PositionSec becomes the resume time of a video, audio or segment, 0
-	// included; a negative one leaves it. PlaybackEnded at the end of a video or
+	// PositionSec becomes the resume time of a video, audio or segment; nil
+	// leaves it. PlaybackEnded at the end of a video or
 	// audio resets it to 0.
-	PositionSec float64        `json:"currentPositionSec"`
+	PositionSec *float64       `json:"currentPositionSec"`
 	State       PlaybackState  `json:"state"`
 	Intervals   []SpanInterval `json:"intervals"` // watched since the last report
 	// SessionID is a UUID, a new one when empty. Cove groups reports into
@@ -79,6 +79,12 @@ func (c *Client) RecordPlayback(ctx context.Context, r PlaybackReport) error {
 		if i.EndSec <= max(i.StartSec, 0) { // Cove would skip it
 			return errors.New("cove: a playback interval ends before it starts, or before 0")
 		}
+	}
+	if r.PositionSec != nil && *r.PositionSec < 0 {
+		return errors.New("cove: a negative playback position; nil leaves the resume time")
+	}
+	if r.PositionSec == nil {
+		r.PositionSec = new(-1.0) // Cove's way to leave it
 	}
 	if r.Intervals == nil {
 		r.Intervals = []SpanInterval{}

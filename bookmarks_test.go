@@ -33,18 +33,19 @@ func TestRecordPlayback(t *testing.T) {
 	ctx := context.Background()
 	c, got := replier(t, 204, "")
 	const id = "db1da0a1-6792-4695-a993-802cee1d71a3"
-	noErr(t, c.RecordPlayback(ctx, PlaybackReport{HostType: KindVideo, HostID: 7, MediaDurationSec: 60, PositionSec: 12, State: PlaybackPaused,
+	noErr(t, c.RecordPlayback(ctx, PlaybackReport{HostType: KindVideo, HostID: 7, MediaDurationSec: 60, PositionSec: ptr(12.0), State: PlaybackPaused,
 		Intervals: []SpanInterval{{2, 12}}, SessionID: id, Muted: ptr(false)}))
 	noErr(t, c.RecordPlayback(ctx, PlaybackReport{HostType: KindVideo, HostID: 7, State: PlaybackActive}))
 	wantReqs(t, *got, []reqCase{
 		{"POST", "/api/playback/intervals", `{"hostType":"video","hostId":7,"mediaDurationSec":60,"currentPositionSec":12,"state":"paused","intervals":[{"startSec":2,"endSec":12}],"sessionId":"` + id + `","muted":false}`},
 		{"POST", "/api/playback/intervals", ""},
 	})
-	if !regexp.MustCompile(`"intervals":\[\],"sessionId":"[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}"`).Match((*got)[1].body) {
+	if !regexp.MustCompile(`"currentPositionSec":-1,.*"intervals":\[\],"sessionId":"[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}"`).Match((*got)[1].body) {
 		t.Errorf("second report = %s", (*got)[1].body)
 	}
 	for _, r := range []PlaybackReport{
 		{HostType: KindVideo, HostID: 7},
+		{HostType: KindVideo, HostID: 7, State: PlaybackActive, PositionSec: ptr(-1.0)},
 		{HostType: KindVideo, HostID: 7, State: "playing"},
 		{HostType: KindVideo, HostID: 7, State: PlaybackEnded, Intervals: []SpanInterval{{5, 5}}},
 		{HostType: KindVideo, HostID: 7, State: PlaybackEnded, Intervals: []SpanInterval{{-5, 0}}},

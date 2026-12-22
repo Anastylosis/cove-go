@@ -44,17 +44,17 @@ func TestIntegrationPlayback(t *testing.T) {
 	_ = must(c.ResetAllActivity(ctx))(t)
 	t.Cleanup(func() { _, _ = c.ResetAllActivity(context.Background()) })
 
-	r := PlaybackReport{HostType: KindVideo, HostID: video, MediaDurationSec: 10, PositionSec: 3, State: PlaybackActive, Intervals: []SpanInterval{{0, 3}}}
+	r := PlaybackReport{HostType: KindVideo, HostID: video, MediaDurationSec: 10, PositionSec: ptr(3.0), State: PlaybackActive, Intervals: []SpanInterval{{0, 3}}}
 	noErr(t, c.RecordPlayback(ctx, r))
 	if e := must(c.Engagement(ctx, KindVideo, video))(t); e.ResumeTime != 3 || e.CompleteCount != 0 {
 		t.Errorf("engagement after the first report = %+v", e)
 	}
-	r.PositionSec, r.Intervals = -1, []SpanInterval{{2, 20}} // overlaps, and runs past the end
+	r.PositionSec, r.Intervals = nil, []SpanInterval{{2, 20}} // overlaps, and runs past the end
 	noErr(t, c.RecordPlayback(ctx, r))
 	if e := must(c.Engagement(ctx, KindVideo, video))(t); e.ResumeTime != 3 {
 		t.Errorf("a negative position changed the resume time to %v", e.ResumeTime)
 	}
-	r.State, r.PositionSec, r.Intervals = PlaybackEnded, 10, nil
+	r.State, r.PositionSec, r.Intervals = PlaybackEnded, ptr(10.0), nil
 	noErr(t, c.RecordPlayback(ctx, r))
 	if e := must(c.Engagement(ctx, KindVideo, video))(t); e.ResumeTime != 0 || e.CompleteCount != 1 || e.PlayCount != 1 {
 		t.Errorf("engagement after the end = %+v", e)
