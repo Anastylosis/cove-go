@@ -47,7 +47,7 @@ func TestExtensionRequests(t *testing.T) {
 		{"POST", "/api/extensions/a.b/disable", ""},
 		{"PUT", "/api/extensions/a.b/data/k%201", `"v"`},
 		{"POST", "/api/extensions/a.b/jobs/j/run", `{"x":"1"}`},
-		{"POST", "/api/extensions/a.b/jobs/j/run", `null`},
+		{"POST", "/api/extensions/a.b/jobs/j/run", `{}`},
 	})
 	d, gotD := replier(t, 200, `{"k":"v"}`)
 	if m := must(d.ExtensionData(ctx, "a.b"))(t); m["k"] != "v" {

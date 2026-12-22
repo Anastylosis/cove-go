@@ -178,7 +178,7 @@ func formatSec(s float64) string { return strconv.FormatFloat(s, 'f', -1, 64) }
 // credentials: see docs/usage.md#playing-in-a-browser-or-player. It is empty
 // when [Client.OpenMedia] would refuse m.
 func (c *Client) MediaURL(m Media) string {
-	if m.err != nil || m.path == "" {
+	if m.err != nil || m.path == "" || climbs(m.path) {
 		return ""
 	}
 	return c.baseURL + m.path
@@ -192,7 +192,8 @@ type MediaStream struct {
 }
 
 // OpenMedia reads m from the byte offset on (0: from the start); an offset
-// that Cove cannot serve is an error. Neither the HTTP client's timeout nor
+// that Cove cannot serve is an error, and one at the end of the file a 416
+// [HTTPError]. Neither the HTTP client's timeout nor
 // the response limit applies: ctx covers the whole read, until Close.
 // Something not there, or not generated yet, gives [ErrNotFound].
 func (c *Client) OpenMedia(ctx context.Context, m Media, offset int64) (*MediaStream, error) {

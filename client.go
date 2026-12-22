@@ -269,9 +269,24 @@ func (c *Client) send(ctx context.Context, method, path, contentType string, bod
 	return nil
 }
 
+// climbs reports whether path has a "." or ".." segment, which would make
+// Cove run another call than the one meant.
+func climbs(path string) bool {
+	path, _, _ = strings.Cut(path, "?")
+	for s := range strings.SplitSeq(path, "/") {
+		if s == "." || s == ".." {
+			return true
+		}
+	}
+	return false
+}
+
 // request sends one request and returns an answer of success, its body to be
 // closed by the caller.
 func (c *Client) request(ctx context.Context, method, path string, h http.Header, body []byte, token string) (*http.Response, error) {
+	if climbs(path) {
+		return nil, errors.New(`cove: "." and ".." cannot be an id or a name`)
+	}
 	var rd io.Reader
 	if body != nil {
 		rd = bytes.NewReader(body)

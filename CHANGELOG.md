@@ -30,8 +30,11 @@ New:
   tags well beyond its scope, so the client wants the kinds named.
 - ScanOptions.WholeLibrary, to scan everything on purpose.
 
+Fixed: an id or name of ".." reached another of Cove's calls; it is refused.
+
 Docs corrected where Cove does otherwise: ResetActivity keeps the play and
-completion counts (ResetPlays and ResetAllActivity clear them), and the built-in
+completion counts (ResetPlays and ResetAllActivity clear them, with everything
+ResetActivity removes), and the built-in
 display profile does not hide instants.
 
 Nothing breaking since v0.6.0. The minimum Go version is now 1.26.

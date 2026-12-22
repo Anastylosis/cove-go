@@ -182,7 +182,9 @@ func (c *Client) RemovePlay(ctx context.Context, videoID int) error {
 	return c.do(ctx, http.MethodDelete, fmt.Sprintf("/api/videos/%d/play", videoID), nil, nil)
 }
 
-// ResetPlays sets the user's play count of the video to zero.
+// ResetPlays removes the user's plays of the video for good, with their
+// dates: the play and completion counts, and all that [Client.ResetActivity]
+// removes.
 func (c *Client) ResetPlays(ctx context.Context, videoID int) error {
 	return c.do(ctx, http.MethodPost, fmt.Sprintf("/api/videos/%d/play/reset", videoID), nil, nil)
 }
@@ -217,8 +219,8 @@ func (c *Client) ResetLikes(ctx context.Context, kind Kind, id int) error {
 	return c.do(ctx, http.MethodPost, fmt.Sprintf("/api/%s/%d/like/reset", kind.plural(), id), nil, nil)
 }
 
-// ResetActivity removes the user's sessions, resume position and watched time
-// of one video or audio. The play and completion counts stay, as do likes,
+// ResetActivity removes the user's sessions, resume position, watched time and
+// last watched date of one video or audio. The play and completion counts stay, as do likes,
 // ratings and favorites: see [Client.ResetPlays] and [Client.ResetAllActivity].
 func (c *Client) ResetActivity(ctx context.Context, kind Kind, id int) error {
 	return c.do(ctx, http.MethodPost, fmt.Sprintf("/api/%s/%d/activity/reset", kind.plural(), id), nil, nil)

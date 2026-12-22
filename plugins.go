@@ -62,10 +62,11 @@ func (c *Client) RunPluginTask(ctx context.Context, pluginID, task string, args 
 	return c.startJob(ctx, "/api/plugins/run-task", map[string]any{"pluginId": pluginID, "taskName": task, "args": args})
 }
 
-// SetPluginsEnabled turns plugins on or off by id and leaves the others. It is
-// meant for Python plugins; use [Client.EnableExtension] and
-// [Client.DisableExtension] for extensions. Cove keeps the two apart: an
-// extension turned off here gives [ErrConflict] in [Client.RunPluginTask]
+// SetPluginsEnabled turns plugins on or off by id. It is meant for Python
+// plugins; use [Client.EnableExtension] and [Client.DisableExtension] for
+// extensions. **It turns an extension off with all that depend on it**, or on
+// with what it depends on, and does not tell which. Cove also remembers it
+// apart: an extension turned off here gives [ErrConflict] in [Client.RunPluginTask]
 // until it is turned on here, and one without code, such as a bundle, is not
 // turned on here at all. One that does not start gives [ErrConflict], with the
 // ones after it not looked at. An unknown id is no error.

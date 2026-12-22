@@ -242,7 +242,11 @@ re-checks them.
 - Updating or replacing an extension disables everything that depends on it and
   does not enable it again. `/{id}/enable` answers 200 with an extension's id in the
   list even when it failed to start; only `enabled` in the list of extensions tells.
-- `/api/plugins` keeps its own list of what is disabled, apart from the extensions'.
+- `/api/plugins/settings` keeps its own list of what is disabled, and also really
+  disables an extension with its dependents, or enables it with its dependencies.
+- Renaming a built-in segment display profile makes Cove add a new one under the old
+  name, a second shared default that cannot be deleted.
+- `..` in a path is resolved before routing, so an id of `..` reaches another endpoint.
 - A transcode with an unknown `resolution` comes at full size, and one whose encoder
   fails partway ends like a whole one.
 - Deleting a tag clears it from segment display rules, which then match any tag;

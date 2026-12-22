@@ -1065,7 +1065,8 @@ _, err = io.Copy(f, s) // s.Size is the bytes to come, -1 when unknown
 | `MediaCaption` | a caption file, as WebVTT if you like |
 | `MediaDetectionCrop` | the part of a frame around a detection |
 
-To resume a download pass the bytes you have as the offset. Transcodes and
+To resume a download pass the bytes you have as the offset; with the whole file
+already there, Cove answers 416. Transcodes and
 playlists have none: a transcode starts at `TranscodeOptions.StartSec`.
 
 The read is not held to the HTTP client's timeout, nor to the response limit;
@@ -1444,7 +1445,7 @@ err = c.RecordPlayback(ctx, cove.PlaybackReport{
 
 `PositionSec` becomes the resume time of a video, audio or segment, so a report
 without one sends the user back to the start; a negative one leaves it. Without
-`MediaDurationSec` nothing is ever completed. Fields such as `Surface` or
+`MediaDurationSec` no video or audio is ever completed. Fields such as `Surface` or
 `Context` go into every report: one without them clears them. Only a report that is
 `PlaybackEnded` or `PlaybackAbandoned` counts a play or a completion, and only
 if enough was watched, by the user's settings. Groups never count a play. Cove answers the same when
@@ -1559,7 +1560,8 @@ to the web UI, whose files are the `MediaExtension…` ones.
 `Plugins` lists the older Python plugins, from Cove's `plugins` folder, along with
 the extensions. `RunPluginTask` runs a task of one, `SetPluginConfig` replaces its
 settings, and `SetPluginsEnabled` turns it on or off; for an extension use `EnableExtension`
-and `DisableExtension`, which Cove keeps apart from it. **The job of a Python plugin
+and `DisableExtension`, since `SetPluginsEnabled` turns off all that depend on it
+without telling. **The job of a Python plugin
 completes even if the plugin failed** or has no such task; Cove only logs it.
 
 ### File health

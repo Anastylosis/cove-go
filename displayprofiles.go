@@ -193,7 +193,9 @@ func (c *Client) CreateDisplayProfile(ctx context.Context, p DisplayProfileCreat
 }
 
 // UpdateDisplayProfile applies u and returns the profile as saved. Cove
-// replaces both fields, so the client reads the profile first.
+// replaces both fields, so the client reads the profile first. A built-in
+// profile cannot be renamed: Cove would make another beside it, which cannot
+// be deleted.
 func (c *Client) UpdateDisplayProfile(ctx context.Context, id int, u DisplayProfileUpdate) (*DisplayProfile, error) {
 	if u.Name != nil && strings.TrimSpace(*u.Name) == "" {
 		return nil, errors.New("cove: a display profile's name cannot be blank")
@@ -201,6 +203,9 @@ func (c *Client) UpdateDisplayProfile(ctx context.Context, id int, u DisplayProf
 	p, err := c.GetDisplayProfile(ctx, id)
 	if err != nil {
 		return nil, err
+	}
+	if p.IsSystem && u.Name != nil && *u.Name != p.Name {
+		return nil, errors.New("cove: a built-in display profile cannot be renamed")
 	}
 	body := struct {
 		Name        string  `json:"name"`

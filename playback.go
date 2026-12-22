@@ -32,7 +32,8 @@ type PlaybackReport struct {
 	// completed and its resume time stays at the end.
 	MediaDurationSec float64 `json:"mediaDurationSec"`
 	// PositionSec becomes the resume time of a video, audio or segment, 0
-	// included; a negative one leaves it. Reaching the end resets it to 0.
+	// included; a negative one leaves it. PlaybackEnded at the end of a video or
+	// audio resets it to 0.
 	PositionSec float64        `json:"currentPositionSec"`
 	State       PlaybackState  `json:"state"`
 	Intervals   []SpanInterval `json:"intervals"` // watched since the last report

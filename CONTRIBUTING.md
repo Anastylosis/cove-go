@@ -74,7 +74,7 @@ text, and the release workflow refuses a tag that has no section there.
    ```sh
    v=vX.Y.Z
    { echo "$v"; echo; awk -v h="## $v " 'index($0, h) == 1 {f = 1; next} /^## v/ {f = 0} f' CHANGELOG.md; } |
-       git tag -s "$v" -F -
+       git tag -s "$v" --cleanup=whitespace -F -
    git push origin "$v"
    ```
 

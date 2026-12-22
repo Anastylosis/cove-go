@@ -238,6 +238,9 @@ func (c *Client) RunExtensionJob(ctx context.Context, id, jobID string, params m
 	if err != nil {
 		return "", err
 	}
+	if params == nil {
+		params = map[string]string{}
+	}
 	return c.startJob(ctx, path, params)
 }
 
@@ -480,6 +483,9 @@ func (c *Client) RegistryExtension(ctx context.Context, id string) (*RegistryExt
 	if err != nil {
 		return nil, err
 	}
+	if slices.Contains([]string{"search", "updates", "categories"}, strings.ToLower(id)) {
+		return nil, fmt.Errorf("cove: %q is no extension's id", id) // but another call's path
+	}
 	return itemCall[RegistryExtension](ctx, c, http.MethodGet, registryPath(path), nil)
 }
 
@@ -524,7 +530,8 @@ type ExtensionInstall struct {
 
 // InstallExtension installs an extension from Cove's registry, or updates it.
 // **An update turns off the extensions that depend on it**, also when it
-// fails: see [InstalledExtension].TurnedOff. [ErrNotFound] is as for
+// fails, which only [Client.Extensions] then tells: see
+// [InstalledExtension].TurnedOff. [ErrNotFound] is as for
 // [Client.RegistryDependencies].
 // **An extension is code that runs in Cove with all its rights.** The call is
 // not held to the HTTP client's timeout.
