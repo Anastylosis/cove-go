@@ -715,6 +715,29 @@ schema VrDescriptorDto
 schema VrProjection
 schema VrStereoMode
 schema GroupKind
+GET /api/segment-display-profiles
+POST /api/segment-display-profiles
+GET /api/segment-display-profiles/{id}
+PUT /api/segment-display-profiles/{id}
+DELETE /api/segment-display-profiles/{id}
+PUT /api/segment-display-profiles/{id}/default
+GET /api/segment-display-profiles/{profileId}/rules
+POST /api/segment-display-profiles/{profileId}/rules
+PUT /api/segment-display-profiles/{profileId}/rules
+POST /api/segment-display-profiles/{profileId}/rules/bulk
+PUT /api/segment-display-profiles/{profileId}/rules/{id}
+DELETE /api/segment-display-profiles/{profileId}/rules/{id}
+POST /api/segment-display-profiles/preview
+schema SegmentDisplayProfileDto
+schema SegmentDisplayProfileCreateDto
+schema SegmentDisplayProfileUpdateDto
+schema SegmentDisplayRuleDto
+schema SegmentDisplayRuleCreateDto
+schema SegmentDisplayRuleUpdateDto
+schema SegmentDisplayRulesReplaceDto
+schema SegmentDisplayRuleReplaceItemDto
+schema SegmentDisplayRulesSavedDto
+schema SegmentDisplayProfilePreviewRequestDto
 # Not wrapped, each with the reason: the operation duplicates one above, or
 # Cove has retired it. The request check rejects them.
 # = POST /api/videos/find

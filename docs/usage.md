@@ -1076,6 +1076,38 @@ page, err := c.FindSpans(ctx, cove.SpanSearch{TagIDs: []int{tagID}}, 1, 50) // a
 always counts. A span can be added to a group with
 [`AddGroupSpans`](#groups).
 
+### Display profiles
+
+```go
+p, err := c.CreateDisplayProfile(ctx, cove.DisplayProfileCreate{Name: "Short ones too"})
+gap := 2.0
+r, err := c.CreateDisplayRule(ctx, p.ID, cove.DisplayRuleCreate{Kind: "tag", MergeGapSec: &gap})
+ss, err := c.PreviewDisplayRules(ctx, videoID, []cove.DisplayRuleCreate{{Kind: "face", Hidden: true}}) // saves nothing
+```
+
+A new profile has no rules and shows every segment as it is. For each segment
+the most specific matching rule decides: one naming a tag beats one naming a
+kind, which beats one naming a source; the higher `Priority` settles a tie.
+Rules without a `Priority` count as 0 in a saved profile, but a preview ranks
+them by their order, so set it when a preview has to match.
+
+Profiles belong to the user who made them, and **a user's first one becomes
+their default at once**, for the web UI too. The shared, built-in ones can only
+be changed by an admin, for everyone. `UpdateDisplayRule` replaces the rule
+whole. To save many edits together, read the profile and its rules and send the
+set back; rules you leave out are deleted, and `ErrConflict` means somebody
+changed them in between:
+
+```go
+p, err := c.GetDisplayProfile(ctx, id) // before the rules, for its Version
+rules, err := c.DisplayRules(ctx, id)
+var defs []cove.DisplayRuleDefinition
+for _, r := range rules {
+    defs = append(defs, r.Definition())
+}
+saved, err := c.ReplaceDisplayRules(ctx, id, p.Version, append(defs, cove.DisplayRuleDefinition{ /* a new one */ }))
+```
+
 ## Groups
 
 A group is an ordered set of items: whole videos, ranges of a video, and
