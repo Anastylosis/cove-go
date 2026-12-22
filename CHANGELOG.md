@@ -4,6 +4,32 @@ What changed in each release of cove-go, newest first. Breaking changes
 come with before/after code in the upgrade notes where the repo has them;
 how this file is kept is in [CONTRIBUTING.md](CONTRIBUTING.md#cutting-a-release).
 
+## v0.7.0 (2026-12-22) — streaming, extensions and what the web UI keeps
+
+Coverage: 529 of the 611 operations in Cove 1.9.0's OpenAPI document. Faces
+and other AI results are what is left.
+
+New:
+- Streaming: OpenMedia reads a video, audio or image file, a transcode, an HLS
+  playlist or segment, a preview, sprite, caption or screenshot, from any
+  offset where Cove allows it; MediaURL gives the address for a player.
+- Extensions: installing from Cove's registry, a URL or a ZIP, updating,
+  enabling, disabling and uninstalling; their data, jobs and additions to the
+  web UI; searching the registry. Python plugins: their tasks and settings.
+  Where Cove reports success without having done anything, such as an install
+  that lacks a dependency, the client returns an error.
+  Updating an extension turns off the ones that depend on it; the result names
+  them.
+- Segment display profiles and their rules, with a preview of what they show.
+- Dashboards, bookmarks and playback reports.
+- ScanOptions.WholeLibrary, to scan everything on purpose.
+
+Docs corrected where Cove does otherwise: ResetActivity keeps the play and
+completion counts (ResetPlays and ResetAllActivity clear them), and the built-in
+display profile does not hide instants.
+
+Nothing breaking since v0.6.0. The minimum Go version is now 1.26.
+
 ## v0.6.0 (2026-12-21)
 
 Images, galleries, audios, texts, segments, accounts, file health and server
