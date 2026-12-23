@@ -179,12 +179,14 @@ func (c *Client) CreateContentRule(ctx context.Context, r ContentRuleCreate) (*C
 
 var errNoScope = errors.New("cove: a content rule needs a ScopeValue unless its scope is all: it would match nothing")
 
-func emptyScope(v string) bool { v = strings.TrimSpace(v); return v == "" || v == "{}" }
+func emptyScope(v string) bool { v = strings.Join(strings.Fields(v), ""); return v == "" || v == "{}" }
 
 // UpdateContentRule applies u and returns the rule as saved. A new ScopeKind
-// needs its ScopeValue with it.
+// needs its ScopeValue with it, and an empty ScopeValue goes only with
+// [ScopeAll].
 func (c *Client) UpdateContentRule(ctx context.Context, id int, u ContentRuleUpdate) (*ContentRule, error) {
-	if u.ScopeKind != nil && *u.ScopeKind != ScopeAll && (u.ScopeValue == nil || emptyScope(*u.ScopeValue)) {
+	all := u.ScopeKind != nil && *u.ScopeKind == ScopeAll
+	if !all && (u.ScopeKind != nil && u.ScopeValue == nil || u.ScopeValue != nil && emptyScope(*u.ScopeValue)) {
 		return nil, errNoScope
 	}
 	if u.ScopeValue != nil && strings.TrimSpace(*u.ScopeValue) == "" {

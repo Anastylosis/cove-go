@@ -108,7 +108,7 @@ func itContentRules(t *testing.T, c *Client, roleID int) {
 	if got := must(c.UpdateContentRule(ctx, r.ID, ContentRuleUpdate{AppliesTo: ptr(AppliesToRead)}))(t); got.AppliesTo != AppliesToRead || got.Effect != EffectDeny {
 		t.Errorf("updated rule = %+v", got)
 	}
-	_ = must(c.UpdateContentRule(ctx, r.ID, ContentRuleUpdate{ScopeValue: ptr("")}))(t)
+	_ = must(c.UpdateContentRule(ctx, r.ID, ContentRuleUpdate{ScopeKind: ptr(ScopeAll), ScopeValue: ptr("")}))(t)
 	if rs := must(c.ContentRules(ctx, roleID))(t); len(rs) != 1 || rs[0].EntityKind != KindVideo {
 		t.Errorf("rules = %+v", rs)
 	}

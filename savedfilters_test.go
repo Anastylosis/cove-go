@@ -100,6 +100,8 @@ func TestScrapeAttemptRequests(t *testing.T) {
 		second(c.ImportVideoFromMetadataServer(ctx, 1, VideoImport{Endpoint: "e", RemoteID: "r", TagOverrides: []EntityOverride{{Name: "a", Action: "exclude"}}})),
 		second(c.CreateContentRule(ctx, ContentRuleCreate{RoleID: 4, EntityKind: KindVideo, Effect: EffectDeny, ScopeKind: ScopeTag, AppliesTo: AppliesToRead})),
 		second(c.UpdateContentRule(ctx, 4, ContentRuleUpdate{ScopeKind: ptr(ScopeStudio)})),
+		second(c.UpdateContentRule(ctx, 4, ContentRuleUpdate{ScopeValue: ptr("")})),
+		second(c.UpdateContentRule(ctx, 4, ContentRuleUpdate{ScopeValue: ptr("{ }")})),
 		second(c.CreateAccessOverride(ctx, AccessOverrideCreate{RoleID: 4, EntityKind: KindVideo, Effect: EffectDeny, AppliesTo: AppliesToAll})),
 		second(c.FixFileHealthIssues(ctx, FixReprobe, make([]int64, 50001)...)),
 		second(c.CreateCustomField(ctx, CustomFieldCreate{Label: "L", Type: "integer"})),
