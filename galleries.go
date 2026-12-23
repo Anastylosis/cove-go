@@ -179,11 +179,17 @@ func (c *Client) GalleryTotals(ctx context.Context, f GalleryFilter) (*Totals, e
 // CreateGallery creates an empty gallery and returns it; fill it with
 // [Client.AddGalleryImages].
 func (c *Client) CreateGallery(ctx context.Context, n GalleryCreate) (*Gallery, error) {
+	if err := checkRating(&n.Rating); err != nil {
+		return nil, err
+	}
 	return c.galleryCall(ctx, http.MethodPost, "/api/galleries", n)
 }
 
 // UpdateGallery applies u and returns the gallery as Cove saved it.
 func (c *Client) UpdateGallery(ctx context.Context, id int, u GalleryUpdate) (*Gallery, error) {
+	if err := checkRating(u.Rating); err != nil {
+		return nil, err
+	}
 	if err := refuseBlank("ClearGalleryFields", map[string]*string{"title": u.Title, "code": u.Code, "details": u.Details, "date": u.Date, "photographer": u.Photographer}); err != nil {
 		return nil, err
 	}
@@ -202,6 +208,9 @@ func (c *Client) ClearGalleryFields(ctx context.Context, id int, fields ...Galle
 // BulkUpdateGalleries applies u to every gallery in ids and returns how many
 // there were: an id that does not exist is skipped.
 func (c *Client) BulkUpdateGalleries(ctx context.Context, ids []int, u GalleryBulkUpdate) (int, error) {
+	if err := checkRating(u.Rating); err != nil {
+		return 0, err
+	}
 	if err := refuseBlank("Clear", map[string]*string{"code": u.Code, "details": u.Details, "date": u.Date, "photographer": u.Photographer}); err != nil {
 		return 0, err
 	}

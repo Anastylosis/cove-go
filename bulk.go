@@ -72,6 +72,9 @@ type StudioBulkUpdate struct {
 // BulkUpdateTags applies u to every tag in ids and returns how many
 // there were: an id that does not exist is skipped.
 func (c *Client) BulkUpdateTags(ctx context.Context, ids []int, u TagBulkUpdate) (int, error) {
+	if err := checkRating(u.Rating); err != nil {
+		return 0, err
+	}
 	if err := refuseBlank("Clear", map[string]*string{"description": u.Description, "color": u.Color}); err != nil {
 		return 0, err
 	}
@@ -84,6 +87,9 @@ func (c *Client) BulkUpdateTags(ctx context.Context, ids []int, u TagBulkUpdate)
 // BulkUpdatePerformers applies u to every performer in ids. An id that does
 // not exist is skipped.
 func (c *Client) BulkUpdatePerformers(ctx context.Context, ids []int, u PerformerBulkUpdate) (int, error) {
+	if err := checkRating(u.Rating); err != nil {
+		return 0, err
+	}
 	if err := refuseBlank("Clear", map[string]*string{"gender": (*string)(u.Gender), "country": u.Country, "details": u.Details}); err != nil {
 		return 0, err
 	}
@@ -108,6 +114,9 @@ func (c *Client) BulkUpdatePerformers(ctx context.Context, ids []int, u Performe
 // BulkUpdateStudios applies u to every studio in ids and returns how many
 // there were: an id that does not exist is skipped.
 func (c *Client) BulkUpdateStudios(ctx context.Context, ids []int, u StudioBulkUpdate) (int, error) {
+	if err := checkRating(u.Rating); err != nil {
+		return 0, err
+	}
 	if err := refuseBlank("Clear", map[string]*string{"details": u.Details}); err != nil {
 		return 0, err
 	}
@@ -148,6 +157,9 @@ type VideoBulkUpdate struct {
 // BulkUpdateVideos applies u to every video in ids and returns how many
 // there were: an id that does not exist is skipped.
 func (c *Client) BulkUpdateVideos(ctx context.Context, ids []int, u VideoBulkUpdate) (int, error) {
+	if err := checkRating(u.Rating); err != nil {
+		return 0, err
+	}
 	if err := refuseBlank("Clear", map[string]*string{"code": u.Code, "director": u.Director, "date": u.Date}); err != nil {
 		return 0, err
 	}

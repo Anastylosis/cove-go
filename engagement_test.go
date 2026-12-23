@@ -3,6 +3,7 @@ package cove
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 )
@@ -71,5 +72,42 @@ func TestEngagementRequests(t *testing.T) {
 	wantReq(t, *gotH, 0, "GET", "/api/videos/1/history", "")
 	if KindGallery.plural() != "galleries" || KindAudio.plural() != "audios" {
 		t.Error("plural paths")
+	}
+}
+
+// Cove saves the nearest end of the scale for a rating off it.
+func TestRatingsOffTheScaleAreRefused(t *testing.T) {
+	ctx := context.Background()
+	c, got := replier(t, 200, `{}`)
+	for _, r := range []int{-1, 101} {
+		for name, err := range map[string]error{
+			"SetRating":            second(c.SetRating(ctx, KindVideo, 1, "", r)),
+			"BulkUpdateTags":       second(c.BulkUpdateTags(ctx, []int{1}, TagBulkUpdate{Rating: &r})),
+			"BulkUpdatePerformers": second(c.BulkUpdatePerformers(ctx, []int{1}, PerformerBulkUpdate{Rating: &r})),
+			"BulkUpdateStudios":    second(c.BulkUpdateStudios(ctx, []int{1}, StudioBulkUpdate{Rating: &r})),
+			"BulkUpdateVideos":     second(c.BulkUpdateVideos(ctx, []int{1}, VideoBulkUpdate{Rating: &r})),
+			"BulkUpdateGalleries":  second(c.BulkUpdateGalleries(ctx, []int{1}, GalleryBulkUpdate{Rating: &r})),
+			"BulkUpdateImages":     second(c.BulkUpdateImages(ctx, []int{1}, ImageBulkUpdate{Rating: &r})),
+			"BulkUpdateGroups":     second(c.BulkUpdateGroups(ctx, []int{1}, GroupBulkUpdate{Rating: &r})),
+			"CreateGallery":        second(c.CreateGallery(ctx, GalleryCreate{Title: "a", Rating: r})),
+			"CreateImage":          second(c.CreateImage(ctx, ImageCreate{Title: "a", Rating: r})),
+			"CreateGroup":          second(c.CreateGroup(ctx, GroupCreate{Name: "a", Rating: r})),
+			"CreateVideo":          second(c.CreateVideo(ctx, VideoCreate{Title: "a", Rating: r})),
+			"CreatePerformer":      second(c.CreatePerformer(ctx, PerformerCreate{Name: "a", Rating: r})),
+			"CreateStudio":         second(c.CreateStudio(ctx, StudioCreate{Name: "a", Rating: r})),
+			"UpdateGallery":        second(c.UpdateGallery(ctx, 1, GalleryUpdate{Rating: &r})),
+			"UpdateImage":          second(c.UpdateImage(ctx, 1, ImageUpdate{Rating: &r})),
+			"UpdateGroup":          second(c.UpdateGroup(ctx, 1, GroupUpdate{Rating: &r})),
+			"UpdateVideo":          second(c.UpdateVideo(ctx, 1, VideoUpdate{Rating: &r})),
+			"UpdatePerformer":      second(c.UpdatePerformer(ctx, 1, PerformerUpdate{Rating: &r})),
+			"UpdateStudio":         second(c.UpdateStudio(ctx, 1, StudioUpdate{Rating: &r})),
+		} {
+			if err == nil || !strings.Contains(err.Error(), "is not 0 to 100") {
+				t.Errorf("%s with %d = %v", name, r, err)
+			}
+		}
+	}
+	if len(*got) != 0 {
+		t.Errorf("%d requests sent", len(*got))
 	}
 }

@@ -103,6 +103,9 @@ const (
 // UpdateVideo applies u and returns the video as Cove saved it. The returned
 // video is fresh: it does not go through Cove's read cache.
 func (c *Client) UpdateVideo(ctx context.Context, id int, u VideoUpdate) (*Video, error) {
+	if err := checkRating(u.Rating); err != nil {
+		return nil, err
+	}
 	for name, v := range map[string]*string{"title": u.Title, "code": u.Code, "details": u.Details, "director": u.Director, "date": u.Date, "productionDate": u.ProductionDate, "captions": u.Captions} {
 		if v != nil && strings.TrimSpace(*v) == "" {
 			return nil, fmt.Errorf("cove: blank %s would clear it; use ClearVideoFields", name)
@@ -251,6 +254,9 @@ func (c *Client) CreateTag(ctx context.Context, t TagCreate) (*Tag, error) {
 // CreatePerformer creates a performer. A name and disambiguation already
 // taken, in any case, gives [ErrConflict].
 func (c *Client) CreatePerformer(ctx context.Context, p PerformerCreate) (*Performer, error) {
+	if err := checkRating(&p.Rating); err != nil {
+		return nil, err
+	}
 	var g *Gender
 	var ci *Circumcised
 	if p.Gender != "" {
@@ -273,6 +279,9 @@ func (c *Client) CreatePerformer(ctx context.Context, p PerformerCreate) (*Perfo
 // CreateStudio creates a studio. A name already taken, in any case, gives
 // [ErrConflict].
 func (c *Client) CreateStudio(ctx context.Context, s StudioCreate) (*Studio, error) {
+	if err := checkRating(&s.Rating); err != nil {
+		return nil, err
+	}
 	var out Studio
 	if err := c.do(ctx, http.MethodPost, "/api/studios", s, &out); err != nil {
 		return nil, fmt.Errorf("cove: create studio %q: %w", s.Name, err)

@@ -106,7 +106,7 @@ type GroupUpdate struct {
 	StudioID    *int    `json:"studioId,omitempty"`
 	Director    *string `json:"director,omitempty"`
 	Description *string `json:"description,omitempty"`
-	// Rating is 1 to 100, the rating of the user behind the token or login.
+	// Rating is 0 to 100, the rating of the user behind the token or login.
 	Rating *int `json:"rating,omitempty"`
 	// Setting Kind to static drops the query.
 	Kind             *GroupKind `json:"kind,omitempty"`
@@ -191,6 +191,9 @@ func (c *Client) GetGroup(ctx context.Context, id int) (*Group, error) {
 
 // CreateGroup creates a group and returns it as saved.
 func (c *Client) CreateGroup(ctx context.Context, g GroupCreate) (*Group, error) {
+	if err := checkRating(&g.Rating); err != nil {
+		return nil, err
+	}
 	if strings.TrimSpace(g.Name) == "" {
 		return nil, errors.New("cove: a group needs a name")
 	}
@@ -199,6 +202,9 @@ func (c *Client) CreateGroup(ctx context.Context, g GroupCreate) (*Group, error)
 
 // UpdateGroup applies u and returns the group as Cove saved it.
 func (c *Client) UpdateGroup(ctx context.Context, id int, u GroupUpdate) (*Group, error) {
+	if err := checkRating(u.Rating); err != nil {
+		return nil, err
+	}
 	if err := refuseBlank("ClearGroupFields", map[string]*string{"name": u.Name, "aliases": u.Aliases,
 		"date": u.Date, "director": u.Director, "description": u.Description}); err != nil {
 		return nil, err
@@ -241,6 +247,9 @@ func (c *Client) DeleteGroups(ctx context.Context, ids []int) (string, error) {
 // BulkUpdateGroups applies u to every group in ids and returns how many
 // there were: an id that does not exist is skipped.
 func (c *Client) BulkUpdateGroups(ctx context.Context, ids []int, u GroupBulkUpdate) (int, error) {
+	if err := checkRating(u.Rating); err != nil {
+		return 0, err
+	}
 	if err := refuseBlank("Clear", map[string]*string{"date": u.Date, "director": u.Director, "description": u.Description}); err != nil {
 		return 0, err
 	}

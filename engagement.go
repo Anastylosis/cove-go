@@ -89,6 +89,9 @@ func (c *Client) Ratings(ctx context.Context, kind Kind, id int) (map[string]int
 // SetRating sets the user's rating of one aspect of an entity ("overall"
 // when aspect is empty), 0 to 100.
 func (c *Client) SetRating(ctx context.Context, kind Kind, id int, aspect string, value int) (*Engagement, error) {
+	if err := checkRating(&value); err != nil {
+		return nil, err
+	}
 	return c.putRating(ctx, kind, id, aspect, &value)
 }
 

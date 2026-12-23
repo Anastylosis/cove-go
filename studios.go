@@ -92,6 +92,9 @@ const (
 // UpdateStudio applies u and returns the studio as Cove saved it. A name
 // another studio has gives [ErrConflict].
 func (c *Client) UpdateStudio(ctx context.Context, id int, u StudioUpdate) (*Studio, error) {
+	if err := checkRating(u.Rating); err != nil {
+		return nil, err
+	}
 	if err := refuseBlank("ClearStudioFields", map[string]*string{"name": u.Name, "details": u.Details}); err != nil {
 		return nil, err
 	}

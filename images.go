@@ -185,6 +185,9 @@ func (c *Client) FindImageIDs(ctx context.Context, f ImageFilter) ([]int, error)
 
 // CreateImage creates an image record without a file and returns it.
 func (c *Client) CreateImage(ctx context.Context, n ImageCreate) (*Image, error) {
+	if err := checkRating(&n.Rating); err != nil {
+		return nil, err
+	}
 	return c.imageCall(ctx, http.MethodPost, "/api/images", n)
 }
 
@@ -199,6 +202,9 @@ func (c *Client) CreateImageFromFile(ctx context.Context, path string) (*Image, 
 
 // UpdateImage applies u and returns the image as Cove saved it.
 func (c *Client) UpdateImage(ctx context.Context, id int, u ImageUpdate) (*Image, error) {
+	if err := checkRating(u.Rating); err != nil {
+		return nil, err
+	}
 	if err := refuseBlank("ClearImageFields", map[string]*string{"title": u.Title, "code": u.Code, "details": u.Details, "date": u.Date, "photographer": u.Photographer}); err != nil {
 		return nil, err
 	}
@@ -217,6 +223,9 @@ func (c *Client) ClearImageFields(ctx context.Context, id int, fields ...ImageFi
 // BulkUpdateImages applies u to every image in ids and returns how many
 // there were: an id that does not exist is skipped.
 func (c *Client) BulkUpdateImages(ctx context.Context, ids []int, u ImageBulkUpdate) (int, error) {
+	if err := checkRating(u.Rating); err != nil {
+		return 0, err
+	}
 	if err := refuseBlank("Clear", map[string]*string{"code": u.Code, "details": u.Details, "date": u.Date, "photographer": u.Photographer}); err != nil {
 		return 0, err
 	}

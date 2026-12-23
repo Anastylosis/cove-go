@@ -201,6 +201,9 @@ func checkPerformer(g *Gender, ci *Circumcised) error {
 // UpdatePerformer applies u and returns the performer as Cove saved it. A
 // name and disambiguation another performer has gives [ErrConflict].
 func (c *Client) UpdatePerformer(ctx context.Context, id int, u PerformerUpdate) (*Performer, error) {
+	if err := checkRating(u.Rating); err != nil {
+		return nil, err
+	}
 	if err := refuseBlank("ClearPerformerFields", map[string]*string{"name": u.Name,
 		"disambiguation": u.Disambiguation, "gender": (*string)(u.Gender), "birthdate": u.Birthdate,
 		"deathDate": u.DeathDate, "ethnicity": u.Ethnicity, "country": u.Country, "eyeColor": u.EyeColor,

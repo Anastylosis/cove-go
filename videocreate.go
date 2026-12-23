@@ -36,6 +36,9 @@ type VideoCreate struct {
 
 // CreateVideo creates a video record and returns it.
 func (c *Client) CreateVideo(ctx context.Context, v VideoCreate) (*Video, error) {
+	if err := checkRating(&v.Rating); err != nil {
+		return nil, err
+	}
 	var out Video
 	if err := c.do(ctx, http.MethodPost, "/api/videos", v, &out); err != nil {
 		return nil, err

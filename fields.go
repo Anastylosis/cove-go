@@ -17,6 +17,14 @@ func refuseBlank(clearCall string, fields map[string]*string) error {
 	return nil
 }
 
+// checkRating refuses a rating off the scale: Cove would save the nearest end.
+func checkRating(r *int) error {
+	if r != nil && (*r < 0 || *r > 100) {
+		return fmt.Errorf("cove: rating %d is not 0 to 100", *r)
+	}
+	return nil
+}
+
 // clearBody builds an update that clears fields through Cove's clearFields,
 // after checking each against the ones the entity accepts.
 func clearBody[F ~string](kind string, allowed []F, fields []F) (map[string]any, error) {
