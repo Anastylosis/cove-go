@@ -12,13 +12,49 @@ URLs that carry your token, filters that widen to the whole library when a
 field is blank. This client handles those once, so a program pushing metadata
 into Cove does not rediscover them one bug at a time.
 
-```go
-import cove "github.com/Anastylosis/cove-go"
+## Install
 
-c := cove.NewClient("http://localhost:5073", cove.WithAPIToken(token))
-
-videos, err := c.FindAllVideos(ctx, cove.VideoFilter{PathIncludes: "/media/studio-x/"}, nil)
+```sh
+go get github.com/Anastylosis/cove-go
 ```
+
+It needs Go 1.26 or later. The package is called `cove`.
+
+## Quick start
+
+Make an API token in Cove's settings, then:
+
+```go
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"os"
+
+	cove "github.com/Anastylosis/cove-go"
+)
+
+func main() {
+	ctx := context.Background()
+	c := cove.NewClient("http://localhost:5073", cove.WithAPIToken(os.Getenv("COVE_API_TOKEN")))
+
+	videos, total, err := c.FindVideos(ctx, cove.VideoFilter{PathIncludes: "/media/"}, cove.ListOptions{PerPage: 10})
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(total, "videos, the first of them:")
+	for _, v := range videos {
+		for _, f := range v.Files {
+			fmt.Println(v.ID, f.Path)
+		}
+	}
+}
+```
+
+More [examples](https://pkg.go.dev/github.com/Anastylosis/cove-go#pkg-examples) are on
+pkg.go.dev, and [docs/usage.md](docs/usage.md) goes through the API by task.
 
 ## What it gives you
 
@@ -142,7 +178,10 @@ the server, so concurrent edits survive. URLs have no such operation:
 
 ## Documentation
 
-- [docs/usage.md](docs/usage.md): the API, call by call
+- [docs/usage.md](docs/usage.md): the API by task, with what each call costs or
+  cannot undo
+- [pkg.go.dev](https://pkg.go.dev/github.com/Anastylosis/cove-go): every call and type
+- [CHANGELOG.md](CHANGELOG.md): what changed in each release
 - [docs/design.md](docs/design.md): why it is shaped this way, and what it
   deliberately does not do
 - [docs/cove-api.md](docs/cove-api.md): what Cove's API does where its

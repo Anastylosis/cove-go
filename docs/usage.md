@@ -4,19 +4,28 @@
 import cove "github.com/Anastylosis/cove-go"
 ```
 
-The import path ends in `cove-go`; the package is `cove`.
+The import path ends in `cove-go`; the package is `cove`. This guide goes by task and
+does not name every call: [pkg.go.dev](https://pkg.go.dev/github.com/Anastylosis/cove-go) does.
 
 **Connecting** · [the client](#connecting) · [your HTTP client](#bring-your-own-http-client) · [checking the server](#checking-the-server)
 
-**Videos** · [reading](#reading-videos) · [files and fingerprints](#files-and-fingerprints) · [filtering](#filtering) · [the whole library](#the-whole-library) · [tags on a list](#tag-names-on-a-list) · [writing](#writing-videos) · [clearing](#clearing-fields) · [tags and performers](#adding-and-removing-tags-and-performers) · [URLs](#urls) · [covers](#covers-and-images)
+**Videos** · [reading](#reading-videos) · [files and fingerprints](#files-and-fingerprints) · [filtering](#filtering) · [pages, order and search](#pages-order-and-search) · [the whole library](#the-whole-library) · [tags on a list](#tag-names-on-a-list) · [writing](#writing-videos) · [clearing](#clearing-fields) · [tags and performers](#adding-and-removing-tags-and-performers) · [URLs](#urls) · [covers](#covers-and-images) · [creating](#creating-videos-totals-and-covers) · [deleting, merging and splitting](#deleting-merging-and-splitting-videos) · [cutting and converting](#cutting-and-converting)
 
-**Files and library** · [files](#moving-and-deleting-files) · [videos](#deleting-merging-and-splitting-videos) · [duplicates](#duplicate-search) · [jobs](#jobs) · [metadata servers](#metadata-servers) · [system](#system-backups-and-sidecars)
+**Files and library** · [files](#moving-and-deleting-files) · [duplicates](#duplicate-search) · [jobs](#jobs) · [maintenance](#maintenance) · [file health](#file-health)
 
-**Tags, performers and studios** · [finding by name](#finding-by-name) · [find or create](#find-or-create) · [lists](#lists) · [by id](#by-id) · [deleting](#deleting)
+**Metadata** · [metadata servers](#metadata-servers) · [scraping a page](#scraping-a-page) · [scrape attempts](#scrape-attempts)
+
+**Tags, performers and studios** · [overview](#tags-performers-and-studios) · [finding by name](#finding-by-name) · [find or create](#find-or-create) · [lists](#lists) · [by id](#by-id) · [updating](#updating-and-clearing) · [bulk updates](#bulk-updates) · [merging and aliases](#merging-and-aliases) · [deleting](#deleting)
 
 **Other items** · [images, galleries, audios and texts](#images-galleries-audios-and-texts) · [segments and spans](#segments-and-spans) · [groups](#groups)
 
-**The rest** · [errors](#errors) · [the dev rig](#the-dev-rig)
+**Streaming, faces and AI** · [streaming](#streaming) · [playing in a browser](#playing-in-a-browser-or-player) · [detections, embeddings and AI runs](#detections-embeddings-and-ai-runs) · [faces](#faces)
+
+**Yours to arrange** · [custom fields, tag groups and tag applications](#custom-fields-tag-groups-and-tag-applications) · [saved filters](#saved-filters) · [dashboards](#dashboards) · [ratings, favorites, plays and likes](#ratings-favorites-plays-and-likes)
+
+**The server** · [configuration](#configuration) · [system and backups](#system-backups-and-sidecars) · [accounts and tokens](#accounts-tokens-and-the-server) · [users, roles and sharing](#users-roles-and-sharing) · [extensions and plugins](#extensions-and-plugins) · [running it](#running-the-server)
+
+**The rest** · [errors](#errors) · [retrying](#retrying) · [the dev rig](#the-dev-rig)
 
 ---
 
