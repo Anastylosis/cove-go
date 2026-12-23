@@ -2,9 +2,11 @@ package cove
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 )
 
 // BulkMode says how a bulk update applies a list to each entity.
@@ -85,6 +87,9 @@ func (c *Client) BulkUpdatePerformers(ctx context.Context, ids []int, u Performe
 	if err := refuseBlank("Clear", map[string]*string{"gender": (*string)(u.Gender), "country": u.Country, "details": u.Details}); err != nil {
 		return 0, err
 	}
+	if err := checkPerformer(u.Gender, nil); err != nil {
+		return 0, err
+	}
 	body, err := clearBody("performer (bulk)", []PerformerField{PerformerFieldCountry}, u.Clear)
 	if err != nil {
 		return 0, err
@@ -161,6 +166,33 @@ func (c *Client) BulkUpdateVideos(ctx context.Context, ids []int, u VideoBulkUpd
 	}{plain(u), names})
 }
 
+// clearedOnly refuses a field both set and cleared: which one wins depends on
+// the entity.
+func clearedOnly(body map[string]json.RawMessage) error {
+	var names []string
+	var custom map[string]any
+	if v, ok := body["clearFields"]; ok {
+		if err := json.Unmarshal(v, &names); err != nil {
+			return err
+		}
+	}
+	if v, ok := body["customFields"]; ok {
+		if err := json.Unmarshal(v, &custom); err != nil {
+			return err
+		}
+	}
+	for _, n := range names {
+		_, set := body[n]
+		if key, ok := strings.CutPrefix(n, "customFields."); ok {
+			_, set = custom[key]
+		}
+		if set {
+			return fmt.Errorf("cove: %s is both set and cleared", n)
+		}
+	}
+	return nil
+}
+
 func (c *Client) bulkUpdate(ctx context.Context, kind string, ids []int, u any) (int, error) {
 	if len(ids) == 0 {
 		return 0, errors.New("cove: bulk update needs ids")
@@ -170,6 +202,9 @@ func (c *Client) bulkUpdate(ctx context.Context, kind string, ids []int, u any) 
 	}
 	body, err := mergeJSON(withIDs{ids}, u)
 	if err != nil {
+		return 0, err
+	}
+	if err := clearedOnly(body); err != nil {
 		return 0, err
 	}
 	var out struct {

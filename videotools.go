@@ -318,10 +318,11 @@ type PrimaryFileChange struct {
 	Delete                []TimedRef            `json:"deleteDependencies,omitempty"`
 }
 
-// PrimaryFileChanged counts the timed items a change of primary file moved
-// and deleted.
+// PrimaryFileChanged counts what a change of primary file did to the timed
+// items.
 type PrimaryFileChanged struct {
-	Mapped  int `json:"mapped"`
+	Mapped int `json:"mapped"`
+	// Deleted counts the items named in Delete too when they do not exist.
 	Deleted int `json:"deleted"`
 }
 

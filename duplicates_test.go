@@ -44,6 +44,7 @@ func TestDuplicateWorkflowRequests(t *testing.T) {
 	for _, err := range []error{
 		c.SetDuplicateKeepers(ctx, "", 1, DuplicateKeepers{VideoIDs: []int{1}}),
 		func() error { _, err := c.SelectDuplicateKeepers(ctx, sid, KeeperSelection{}); return err }(),
+		second(c.SelectDuplicateKeepers(ctx, sid, KeeperSelection{Rules: []KeeperRule{{Type: KeepResolution}}, GroupIDs: []int{}})),
 		func() error {
 			_, err := c.ResolveDuplicates(ctx, sid, DuplicateResolution{GroupIDs: []int{1}, Action: "keep"})
 			return err

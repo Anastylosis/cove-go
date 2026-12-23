@@ -273,6 +273,16 @@ func TestIntegrationBulkMergeAlias(t *testing.T) {
 		_ = c.DeletePerformer(context.Background(), p2.ID)
 	})
 	_ = must(c.BulkUpdatePerformers(ctx, []int{p1.ID, p2.ID}, PerformerBulkUpdate{Favorite: &yes, Clear: []PerformerField{PerformerFieldCountry}}))(t)
+	for _, g := range []Gender{GenderMale, GenderFemale, GenderTransgenderMale, GenderTransgenderFemale, GenderIntersex, "nonbinary"} {
+		if got := must(c.UpdatePerformer(ctx, p1.ID, PerformerUpdate{Gender: &g}))(t); got.Gender == nil || !strings.EqualFold(string(*got.Gender), string(g)) {
+			t.Errorf("gender %s became %v", g, got.Gender)
+		}
+	}
+	for _, ci := range []Circumcised{CircumcisedCut, CircumcisedUncut} {
+		if got := must(c.UpdatePerformer(ctx, p1.ID, PerformerUpdate{Circumcised: &ci}))(t); got.Circumcised == nil || *got.Circumcised != ci {
+			t.Errorf("circumcised %s became %v", ci, got.Circumcised)
+		}
+	}
 	if got := must(c.GetPerformer(ctx, p1.ID))(t); !got.Favorite || got.Country != nil {
 		t.Errorf("bulk-updated performer = %+v", got)
 	}

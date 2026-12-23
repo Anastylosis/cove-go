@@ -306,7 +306,8 @@ func (c *Client) RestoreDuplicateGroup(ctx context.Context, searchID string, gro
 // KeeperSelection reapplies keeper rules to a finished search.
 type KeeperSelection struct {
 	Rules []KeeperRule `json:"rules"`
-	// GroupIDs limits it to some groups; nil means all.
+	// GroupIDs limits it to some groups; nil means all, and an empty list is
+	// refused.
 	GroupIDs []int `json:"groupIds,omitempty"`
 	// OverwriteManual replaces choices made with SetDuplicateKeepers too.
 	OverwriteManual bool `json:"overwriteManual,omitempty"`
@@ -323,6 +324,9 @@ type KeepersSelected struct {
 func (c *Client) SelectDuplicateKeepers(ctx context.Context, searchID string, sel KeeperSelection) (*KeepersSelected, error) {
 	if searchID == "" || len(sel.Rules) == 0 {
 		return nil, errors.New("cove: selecting keepers needs a search id and rules")
+	}
+	if sel.GroupIDs != nil && len(sel.GroupIDs) == 0 {
+		return nil, errors.New("cove: no groups to select keepers in; nil means all")
 	}
 	return itemCall[KeepersSelected](ctx, c, http.MethodPost, "/api/videos/duplicate-searches/"+url.PathEscape(searchID)+"/auto-select", sel)
 }

@@ -72,7 +72,7 @@ type VideoVR struct {
 	Projection  VRProjection `json:"projection"`
 	FieldOfView int          `json:"fieldOfView"`
 	StereoMode  VRStereoMode `json:"stereoMode"`
-	// Inferred, when read, says Cove guessed the layout; it is not sent.
+	// Inferred, when read, says Cove guessed the layout; Cove ignores it in an update.
 	Inferred bool `json:"inferred,omitempty"`
 }
 
@@ -251,6 +251,17 @@ func (c *Client) CreateTag(ctx context.Context, t TagCreate) (*Tag, error) {
 // CreatePerformer creates a performer. A name and disambiguation already
 // taken, in any case, gives [ErrConflict].
 func (c *Client) CreatePerformer(ctx context.Context, p PerformerCreate) (*Performer, error) {
+	var g *Gender
+	var ci *Circumcised
+	if p.Gender != "" {
+		g = &p.Gender
+	}
+	if p.Circumcised != "" {
+		ci = &p.Circumcised
+	}
+	if err := checkPerformer(g, ci); err != nil {
+		return nil, err
+	}
 	var out Performer
 	if err := c.do(ctx, http.MethodPost, "/api/performers", p, &out); err != nil {
 		return nil, fmt.Errorf("cove: create performer %q: %w", p.Name, err)

@@ -34,7 +34,7 @@ type Audio struct {
 	CreatedAt time.Time `json:"createdAt"`
 	UpdatedAt time.Time `json:"updatedAt"`
 	// Provenance is where the fields a scraper, metadata server or extension
-	// set came from. Only a single read has it.
+	// set came from. Lists leave it out.
 	Provenance []FieldProvenance `json:"fieldProvenance"`
 }
 

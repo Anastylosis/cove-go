@@ -354,8 +354,10 @@ A report that said nothing used to send the user back to the start.
 
 `Gender` and `Circumcised` of a performer, `VRProjection`, `VRStereoMode`,
 `AuditOutcome`, `RegistryType`, `UpdateChannel` and `AutoUpdate`, with constants.
-Literals still compile; a `string` needs converting, such as `cove.Gender(s)`. Scraped and
-metadata-server performers keep plain strings, which can be anything.
+Literals still compile; a `string` needs converting, such as `cove.Gender(s)`. A gender or
+circumcision Cove does not know is refused: Cove emptied the field and reported success.
+Other sources spell them their own way (`NON_BINARY`), so map them first: scraped
+and metadata-server performers keep plain strings, which can be anything.
 
 ### Named types for fixed values
 

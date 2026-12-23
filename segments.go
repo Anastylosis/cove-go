@@ -40,7 +40,7 @@ type Segment struct {
 	PerformerID   *int    `json:"performerId"`
 	PerformerName *string `json:"performerName"`
 	// Provenance is where the fields a scraper, metadata server or extension
-	// set came from. Only a single read has it.
+	// set came from. Lists leave it out.
 	Provenance []FieldProvenance `json:"fieldProvenance"`
 }
 

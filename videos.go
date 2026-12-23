@@ -55,7 +55,7 @@ type Video struct {
 	// OpenHealthIssueCount counts the file health issues open on the video.
 	OpenHealthIssueCount int `json:"openHealthIssueCount"`
 	// Provenance is where the fields a scraper, metadata server or extension
-	// set came from. Only a single read has it.
+	// set came from. Lists leave it out.
 	Provenance []FieldProvenance `json:"fieldProvenance"`
 }
 

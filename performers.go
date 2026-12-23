@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"slices"
+	"strings"
 	"time"
 )
 
@@ -52,7 +54,7 @@ type Performer struct {
 	// ImportWarnings say what the last metadata-server import could not do.
 	ImportWarnings []string `json:"importWarnings"`
 	// Provenance is where the fields a scraper, metadata server or extension
-	// set came from. Only a single read has it.
+	// set came from. Lists leave it out.
 	Provenance []FieldProvenance `json:"fieldProvenance"`
 }
 
@@ -182,6 +184,20 @@ var performerClearable = []PerformerField{PerformerFieldDisambiguation, Performe
 	PerformerFieldCircumcised, PerformerFieldCareerStart, PerformerFieldCareerEnd,
 	PerformerFieldTattoos, PerformerFieldPiercings, PerformerFieldDetails}
 
+// checkPerformer refuses a gender or circumcision Cove does not know: it would
+// empty the field and report success.
+func checkPerformer(g *Gender, ci *Circumcised) error {
+	is := func(v string) func(string) bool { return func(k string) bool { return strings.EqualFold(k, v) } }
+	if g != nil && !slices.ContainsFunc([]string{string(GenderMale), string(GenderFemale), string(GenderTransgenderMale),
+		string(GenderTransgenderFemale), string(GenderIntersex), string(GenderNonBinary)}, is(string(*g))) {
+		return fmt.Errorf("cove: unknown gender %q", *g)
+	}
+	if ci != nil && !slices.ContainsFunc([]string{string(CircumcisedCut), string(CircumcisedUncut)}, is(string(*ci))) {
+		return fmt.Errorf("cove: unknown circumcised %q", *ci)
+	}
+	return nil
+}
+
 // UpdatePerformer applies u and returns the performer as Cove saved it. A
 // name and disambiguation another performer has gives [ErrConflict].
 func (c *Client) UpdatePerformer(ctx context.Context, id int, u PerformerUpdate) (*Performer, error) {
@@ -191,6 +207,9 @@ func (c *Client) UpdatePerformer(ctx context.Context, id int, u PerformerUpdate)
 		"hairColor": u.HairColor, "measurements": u.Measurements, "fakeTits": u.FakeTits,
 		"circumcised": (*string)(u.Circumcised), "careerStart": u.CareerStart, "careerEnd": u.CareerEnd,
 		"tattoos": u.Tattoos, "piercings": u.Piercings, "details": u.Details}); err != nil {
+		return nil, err
+	}
+	if err := checkPerformer(u.Gender, u.Circumcised); err != nil {
 		return nil, err
 	}
 	return c.putPerformer(ctx, id, u)

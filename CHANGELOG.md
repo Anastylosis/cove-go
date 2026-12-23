@@ -21,7 +21,12 @@ Breaking since v0.7.0, with before and after in docs/upgrading-to-v1.md:
 - PlaybackReport.PositionSec is a pointer: nil leaves the resume time, where a
   report that said nothing used to reset it.
 - Gender, Circumcised, VRProjection, VRStereoMode, AuditOutcome, RegistryType,
-  UpdateChannel and AutoUpdate are types with constants.
+  UpdateChannel and AutoUpdate are types with constants. A gender or
+  circumcision Cove does not know is refused; it emptied the field before.
+- A bulk update that both sets and clears a field is refused, and so is an empty,
+  non-nil KeeperSelection.GroupIDs, which used to mean every group.
+- FindSpans without a Sort gives the spans by when their video was created, not
+  updated, so that paging survives an edit.
 
 New:
 - BulkUpdateVideos.

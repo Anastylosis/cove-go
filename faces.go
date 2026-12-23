@@ -40,7 +40,7 @@ type Face struct {
 	PerformerFaceIndex int `json:"performerFaceIndex"`
 	PerformerFaceCount int `json:"performerFaceCount"`
 	// Provenance is where the fields a scraper, metadata server or extension
-	// set came from. Only a single read has it.
+	// set came from. Lists leave it out.
 	Provenance []FieldProvenance `json:"fieldProvenance"`
 }
 
