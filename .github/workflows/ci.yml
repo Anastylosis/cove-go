@@ -7,7 +7,7 @@ on:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -28,6 +28,10 @@ jobs:
       # go.mod's toolchain line builds the other jobs; this one checks the
       # older go line it promises importers.
       min-go: true
+      check-tidy: true
+      # The tested version is a constant that moves with a minor release.
+      api-compat: fail
+      api-compat-ignore: '^- TestedCoveVersion: value changed'
       # Every unit test drives an httptest stub; reaching a real Cove is a bug.
       offline-isolation: true
       platform-tests: true
@@ -56,3 +60,6 @@ jobs:
         run: dev/reset.sh
       - name: Integration tests
         run: dev/test.sh -race -v
+      - name: Cove's log
+        if: failure()
+        run: docker compose -f dev/docker-compose.yml logs
