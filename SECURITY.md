@@ -7,7 +7,7 @@ it was given:
 
 - it goes in a header, never in an address the client returns, and is scrubbed
   from error text and from the image addresses Cove puts it in;
-- a redirect to another host is refused;
+- a redirect to another host or port, or from https to http, is refused;
 - an id or name cannot change which of Cove's calls is made (`..` is refused).
 
 What Cove answers is data from its library, often scraped: treat titles, URLs

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -182,8 +183,9 @@ func MediaFromPath(path string) Media {
 		return Media{err: errors.New("cove: this is not the server path of a stream or an extension's file")}
 	}
 	q := u.Query()
-	q.Del("access_token")
-	q.Del("share_token")
+	maps.DeleteFunc(q, func(k string, _ []string) bool {
+		return strings.EqualFold(k, "access_token") || strings.EqualFold(k, "share_token")
+	})
 	return Media{path: withQuery(u.EscapedPath(), q)}
 }
 

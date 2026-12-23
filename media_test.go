@@ -141,6 +141,7 @@ func TestMediaFromPath(t *testing.T) {
 	for p, want := range map[string]string{
 		"/api/stream/video/5/hls/segment/240p_001.ts?access_token=s&fileId=3": "http://cove.test/api/stream/video/5/hls/segment/240p_001.ts?fileId=3",
 		"/api/extensions/assets/a.b/main.js?v=1":                              "http://cove.test/api/extensions/assets/a.b/main.js?v=1",
+		"/api/stream/video/5?ACCESS_TOKEN=s&Share_Token=t":                    "http://cove.test/api/stream/video/5",
 		"http://other.test/api/stream/video/5":                                "",
 		"//other.test/api/stream/video/5":                                     "",
 		"/api/stream/../users":                                                "",

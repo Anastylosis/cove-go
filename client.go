@@ -133,7 +133,7 @@ func WithLogin(username, password string) Option {
 
 // WithHTTPClient supplies the HTTP client for every request. The default has
 // a 30s timeout and no retry. Without a CheckRedirect of its own it gets the
-// client's, which follows only reads that stay on the same host: see
+// client's, which follows only reads that stay on the same server: see
 // docs/usage.md#bring-your-own-http-client.
 func WithHTTPClient(h *http.Client) Option {
 	return func(c *Client) {
@@ -172,15 +172,31 @@ func NewClient(baseURL string, opts ...Option) *Client {
 	return c
 }
 
-// sameHostReads stops at a redirect that is not a read on the same host. Go
+// sameHostReads stops at a redirect that is not a read on the same server. Go
 // would repeat a write as a GET, which succeeds having done nothing, or send
-// its body, passwords included, to another host.
+// its body, passwords included, to another host; and it takes the token along
+// to another port, or from https to http.
 func sameHostReads(req *http.Request, via []*http.Request) error {
 	first := via[0]
-	if (first.Method != http.MethodGet && first.Method != http.MethodHead) || req.URL.Hostname() != first.URL.Hostname() || len(via) >= 10 {
+	if (first.Method != http.MethodGet && first.Method != http.MethodHead) || !sameServer(first.URL, req.URL) || len(via) >= 10 {
 		return http.ErrUseLastResponse
 	}
 	return nil
+}
+
+// sameServer allows the step from http to https on their usual ports.
+func sameServer(from, to *url.URL) bool {
+	port := func(u *url.URL) string {
+		if p := u.Port(); p != "" {
+			return p
+		}
+		return map[string]string{"http": "80", "https": "443"}[u.Scheme]
+	}
+	if !strings.EqualFold(from.Hostname(), to.Hostname()) {
+		return false
+	}
+	return from.Scheme == to.Scheme && port(from) == port(to) ||
+		from.Scheme == "http" && to.Scheme == "https" && port(from) == "80" && port(to) == "443"
 }
 
 // do sends in as JSON (if non-nil) and decodes a JSON response into out.

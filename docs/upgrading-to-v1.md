@@ -350,6 +350,12 @@ r.PositionSec = nil
 
 A report that said nothing used to send the user back to the start.
 
+### Redirects stay on the server
+
+**Behaviour.** From v1.0.0 a read redirected to another port, or from https to http, fails
+as one to another host does, because the token went with it. From http to https on the
+usual ports is still followed.
+
 ### More fixed values have types
 
 `Gender` and `Circumcised` of a performer, `VRProjection`, `VRStereoMode`,

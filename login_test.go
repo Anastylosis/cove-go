@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -210,6 +211,33 @@ func TestRedirectedWritesFail(t *testing.T) {
 	})
 	if v, err := read.GetVideo(ctx, 1); err != nil || v.ID != 1 || len(got) != 2 {
 		t.Errorf("a redirected read = %v, %v after %v", v, err, got)
+	}
+}
+
+func TestRedirectsStayOnTheServer(t *testing.T) {
+	other := serve(t, func(http.ResponseWriter, *http.Request) { t.Error("the token went to another port") })
+	c := serve(t, func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, other.baseURL+r.URL.Path, http.StatusFound)
+	})
+	var he *HTTPError
+	if _, err := c.GetVideo(context.Background(), 1); !errors.As(err, &he) || he.StatusCode != 302 {
+		t.Errorf("a read redirected to another port = %v", err)
+	}
+	for _, tc := range []struct {
+		from, to string
+		ok       bool
+	}{
+		{"http://cove.test:5073/a", "http://cove.test:5073/b", true},
+		{"http://cove.test/a", "http://cove.test:80/b", true},
+		{"http://cove.test/a", "https://COVE.test/a", true},
+		{"https://cove.test/a", "http://cove.test/a", false},
+		{"http://cove.test:5073/a", "https://cove.test/a", false},
+		{"https://cove.test/a", "https://cove.test:8443/a", false},
+		{"http://cove.test/a", "http://other.test/a", false},
+	} {
+		if got := sameServer(must(url.Parse(tc.from))(t), must(url.Parse(tc.to))(t)); got != tc.ok {
+			t.Errorf("%s to %s = %v", tc.from, tc.to, got)
+		}
 	}
 }
 

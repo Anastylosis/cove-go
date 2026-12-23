@@ -26,7 +26,7 @@ videos, err := c.FindAllVideos(ctx, cove.VideoFilter{PathIncludes: "/media/studi
   one JSON Schema validator.
 - **Your HTTP client.** `WithHTTPClient` takes whatever retry, proxy and
   timeout behaviour your program already uses. The library only stops redirects
-  that would drop a write or leave the host.
+  that would drop a write or leave the server.
 - **Typed errors.** `ErrNotFound`, `ErrConflict` and `ErrNoFilePaths` match
   with `errors.Is`; `*HTTPError` carries the status and Cove's own error code;
   `IsRetryable` picks out the transient ones.
