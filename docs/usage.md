@@ -516,7 +516,7 @@ perceptual hash within `Distance` bits (at most 16), transitively; `MatchTitle`,
 carry full videos (without fingerprints) and the keeper Cove's rules would
 pick. `DurationDiff` is the duration difference allowed, in seconds, and is
 always sent: 0 means the same length. `DuplicateGroups` returns the groups still to
-resolve; name a status (`GroupIgnored`, `GroupResolved`, `GroupAny`, …) for others. Searches expire after seven days;
+resolve; name a status (`DuplicateGroupIgnored`, `DuplicateGroupResolved`, `DuplicateGroupAny`, …) for others. Searches expire after seven days;
 `DeleteDuplicateSearch` drops one.
 
 ### Choosing keepers and resolving
@@ -1361,7 +1361,7 @@ holding what the query finds now. Cove refuses item changes in a dynamic group
 
 ```go
 f, err := c.CreateCustomField(ctx, cove.CustomFieldCreate{
-    Label: "Eye shape", Type: cove.CustomFieldEnum, Options: []string{"round", "almond"},
+    Label: "Eye shape", Type: cove.CustomFieldTypeEnum, Options: []string{"round", "almond"},
     EntityTypes: []cove.Kind{cove.KindPerformer}, Filterable: true,
 })
 p, err := c.UpdatePerformer(ctx, id, cove.PerformerUpdate{CustomFields: map[string]any{f.Key: "round"}})
@@ -1408,8 +1408,8 @@ extension applied.
 ## Saved filters
 
 ```go
-f, err := c.CreateSavedFilter(ctx, cove.SavedFilterCreate{Mode: cove.FilterVideos, Name: "To sort", ObjectFilter: filterJSON})
-fs, err := c.SavedFilters(ctx, cove.FilterVideos) // "" for every list
+f, err := c.CreateSavedFilter(ctx, cove.SavedFilterCreate{Mode: cove.FilterModeVideos, Name: "To sort", ObjectFilter: filterJSON})
+fs, err := c.SavedFilters(ctx, cove.FilterModeVideos) // "" for every list
 ```
 
 Saved filters belong to the user behind the token or login; another user's

@@ -569,7 +569,7 @@ func TestDuplicateGroupStatusAndMatchTypes(t *testing.T) {
 	const sid = "6f1c2a9e-3b4d-4e5f-8a7b-0c1d2e3f4a5b"
 	c, got := replier(t, 200, `{"items":[],"totalCount":0}`)
 	_ = must(c.DuplicateGroups(ctx, sid, ""))(t)
-	_ = must(c.DuplicateGroups(ctx, sid, GroupIgnored))(t)
+	_ = must(c.DuplicateGroups(ctx, sid, DuplicateGroupIgnored))(t)
 	_ = must(c.StartDuplicateSearch(ctx, DuplicateSearchOptions{MatchType: MatchFiles}))(t)
 	noErr(t, c.SetDuplicateKeepers(ctx, sid, 4, DuplicateKeepers{FileIDs: []int{7}}))
 	wantReqs(t, *got, []reqCase{
@@ -578,7 +578,10 @@ func TestDuplicateGroupStatusAndMatchTypes(t *testing.T) {
 		{"POST", "/api/videos/duplicate-searches", `{"matchType":"files","distance":0,"durationDiff":0}`},
 		{"PATCH", "/api/videos/duplicate-searches/" + sid + "/groups/4", `{"keepFileIds":[7],"keepVideoIds":[]}`},
 	})
-	for _, bad := range []DuplicateGroupStatus{"ignord", GroupProcessing} {
+	*got = nil
+	_ = must(c.DuplicateGroups(ctx, sid, DuplicateGroupProcessing))(t)
+	wantReqs(t, *got, []reqCase{{"GET", "/api/videos/duplicate-searches/" + sid + "/groups?page=1&perPage=100&status=queued", ""}})
+	for _, bad := range []DuplicateGroupStatus{"ignord", "Queued"} {
 		if second(c.DuplicateGroups(ctx, sid, bad)) == nil {
 			t.Errorf("status %q accepted", bad)
 		}

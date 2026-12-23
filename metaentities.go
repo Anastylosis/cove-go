@@ -239,18 +239,18 @@ type EntityOverride struct {
 	RemoteID string `json:"remoteId"`
 	Name     string `json:"name"`
 	// Action is empty for Cove's own matching.
-	Action  OverrideAction `json:"action"`
-	LocalID *int           `json:"localId,omitempty"`
+	Action  EntityOverrideAction `json:"action"`
+	LocalID *int                 `json:"localId,omitempty"`
 }
 
-// OverrideAction is what an import does with one related entity.
-type OverrideAction string
+// EntityOverrideAction is what an import does with one related entity.
+type EntityOverrideAction string
 
 // Override actions.
 const (
-	OverrideSkip     OverrideAction = "skip"
-	OverrideCreate   OverrideAction = "create"
-	OverrideExisting OverrideAction = "existing" // use LocalID
+	EntityOverrideSkip     EntityOverrideAction = "skip"
+	EntityOverrideCreate   EntityOverrideAction = "create"
+	EntityOverrideExisting EntityOverrideAction = "existing" // use LocalID
 )
 
 // VideoImport says what [Client.ImportVideoFromMetadataServer] takes from a
@@ -322,7 +322,7 @@ func (c *Client) ImportVideoFromMetadataServer(ctx context.Context, id int, imp 
 		overrides = append(overrides, *imp.StudioOverride)
 	}
 	for _, o := range overrides {
-		if !slices.Contains([]OverrideAction{"", OverrideSkip, OverrideCreate, OverrideExisting}, o.Action) {
+		if !slices.Contains([]EntityOverrideAction{"", EntityOverrideSkip, EntityOverrideCreate, EntityOverrideExisting}, o.Action) {
 			return nil, fmt.Errorf("cove: unknown override %q for %s", o.Action, o.Name)
 		}
 	}

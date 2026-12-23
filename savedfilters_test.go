@@ -103,7 +103,7 @@ func TestScrapeAttemptRequests(t *testing.T) {
 		second(c.CreateAccessOverride(ctx, AccessOverrideCreate{RoleID: 4, EntityKind: KindVideo, Effect: EffectDeny, AppliesTo: AppliesToAll})),
 		second(c.FixFileHealthIssues(ctx, FixReprobe, make([]int64, 50001)...)),
 		second(c.CreateCustomField(ctx, CustomFieldCreate{Label: "L", Type: "integer"})),
-		second(c.CreateCustomField(ctx, CustomFieldCreate{Label: "L", Type: CustomFieldText, EntityTypes: []Kind{KindSegment}})),
+		second(c.CreateCustomField(ctx, CustomFieldCreate{Label: "L", Type: CustomFieldTypeText, EntityTypes: []Kind{KindSegment}})),
 		second(c.UpdateCustomField(ctx, 1, CustomFieldUpdate{Type: ptr(CustomFieldType("bool"))})),
 		second(c.ReplaceCustomFields(ctx, []CustomFieldDefinition{{ID: 1, CustomFieldCreate: CustomFieldCreate{Label: "L"}}})),
 		second(c.StartFingerprintSync(ctx, " ", "key")),

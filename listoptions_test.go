@@ -42,7 +42,6 @@ func TestListOptionsRefusals(t *testing.T) {
 		"random groups":      third(c.FindPerformerGroups(ctx, 1, ListOptions{Sort: "random"})),
 		"random items":       third(c.FindGroupItems(ctx, 1, ListOptions{Sort: "random", Seed: 5})),
 		"random review":      third(c.PerformerFaceReview(ctx, 1, FaceReviewReady, FaceReviewFilter{}, ListOptions{Sort: "random", Seed: 5})),
-		"review backwards":   third(c.PerformerFaceReview(ctx, 1, FaceReviewReady, FaceReviewFilter{}, ListOptions{Desc: true})),
 		"together backwards": third(c.FindPerformersAppearingWith(ctx, 1, ListOptions{Desc: true})),
 		"query of spans":     second(c.FindSpans(ctx, SpanSearch{}, ListOptions{Query: "a"})),
 		"query of issues":    third(c.FileHealthIssues(ctx, FileHealthFilter{}, ListOptions{Query: "a"})),

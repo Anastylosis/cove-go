@@ -124,6 +124,8 @@ func (c *Client) AddGroupItem(ctx context.Context, groupID int, it GroupItemCrea
 // GroupItemUpdate changes an item: nil leaves a field. Blank strings are
 // refused; clearing goes through [Client.ClearGroupItemFields].
 type GroupItemUpdate struct {
+	// Position is the place to move to, counted among the items: not the
+	// OrderIndex Cove stores, which can skip numbers.
 	Position *int
 	Kind     *GroupItemKind
 	StartSec *float64

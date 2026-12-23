@@ -17,27 +17,27 @@ type CustomFieldType string
 
 // Custom field types.
 const (
-	CustomFieldText      CustomFieldType = "text"
-	CustomFieldLongText  CustomFieldType = "longText"
-	CustomFieldNumber    CustomFieldType = "number"
-	CustomFieldBoolean   CustomFieldType = "boolean"
-	CustomFieldDate      CustomFieldType = "date"
-	CustomFieldTimestamp CustomFieldType = "timestamp"
-	CustomFieldURL       CustomFieldType = "url"
-	CustomFieldEnum      CustomFieldType = "enum"
-	CustomFieldJSON      CustomFieldType = "json"
-	CustomFieldDuration  CustomFieldType = "duration"
-	CustomFieldPercent   CustomFieldType = "percent"
-	CustomFieldTag       CustomFieldType = "tag"
-	CustomFieldPerformer CustomFieldType = "performer"
-	CustomFieldStudio    CustomFieldType = "studio"
-	CustomFieldVideo     CustomFieldType = "video"
-	CustomFieldGallery   CustomFieldType = "gallery"
-	CustomFieldImage     CustomFieldType = "image"
-	CustomFieldGroup     CustomFieldType = "group"
+	CustomFieldTypeText      CustomFieldType = "text"
+	CustomFieldTypeLongText  CustomFieldType = "longText"
+	CustomFieldTypeNumber    CustomFieldType = "number"
+	CustomFieldTypeBoolean   CustomFieldType = "boolean"
+	CustomFieldTypeDate      CustomFieldType = "date"
+	CustomFieldTypeTimestamp CustomFieldType = "timestamp"
+	CustomFieldTypeURL       CustomFieldType = "url"
+	CustomFieldTypeEnum      CustomFieldType = "enum"
+	CustomFieldTypeJSON      CustomFieldType = "json"
+	CustomFieldTypeDuration  CustomFieldType = "duration"
+	CustomFieldTypePercent   CustomFieldType = "percent"
+	CustomFieldTypeTag       CustomFieldType = "tag"
+	CustomFieldTypePerformer CustomFieldType = "performer"
+	CustomFieldTypeStudio    CustomFieldType = "studio"
+	CustomFieldTypeVideo     CustomFieldType = "video"
+	CustomFieldTypeGallery   CustomFieldType = "gallery"
+	CustomFieldTypeImage     CustomFieldType = "image"
+	CustomFieldTypeGroup     CustomFieldType = "group"
 )
 
-var customFieldTypes = []CustomFieldType{CustomFieldText, CustomFieldLongText, CustomFieldNumber, CustomFieldBoolean, CustomFieldDate, CustomFieldTimestamp, CustomFieldURL, CustomFieldEnum, CustomFieldJSON, CustomFieldDuration, CustomFieldPercent, CustomFieldTag, CustomFieldPerformer, CustomFieldStudio, CustomFieldVideo, CustomFieldGallery, CustomFieldImage, CustomFieldGroup}
+var customFieldTypes = []CustomFieldType{CustomFieldTypeText, CustomFieldTypeLongText, CustomFieldTypeNumber, CustomFieldTypeBoolean, CustomFieldTypeDate, CustomFieldTypeTimestamp, CustomFieldTypeURL, CustomFieldTypeEnum, CustomFieldTypeJSON, CustomFieldTypeDuration, CustomFieldTypePercent, CustomFieldTypeTag, CustomFieldTypePerformer, CustomFieldTypeStudio, CustomFieldTypeVideo, CustomFieldTypeGallery, CustomFieldTypeImage, CustomFieldTypeGroup}
 
 var customFieldKinds = []Kind{KindVideo, KindPerformer, KindTag, KindStudio, KindGallery, KindImage, KindGroup, KindFace, KindAudio, KindText}
 
@@ -155,7 +155,7 @@ func (c *Client) UpdateCustomField(ctx context.Context, id int, u CustomFieldUpd
 			return nil, fmt.Errorf("cove: a custom field needs a %s", name)
 		}
 	}
-	typ := CustomFieldText
+	typ := CustomFieldTypeText
 	if u.Type != nil {
 		typ = *u.Type
 	}

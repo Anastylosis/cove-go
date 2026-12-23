@@ -103,13 +103,13 @@ type DuplicateGroupStatus string
 // Duplicate group statuses. [Client.DuplicateGroups] gives the failed groups
 // with the unresolved, and those in processing with the queued.
 const (
-	GroupUnresolved DuplicateGroupStatus = "unresolved"
-	GroupQueued     DuplicateGroupStatus = "queued"
-	GroupProcessing DuplicateGroupStatus = "processing" // not for DuplicateGroups
-	GroupResolved   DuplicateGroupStatus = "resolved"
-	GroupIgnored    DuplicateGroupStatus = "ignored"
-	GroupFailed     DuplicateGroupStatus = "failed"
-	GroupAny        DuplicateGroupStatus = "all" // only for DuplicateGroups
+	DuplicateGroupUnresolved DuplicateGroupStatus = "unresolved"
+	DuplicateGroupQueued     DuplicateGroupStatus = "queued"
+	DuplicateGroupProcessing DuplicateGroupStatus = "processing" // as DuplicateGroupQueued for DuplicateGroups
+	DuplicateGroupResolved   DuplicateGroupStatus = "resolved"
+	DuplicateGroupIgnored    DuplicateGroupStatus = "ignored"
+	DuplicateGroupFailed     DuplicateGroupStatus = "failed"
+	DuplicateGroupAny        DuplicateGroupStatus = "all" // only for DuplicateGroups
 )
 
 // DuplicateGroup is a set of videos Cove thinks are the same.
@@ -202,14 +202,17 @@ func (c *Client) GetDuplicateSearch(ctx context.Context, searchID string) (*Dupl
 }
 
 // DuplicateGroups returns the groups of a finished search with a status, in
-// Cove's order. "" is [GroupUnresolved].
+// Cove's order. "" is [DuplicateGroupUnresolved].
 func (c *Client) DuplicateGroups(ctx context.Context, searchID string, status DuplicateGroupStatus) ([]DuplicateGroup, error) {
 	if searchID == "" {
 		return nil, errors.New("cove: empty search id")
 	}
 	// Cove takes an unknown one as unresolved.
-	if !slices.Contains([]DuplicateGroupStatus{"", GroupUnresolved, GroupQueued, GroupResolved, GroupIgnored, GroupFailed, GroupAny}, status) {
+	if !slices.Contains([]DuplicateGroupStatus{"", DuplicateGroupUnresolved, DuplicateGroupQueued, DuplicateGroupProcessing, DuplicateGroupResolved, DuplicateGroupIgnored, DuplicateGroupFailed, DuplicateGroupAny}, status) {
 		return nil, fmt.Errorf("cove: no duplicate groups by status %q", status)
+	}
+	if status == DuplicateGroupProcessing {
+		status = DuplicateGroupQueued // Cove gives both for it
 	}
 	want := ""
 	if status != "" {

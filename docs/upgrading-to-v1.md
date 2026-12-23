@@ -371,12 +371,13 @@ A report that said nothing used to send the user back to the start.
 // v0.7
 cove.CustomFieldCreate{Label: "Eye shape", Type: "enum", EntityTypes: []string{"performer"}}
 // v1.0
-cove.CustomFieldCreate{Label: "Eye shape", Type: cove.CustomFieldEnum, EntityTypes: []cove.Kind{cove.KindPerformer}, Filterable: true}
+cove.CustomFieldCreate{Label: "Eye shape", Type: cove.CustomFieldTypeEnum, EntityTypes: []cove.Kind{cove.KindPerformer}, Filterable: true}
 ```
 
 **Behaviour.** `Filterable` is always sent. Left out, Cove took it as true, so a new field
 was filterable whatever you said, and `ReplaceCustomFields` made every field so. A type or
-kind Cove does not know is refused: it made a text field, or dropped the kind.
+kind Cove does not know is refused: it made a text field, or dropped the kind. So is no
+type at all, for a JSON path too: say `cove.CustomFieldTypeText`.
 
 ### Applying a scrape
 
@@ -388,7 +389,8 @@ kind Cove does not know is refused: it made a text field, or dropped the kind.
   (`CollectionMerge`, `CollectionReplace`, `CollectionSkip`), in place of a
   `MetadataStrategy` and a `string`.
 - `ScrapeSelection.Action` is a `SelectionAction`, `EntityOverride.Action` an
-  `OverrideAction`. An unknown one is refused.
+  `EntityOverrideAction`. An unknown one is refused, and so is a selection without one, which
+  Cove dropped.
 
 ### More is refused
 
@@ -396,7 +398,22 @@ kind Cove does not know is refused: it made a text field, or dropped the kind.
 success: a content rule without a scope value unless its scope is all, an access override
 without an entity id, a path of nothing but white space of any kind, an update window that
 is not two times such as `03:00-05:00`, a fingerprint sync without a source, and more than
-50,000 issues for one fix.
+50,000 issues for one fix. Also:
+
+- a bulk update that both sets and clears a field;
+- an empty, non-nil `KeeperSelection.GroupIDs`, which meant every group: leave it nil;
+- a random order for group items, a performer's groups and face reviews, and `Desc` without
+  a `Sort` for co-stars: Cove ignores them there.
+
+### Places in a group
+
+**Behaviour.** `GroupItemUpdate.Position` is the place among the items. Up to v0.7 an item stayed
+where it was when that number was already its `OrderIndex`; passing an `OrderIndex` back can
+now move the item, because those can skip numbers.
+
+### `FindSpans` starts with the last created
+
+**Behaviour.** Without a `Sort` it orders by when the video was created, not updated.
 
 ### Numbers in settings
 

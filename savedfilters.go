@@ -15,19 +15,19 @@ type FilterMode string
 
 // Filter modes.
 const (
-	FilterVideos      FilterMode = "videos"
-	FilterPerformers  FilterMode = "performers"
-	FilterStudios     FilterMode = "studios"
-	FilterGalleries   FilterMode = "galleries"
-	FilterGroups      FilterMode = "groups"
-	FilterTags        FilterMode = "tags"
-	FilterImages      FilterMode = "images"
-	FilterAudios      FilterMode = "audios"
-	FilterFaces       FilterMode = "faces"
-	FilterTexts       FilterMode = "texts"
-	FilterSegments    FilterMode = "segments"
-	FilterRawSegments FilterMode = "rawsegments"
-	FilterGroupItems  FilterMode = "groupitems"
+	FilterModeVideos      FilterMode = "videos"
+	FilterModePerformers  FilterMode = "performers"
+	FilterModeStudios     FilterMode = "studios"
+	FilterModeGalleries   FilterMode = "galleries"
+	FilterModeGroups      FilterMode = "groups"
+	FilterModeTags        FilterMode = "tags"
+	FilterModeImages      FilterMode = "images"
+	FilterModeAudios      FilterMode = "audios"
+	FilterModeFaces       FilterMode = "faces"
+	FilterModeTexts       FilterMode = "texts"
+	FilterModeSegments    FilterMode = "segments"
+	FilterModeRawSegments FilterMode = "rawsegments"
+	FilterModeGroupItems  FilterMode = "groupitems"
 )
 
 // SavedFilter is a filter a user saved for one list. The filters are JSON

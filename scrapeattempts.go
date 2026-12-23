@@ -106,12 +106,13 @@ type SelectionAction string
 
 // Selection actions.
 const (
-	SelectInclude SelectionAction = "include" // only if the library has it
-	SelectCreate  SelectionAction = "create"
-	SelectExclude SelectionAction = "exclude"
+	SelectionInclude SelectionAction = "include" // only if the library has it
+	SelectionCreate  SelectionAction = "create"
+	SelectionExclude SelectionAction = "exclude"
 )
 
-// CollectionMode is what applying a scrape does to a list.
+// CollectionMode is what applying a scrape does to a list; an import from a
+// metadata server takes a [MetadataStrategy].
 type CollectionMode string
 
 // Collection modes.
@@ -137,7 +138,8 @@ func checkModes(modes map[string]CollectionMode) error {
 // library lacks.
 type ScrapeAttemptApply struct {
 	// ReplaceFields names the single fields to write, over what is there: title,
-	// code, details, director, photographer, date, image. Cove leaves the others,
+	// code, details, director, photographer, date, image; for a group name,
+	// duration, director, details, date, rating, image. Cove leaves the others,
 	// empty ones too.
 	ReplaceFields []string `json:"replaceFields,omitempty"`
 	// CollectionModes maps tags, performers, studio and urls to merge,
@@ -188,7 +190,7 @@ func (c *Client) ApplyScrapeAttempt(ctx context.Context, id string, a ScrapeAtte
 		return nil, err
 	}
 	for _, s := range slices.Concat(a.TagSelections, a.PerformerSelections) {
-		if s.Action != SelectInclude && s.Action != SelectCreate && s.Action != SelectExclude {
+		if s.Action != SelectionInclude && s.Action != SelectionCreate && s.Action != SelectionExclude {
 			return nil, fmt.Errorf("cove: unknown action %q for %s", s.Action, s.Name)
 		}
 	}

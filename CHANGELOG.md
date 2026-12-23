@@ -25,8 +25,7 @@ Breaking since v0.7.0, with before and after in docs/upgrading-to-v1.md:
   report that said nothing used to reset it.
 - Gender, Circumcised, VRProjection, VRStereoMode, AuditOutcome, RegistryType,
   UpdateChannel, AutoUpdate, DuplicateGroupStatus, FilterMode and LogSeverity
-  are types with constants. A gender or
-  circumcision Cove does not know is refused; it emptied the field before.
+  are types with constants. A gender or circumcision Cove does not know is refused; it emptied the field before.
 - A bulk update that both sets and clears a field is refused, and so is an empty,
   non-nil KeeperSelection.GroupIDs, which used to mean every group.
 - CustomField.EntityTypes is a []Kind and its Type a CustomFieldType; unknown
@@ -50,6 +49,9 @@ Fixed:
 - ScrapeVideoURL gives ErrNotFound again when the scrapers read nothing.
 - A content rule without a scope value, an access override without an entity and an
   update window Cove does not take are refused; Cove saved them to no effect.
+- A fingerprint sync without a source is refused; Cove sent the key to
+  localhost:3000. So is a fix of more than 50,000 file health issues, and an
+  order a list would ignore.
 - The documentation of applying a scrape said fields are filled where empty. They
   are overwritten (ScrapeApply) or left alone (ScrapeAttemptApply). RemovePlay
   deletes the latest watching session too, and deleting a performer's image the

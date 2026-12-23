@@ -489,7 +489,8 @@ type SpanPage struct {
 
 // FindSpans returns one page (at most 100) of the spans matching s, by when
 // their video was created, unless o.Sort is "start_sec", "duration", "tag_name",
-// "host_title", "random", …. The text to search for belongs in s.
+// "host_title", "random", …. With s.VideoIDs an order by the video is by its id.
+// TotalCount is often -1: go by HasMore. The text to search for belongs in s.
 func (c *Client) FindSpans(ctx context.Context, s SpanSearch, o ListOptions) (*SpanPage, error) {
 	f, err := o.find(listRules{max: 100, noQuery: true, sort: entityList.sort})
 	if err != nil {
