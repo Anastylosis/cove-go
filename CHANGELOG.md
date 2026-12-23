@@ -4,6 +4,32 @@ What changed in each release of cove-go, newest first. Breaking changes
 come with before/after code in the upgrade notes where the repo has them;
 how this file is kept is in [CONTRIBUTING.md](CONTRIBUTING.md#cutting-a-release).
 
+## v1.0.0 (2026-12-22) — the API is frozen
+
+Coverage: 592 of the 611 operations in Cove 1.9.0's OpenAPI document; the other
+19 are duplicates of these, or retired. From here on nothing breaks a caller
+before v2: docs/design.md, "Versioning".
+
+Breaking since v0.7.0, with before and after in docs/upgrading-to-v1.md:
+- Every list read a page at a time takes a ListOptions in place of the page and
+  its size, and with it an order (Sort, Desc) and a text search (Query) where
+  Cove has them. GroupItemQuery is gone, and the search and order fields of some
+  filters moved there. A page larger than the list gives is refused, and without
+  a size you get the largest one everywhere.
+- SelectDuplicateKeepers, ResolveDuplicates, ChangePrimaryFile and
+  StartFileHealth return a struct.
+- PlaybackReport.PositionSec is a pointer: nil leaves the resume time, where a
+  report that said nothing used to reset it.
+- Gender, Circumcised, VRProjection, VRStereoMode, AuditOutcome, RegistryType,
+  UpdateChannel and AutoUpdate are types with constants.
+
+New:
+- BulkUpdateVideos.
+- MediaFromPath, for the server paths Cove hands out, such as the lines of an
+  HLS playlist.
+- Provenance on every entity: which scraper, server or extension set a field.
+- The default, key, label and scope of an ExtensionSetting.
+
 ## v0.7.0 (2026-12-22) — the whole API: streaming, extensions, faces and AI
 
 Coverage: 592 of the 611 operations in Cove 1.9.0's OpenAPI document. The
