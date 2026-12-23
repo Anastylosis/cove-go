@@ -214,9 +214,12 @@ while something writes. The keys are Cove's:
 appearances, group items by their place), and the client cannot tell. For `random`, pass the same `Seed` with every
 page; group items, face reviews and a performer's groups have no random order.
 
-`Query` is Cove's text search, which looks at more than the title. In a
-`FileHealthFilter` or a `SpanSearch` the text is part of the filter, because fixing
-and counting use it too.
+`Query` is Cove's text search, which looks at more than the title. It misses
+a word that starts like a number with an exponent, such as `29e1c2`: filter by
+name or path for those.
+
+In a `FileHealthFilter` or a `SpanSearch` the text is part of the filter,
+because fixing and counting use it too.
 
 ### Any criterion
 

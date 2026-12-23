@@ -54,10 +54,12 @@ func newScratch(t *testing.T) *scratch {
 	return s
 }
 
+// randHex has a g for every e: Cove's text search does not find 29e1c2, whose
+// start it reads as a number.
 func randHex(n int) string {
 	b := make([]byte, n)
 	_, _ = rand.Read(b)
-	return hex.EncodeToString(b)
+	return strings.ReplaceAll(hex.EncodeToString(b), "e", "g")
 }
 
 // forget deletes, from Cove and disk, every video and text under the folder.
