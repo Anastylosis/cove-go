@@ -32,12 +32,12 @@ func TestIntegrationServerAdminReads(t *testing.T) {
 	if _, err := c.StashImportResult(ctx, "none"); !errors.Is(err, ErrNotFound) {
 		t.Errorf("an unknown import = %v", err)
 	}
-	checks, fixes, err := c.FileHealthChecks(ctx)
-	if err != nil || len(checks) == 0 || len(fixes) == 0 {
-		t.Errorf("FileHealthChecks = %v, %v, %v", checks, fixes, err)
+	fc := must(c.FileHealthChecks(ctx))(t)
+	if len(fc.Checks) == 0 || len(fc.Fixes) == 0 {
+		t.Errorf("FileHealthChecks = %+v", fc)
 	}
-	if ss := must(c.FileHealthSettings(ctx))(t); len(ss) != len(checks) {
-		t.Errorf("%d settings for %d checks", len(ss), len(checks))
+	if ss := must(c.FileHealthSettings(ctx))(t); len(ss) != len(fc.Checks) {
+		t.Errorf("%d settings for %d checks", len(ss), len(fc.Checks))
 	}
 	if vs := must(c.RandomVideos(ctx, "", 1))(t); len(vs) != 1 || vs[0].ID == 0 {
 		t.Errorf("RandomVideos = %+v", vs)

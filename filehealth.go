@@ -46,15 +46,16 @@ type FileHealthFix struct {
 	RequiresInput      bool   `json:"requiresInput"`
 }
 
-// FileHealthChecks returns the checks File Health can run and the fixes it
-// can make.
-func (c *Client) FileHealthChecks(ctx context.Context) ([]FileHealthCheck, []FileHealthFix, error) {
-	var out struct {
-		Checks []FileHealthCheck `json:"checks"`
-		Fixes  []FileHealthFix   `json:"fixes"`
-	}
-	err := c.do(ctx, http.MethodGet, "/api/file-health/checks", nil, &out)
-	return out.Checks, out.Fixes, err
+// FileHealthCatalog is the checks File Health can run and the fixes it can
+// make.
+type FileHealthCatalog struct {
+	Checks []FileHealthCheck `json:"checks"`
+	Fixes  []FileHealthFix   `json:"fixes"`
+}
+
+// FileHealthChecks returns what File Health can do.
+func (c *Client) FileHealthChecks(ctx context.Context) (*FileHealthCatalog, error) {
+	return itemCall[FileHealthCatalog](ctx, c, http.MethodGet, "/api/file-health/checks", nil)
 }
 
 // FileHealthSetting says whether a check is on.
@@ -398,10 +399,13 @@ func (c *Client) RelinkFileHealthIssue(ctx context.Context, issueID int64, newPa
 
 // FixFileHealthIssues applies a fix, such as [FixReprobe], to the listed
 // issues. [FixRemoveRecord] deletes their records from the library, those of
-// ignored issues too.
+// ignored issues too. It takes at most 50,000 issues.
 func (c *Client) FixFileHealthIssues(ctx context.Context, fixID FixID, issueIDs ...int64) (*FileHealthFixResult, error) {
 	if len(issueIDs) == 0 {
 		return nil, errors.New("cove: a fix needs issues")
+	}
+	if len(issueIDs) > 50000 {
+		return nil, errors.New("cove: a fix takes at most 50,000 issues, and Cove drops the rest")
 	}
 	return c.fixFileHealth(ctx, fixID, map[string]any{"issueIds": issueIDs})
 }

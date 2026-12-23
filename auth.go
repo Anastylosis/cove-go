@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -196,29 +197,42 @@ func (c *Client) RevokeAPIToken(ctx context.Context, id string) error {
 
 // LogEntry is one line of Cove's log.
 type LogEntry struct {
-	Timestamp   time.Time `json:"timestamp"`
-	Level       string    `json:"level"`
-	Message     string    `json:"message"`
-	Exception   *string   `json:"exception"`
-	Category    *string   `json:"category"`
-	JobID       *string   `json:"jobId"`
-	JobType     *string   `json:"jobType"`
-	OperationID *string   `json:"operationId"`
+	Timestamp   time.Time   `json:"timestamp"`
+	Level       LogSeverity `json:"level"`
+	Message     string      `json:"message"`
+	Exception   *string     `json:"exception"`
+	Category    *string     `json:"category"`
+	JobID       *string     `json:"jobId"`
+	JobType     *string     `json:"jobType"`
+	OperationID *string     `json:"operationId"`
 }
 
 // Logs returns Cove's recent log lines, newest last, at most limit (Cove's
-// default, 200, when not positive), at level and above when level is set
-// ("Debug", "Information", "Warning", "Error").
-func (c *Client) Logs(ctx context.Context, level string, limit int) ([]LogEntry, error) {
+// default, 200, when not positive): those of exactly this severity, or all
+// when it is "".
+func (c *Client) Logs(ctx context.Context, level LogSeverity, limit int) ([]LogEntry, error) {
 	v := url.Values{}
 	if level != "" {
-		v.Set("level", level)
+		if inLog[level] == "" {
+			return nil, fmt.Errorf("cove: unknown log severity %q", level)
+		}
+		v.Set("level", inLog[level])
 	}
 	if limit > 0 {
 		v.Set("limit", strconv.Itoa(limit))
 	}
 	var out []LogEntry
-	return out, c.do(ctx, http.MethodGet, withQuery("/api/logs", v), nil, &out)
+	if err := c.do(ctx, http.MethodGet, withQuery("/api/logs", v), nil, &out); err != nil {
+		return nil, err
+	}
+	for i, e := range out {
+		for sev, name := range inLog {
+			if string(e.Level) == name {
+				out[i].Level = sev
+			}
+		}
+	}
+	return out, nil
 }
 
 // Health checks that Cove is up and reaches its database; a server that does

@@ -9,45 +9,63 @@ import (
 	"strings"
 )
 
+// FilterMode is the list a saved filter is for. An extension's list is
+// "ext:<id>:<list>".
+type FilterMode string
+
+// Filter modes.
+const (
+	FilterVideos      FilterMode = "videos"
+	FilterPerformers  FilterMode = "performers"
+	FilterStudios     FilterMode = "studios"
+	FilterGalleries   FilterMode = "galleries"
+	FilterGroups      FilterMode = "groups"
+	FilterTags        FilterMode = "tags"
+	FilterImages      FilterMode = "images"
+	FilterAudios      FilterMode = "audios"
+	FilterFaces       FilterMode = "faces"
+	FilterTexts       FilterMode = "texts"
+	FilterSegments    FilterMode = "segments"
+	FilterRawSegments FilterMode = "rawsegments"
+	FilterGroupItems  FilterMode = "groupitems"
+)
+
 // SavedFilter is a filter a user saved for one list. The filters are JSON
 // text, as Cove's interface writes them, re-spaced when read back; Cove
 // keeps them per user.
 type SavedFilter struct {
-	ID int `json:"id"`
-	// Mode is the list: videos, performers, studios, galleries, groups,
-	// tags, images, audios, faces, texts, segments, rawsegments or
-	// groupitems, or an extension's "ext:<id>:<list>".
-	Mode         string  `json:"mode"`
-	Name         string  `json:"name"`
-	FindFilter   *string `json:"findFilter"`
-	ObjectFilter *string `json:"objectFilter"`
-	UIOptions    *string `json:"uiOptions"`
+	ID           int        `json:"id"`
+	Mode         FilterMode `json:"mode"`
+	Name         string     `json:"name"`
+	FindFilter   *string    `json:"findFilter"`
+	ObjectFilter *string    `json:"objectFilter"`
+	UIOptions    *string    `json:"uiOptions"`
 }
 
 // SavedFilterCreate is a new saved filter. Empty filters are not sent.
 type SavedFilterCreate struct {
-	Mode         string `json:"mode"`
-	Name         string `json:"name"`
-	FindFilter   string `json:"findFilter,omitempty"`
-	ObjectFilter string `json:"objectFilter,omitempty"`
-	UIOptions    string `json:"uiOptions,omitempty"`
+	Mode         FilterMode `json:"mode"`
+	Name         string     `json:"name"`
+	FindFilter   string     `json:"findFilter,omitempty"`
+	ObjectFilter string     `json:"objectFilter,omitempty"`
+	UIOptions    string     `json:"uiOptions,omitempty"`
 }
 
 // SavedFilterUpdate changes a saved filter; nil leaves a field.
 type SavedFilterUpdate struct {
-	Mode         *string `json:"mode,omitempty"`
-	Name         *string `json:"name,omitempty"`
-	FindFilter   *string `json:"findFilter,omitempty"`
-	ObjectFilter *string `json:"objectFilter,omitempty"`
-	UIOptions    *string `json:"uiOptions,omitempty"`
+	Mode         *FilterMode `json:"mode,omitempty"`
+	Name         *string     `json:"name,omitempty"`
+	FindFilter   *string     `json:"findFilter,omitempty"`
+	ObjectFilter *string     `json:"objectFilter,omitempty"`
+	UIOptions    *string     `json:"uiOptions,omitempty"`
 }
 
 // SavedFilters returns the user's saved filters for mode (all modes when
 // empty), by name.
-func (c *Client) SavedFilters(ctx context.Context, mode string) ([]SavedFilter, error) {
+func (c *Client) SavedFilters(ctx context.Context, mode FilterMode) ([]SavedFilter, error) {
 	path := "/api/savedfilters"
 	if mode != "" {
-		path += "?" + url.Values{"mode": {mode}}.Encode()
+		path += "?" + url.Values{"mode": {string(mode)}}.Encode()
 	}
 	var out []SavedFilter
 	return out, c.do(ctx, http.MethodGet, path, nil, &out)
@@ -62,7 +80,7 @@ func (c *Client) GetSavedFilter(ctx context.Context, id int) (*SavedFilter, erro
 // CreateSavedFilter saves a filter. A name the user already has for the
 // mode gives [ErrConflict].
 func (c *Client) CreateSavedFilter(ctx context.Context, f SavedFilterCreate) (*SavedFilter, error) {
-	if strings.TrimSpace(f.Mode) == "" || strings.TrimSpace(f.Name) == "" {
+	if strings.TrimSpace(string(f.Mode)) == "" || strings.TrimSpace(f.Name) == "" {
 		return nil, errors.New("cove: a saved filter needs a mode and a name")
 	}
 	var out SavedFilter
@@ -74,7 +92,7 @@ func (c *Client) CreateSavedFilter(ctx context.Context, f SavedFilterCreate) (*S
 
 // UpdateSavedFilter applies u and returns the filter as saved.
 func (c *Client) UpdateSavedFilter(ctx context.Context, id int, u SavedFilterUpdate) (*SavedFilter, error) {
-	if (u.Name != nil && strings.TrimSpace(*u.Name) == "") || (u.Mode != nil && strings.TrimSpace(*u.Mode) == "") {
+	if (u.Name != nil && strings.TrimSpace(*u.Name) == "") || (u.Mode != nil && strings.TrimSpace(string(*u.Mode)) == "") {
 		return nil, errors.New("cove: a saved filter's name and mode cannot be blank")
 	}
 	return c.savedFilterCall(ctx, http.MethodPut, id, u)

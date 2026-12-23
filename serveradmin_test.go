@@ -133,6 +133,11 @@ func TestStashImportAndUpdateRequests(t *testing.T) {
 		t.Errorf("UpdateStatus = %+v", u)
 	}
 	_ = must(c.CheckForUpdate(ctx))(t)
+	for _, w := range []string{"", "3:00-5:00", "02:00-02:00", "03:00", "25:00-26:00"} {
+		if second(c.SaveUpdateSettings(ctx, UpdateSettings{Channel: UpdateChannelStable, CheckIntervalHours: 12, AutoUpdate: AutoUpdateOff, AutoUpdateWindow: w})) == nil {
+			t.Errorf("window %q accepted", w)
+		}
+	}
 	_ = must(c.SaveUpdateSettings(ctx, UpdateSettings{Channel: "stable", CheckIntervalHours: 12, AutoUpdate: "off", AutoUpdateWindow: "03:00-05:00"}))(t)
 	if a := must(c.ApplyUpdate(ctx, "2.0.0", false))(t); a.Message != "m" {
 		t.Errorf("ApplyUpdate = %+v", a)

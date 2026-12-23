@@ -480,7 +480,7 @@ func itDuplicates(t *testing.T, c *Client, box string, cvID int) {
 	if _, err := c.WaitJob(ctx, srch.JobID, pollEvery); err != nil {
 		t.Fatal(err)
 	}
-	groups := must(c.DuplicateGroups(ctx, srch.SearchID))(t)
+	groups := must(c.DuplicateGroups(ctx, srch.SearchID, ""))(t)
 	if len(groups) != 1 || len(groups[0].Videos) != 3 || !slices.Contains(groups[0].VideoIDs(), cvID) {
 		t.Errorf("phash groups = %+v", groups)
 	}
@@ -562,7 +562,7 @@ func TestIntegrationDuplicateWorkflow(t *testing.T) {
 	if !slices.ContainsFunc(ss, func(x DuplicateSearchSummary) bool { return x.ID == srch.SearchID && x.Scoped }) {
 		t.Errorf("searches = %+v", ss)
 	}
-	groups := must(c.DuplicateGroups(ctx, srch.SearchID))(t)
+	groups := must(c.DuplicateGroups(ctx, srch.SearchID, ""))(t)
 	if len(groups) != 1 || len(groups[0].Videos) != 2 {
 		t.Fatalf("groups = %+v", groups)
 	}
@@ -572,7 +572,7 @@ func TestIntegrationDuplicateWorkflow(t *testing.T) {
 	}
 
 	noErr(t, c.SetDuplicateKeepers(ctx, srch.SearchID, g.ID, DuplicateKeepers{VideoIDs: []int{lose.ID}}))
-	if got := must(c.DuplicateGroups(ctx, srch.SearchID))(t)[0]; !slices.Equal(got.KeepVideoIDs, []int{lose.ID}) {
+	if got := must(c.DuplicateGroups(ctx, srch.SearchID, ""))(t)[0]; !slices.Equal(got.KeepVideoIDs, []int{lose.ID}) {
 		t.Errorf("after a choice keep = %v", got.KeepVideoIDs)
 	}
 	ks, err := c.SelectDuplicateKeepers(ctx, srch.SearchID, KeeperSelection{Rules: []KeeperRule{{Type: "path", Values: []string{"/keep."}}}, OverwriteManual: true})
@@ -619,7 +619,7 @@ func TestIntegrationDuplicateMergeAttach(t *testing.T) {
 	if _, err := c.WaitJob(ctx, srch.JobID, pollEvery); err != nil {
 		t.Fatal(err)
 	}
-	groups := must(c.DuplicateGroups(ctx, srch.SearchID))(t)
+	groups := must(c.DuplicateGroups(ctx, srch.SearchID, ""))(t)
 	if len(groups) != 1 {
 		t.Fatalf("groups = %+v", groups)
 	}

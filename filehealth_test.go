@@ -10,9 +10,8 @@ func TestFileHealthRequests(t *testing.T) {
 	const run = "6f1c2a9e-3b4d-4e5f-8a7b-0c1d2e3f4a5b"
 	c, got := replier(t, 200, `{"id":"`+run+`","runId":"`+run+`","jobId":"j-1","status":"completed","open":2,"queued":1,"markdown":"# R",
 "checks":[{"id":"missing-files","checkId":"missing-files","enabled":true,"openByCode":{"gone":2},"coverage":{"checked":1,"total":2,"kinds":[{"kind":"video","probePace":{"secondsPerFile":0.5,"files":3}}]}}],"fixes":[{"id":"ignore","destructive":false}]}`)
-	checks, fixes, err := c.FileHealthChecks(ctx)
-	if err != nil || len(checks) != 1 || len(fixes) != 1 {
-		t.Errorf("FileHealthChecks = %v, %v, %v", checks, fixes, err)
+	if fc := must(c.FileHealthChecks(ctx))(t); len(fc.Checks) != 1 || len(fc.Fixes) != 1 {
+		t.Errorf("FileHealthChecks = %+v", fc)
 	}
 	if s := must(c.FileHealthSettings(ctx))(t); len(s) != 1 || !s[0].Enabled {
 		t.Errorf("FileHealthSettings = %+v", s)

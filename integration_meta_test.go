@@ -63,7 +63,7 @@ func TestIntegrationStrictDurationSearch(t *testing.T) {
 	if _, err := c.WaitJob(wctx, started.JobID, pollEvery); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := c.DuplicateGroups(ctx, started.SearchID); err != nil {
+	if _, err := c.DuplicateGroups(ctx, started.SearchID, ""); err != nil {
 		t.Fatal(err)
 	}
 }

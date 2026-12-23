@@ -431,4 +431,13 @@ func TestIntegrationServerReads(t *testing.T) {
 	if logs := must(c.Logs(ctx, "", 5))(t); len(logs) > 5 {
 		t.Errorf("%d log lines, asked for 5", len(logs))
 	}
+	infos := must(c.Logs(ctx, LogInfo, 5))(t)
+	if len(infos) == 0 {
+		t.Error("no line of severity Info")
+	}
+	for _, l := range infos {
+		if l.Level != LogInfo {
+			t.Errorf("asked for Info, got %s", l.Level)
+		}
+	}
 }

@@ -61,11 +61,19 @@ func TestAuthRequests(t *testing.T) {
 
 	l, gotL := replier(t, 200, `[]`)
 	_, _ = l.APITokens(ctx)
-	_, _ = l.Logs(ctx, "Warning", 50)
+	_, _ = l.Logs(ctx, LogInfo, 50)
 	_, _ = l.Logs(ctx, "", 0)
 	wantReq(t, *gotL, 0, "GET", "/api/apitokens", "")
-	wantReq(t, *gotL, 1, "GET", "/api/logs?level=Warning&limit=50", "")
+	wantReq(t, *gotL, 1, "GET", "/api/logs?level=Information&limit=50", "")
 	wantReq(t, *gotL, 2, "GET", "/api/logs", "")
+
+	if second(l.Logs(ctx, "Information", 0)) == nil || len(*gotL) != 3 {
+		t.Error("an unknown severity was sent")
+	}
+	lines, _ := replier(t, 200, `[{"level":"Fatal"},{"level":"Verbose"},{"level":"Error"}]`)
+	if es := must(lines.Logs(ctx, "", 0))(t); es[0].Level != LogCritical || es[1].Level != LogTrace || es[2].Level != LogError {
+		t.Errorf("Logs = %+v", es)
+	}
 
 	sr, gotS := replier(t, 200, `{"groups":[{"type":"video","items":[{"id":1,"title":"a"}]}],"failedTypes":[]}`)
 	if r := must(sr.Search(ctx, "ab c", 5))(t); len(r.Groups) != 1 || r.Groups[0].Items[0].ID != 1 {

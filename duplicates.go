@@ -97,11 +97,26 @@ func (c *Client) StartDuplicateSearch(ctx context.Context, s DuplicateSearchOpti
 	return &out, nil
 }
 
+// DuplicateGroupStatus is how far a group is with being resolved.
+type DuplicateGroupStatus string
+
+// Duplicate group statuses. [Client.DuplicateGroups] gives the failed groups
+// with the unresolved, and those in processing with the queued.
+const (
+	GroupUnresolved DuplicateGroupStatus = "unresolved"
+	GroupQueued     DuplicateGroupStatus = "queued"
+	GroupProcessing DuplicateGroupStatus = "processing" // not for DuplicateGroups
+	GroupResolved   DuplicateGroupStatus = "resolved"
+	GroupIgnored    DuplicateGroupStatus = "ignored"
+	GroupFailed     DuplicateGroupStatus = "failed"
+	GroupAny        DuplicateGroupStatus = "all" // only for DuplicateGroups
+)
+
 // DuplicateGroup is a set of videos Cove thinks are the same.
 type DuplicateGroup struct {
-	ID       int    `json:"id"`
-	Position int    `json:"position"`
-	Status   string `json:"status"`
+	ID       int                  `json:"id"`
+	Position int                  `json:"position"`
+	Status   DuplicateGroupStatus `json:"status"`
 	// Videos are complete, as [Client.GetVideo] gives, but without
 	// fingerprints.
 	Videos []Video `json:"videos"`
@@ -186,23 +201,19 @@ func (c *Client) GetDuplicateSearch(ctx context.Context, searchID string) (*Dupl
 	return &out, nil
 }
 
-// DuplicateGroups returns the groups of a finished search still to resolve,
-// failed ones included, in Cove's order. A status ("queued", "resolved",
-// "ignored", "failed" or "all") returns those instead.
-func (c *Client) DuplicateGroups(ctx context.Context, searchID string, status ...string) ([]DuplicateGroup, error) {
+// DuplicateGroups returns the groups of a finished search with a status, in
+// Cove's order. "" is [GroupUnresolved].
+func (c *Client) DuplicateGroups(ctx context.Context, searchID string, status DuplicateGroupStatus) ([]DuplicateGroup, error) {
 	if searchID == "" {
 		return nil, errors.New("cove: empty search id")
 	}
+	// Cove takes an unknown one as unresolved.
+	if !slices.Contains([]DuplicateGroupStatus{"", GroupUnresolved, GroupQueued, GroupResolved, GroupIgnored, GroupFailed, GroupAny}, status) {
+		return nil, fmt.Errorf("cove: no duplicate groups by status %q", status)
+	}
 	want := ""
-	switch {
-	case len(status) > 1:
-		return nil, errors.New("cove: one duplicate group status at a time")
-	case len(status) == 1:
-		// Cove takes an unknown one as unresolved.
-		if !slices.Contains([]string{"unresolved", "queued", "resolved", "ignored", "failed", "all"}, status[0]) {
-			return nil, fmt.Errorf("cove: unknown duplicate group status %q", status[0])
-		}
-		want = "&status=" + status[0]
+	if status != "" {
+		want = "&status=" + string(status)
 	}
 	const perPage = 100
 	var out []DuplicateGroup

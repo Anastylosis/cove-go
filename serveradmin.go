@@ -23,11 +23,29 @@ func (c *Client) Shutdown(ctx context.Context) error {
 	return c.do(ctx, http.MethodPost, "/api/system/shutdown", nil, nil)
 }
 
-// LogLevel is how much Cove logs: "Trace", "Debug", "Info", "Warning",
-// "Error" or "Critical".
+// LogSeverity is how serious a line of the log is, and the least serious that
+// Cove logs.
+type LogSeverity string
+
+// Log severities, as Cove's setting has them; its log says "Verbose",
+// "Information" and "Fatal", which [Client.Logs] translates.
+const (
+	LogTrace    LogSeverity = "Trace"
+	LogDebug    LogSeverity = "Debug"
+	LogInfo     LogSeverity = "Info"
+	LogWarning  LogSeverity = "Warning"
+	LogError    LogSeverity = "Error"
+	LogCritical LogSeverity = "Critical"
+)
+
+// inLog is how the log spells a severity.
+var inLog = map[LogSeverity]string{LogTrace: "Verbose", LogDebug: "Debug", LogInfo: "Information",
+	LogWarning: "Warning", LogError: "Error", LogCritical: "Fatal"}
+
+// LogLevel is how much Cove logs.
 type LogLevel struct {
-	Level      string `json:"level"`
-	Configured string `json:"configuredLevel"` // what it goes back to after a trace
+	Level      LogSeverity `json:"level"`
+	Configured LogSeverity `json:"configuredLevel"` // what it goes back to after a trace
 	// TraceExpiresAt is when a temporary trace ends.
 	TraceExpiresAt *time.Time `json:"traceExpiresAt"`
 }
@@ -37,10 +55,10 @@ func (c *Client) LogLevel(ctx context.Context) (*LogLevel, error) {
 	return itemCall[LogLevel](ctx, c, http.MethodGet, "/api/system/log-level", nil)
 }
 
-// SetLogLevel changes Cove's log level and saves it. "Trace" is temporary:
+// SetLogLevel changes Cove's log level and saves it. [LogTrace] is temporary:
 // Cove goes back by itself.
-func (c *Client) SetLogLevel(ctx context.Context, level string) (*LogLevel, error) {
-	return itemCall[LogLevel](ctx, c, http.MethodPatch, "/api/system/log-level", map[string]string{"level": level})
+func (c *Client) SetLogLevel(ctx context.Context, level LogSeverity) (*LogLevel, error) {
+	return itemCall[LogLevel](ctx, c, http.MethodPatch, "/api/system/log-level", map[string]LogSeverity{"level": level})
 }
 
 // FFmpegCapabilities is what the server's ffmpeg can do.
@@ -224,7 +242,7 @@ type DownloadMetadata struct {
 
 // StartDownload fetches media into the library in a background job and
 // returns its id. A URL the library already has gives [ErrConflict] unless
-// allowed.
+// allowed. The job completes when nothing was fetched too: read [Job.SubTask].
 func (c *Client) StartDownload(ctx context.Context, d Download) (string, error) {
 	if d.DownloaderID == "" || strings.TrimSpace(d.URL) == "" {
 		return "", errors.New("cove: a download needs a downloader and a URL")
@@ -398,7 +416,7 @@ func (c *Client) WipeDatabase(ctx context.Context) (*WipedDatabase, error) {
 }
 
 // WipeEngagement deletes what Cove collected about the user on its own: plays,
-// sessions, watch time, visits and the likes derived from them, on every
+// sessions, watch time, resume times, visits and the likes derived from them, on every
 // entity. Ratings, likes and favorites stay. It returns how many entities it
 // reset; [Client.ResetAllActivity] leaves the visits and other interactions.
 func (c *Client) WipeEngagement(ctx context.Context) (int, error) {
@@ -571,13 +589,25 @@ func (c *Client) CheckForUpdate(ctx context.Context) (*UpdateStatus, error) {
 	return itemCall[UpdateStatus](ctx, c, http.MethodPost, "/api/updates/check", nil)
 }
 
+// validWindow says whether Cove takes w: two different times as "03:00-05:00".
+func validWindow(w string) bool {
+	from, to, ok := strings.Cut(strings.TrimSpace(w), "-")
+	from, to = strings.TrimSpace(from), strings.TrimSpace(to)
+	for _, s := range []string{from, to} {
+		if _, err := time.Parse("15:04", s); err != nil || len(s) != 5 {
+			return false
+		}
+	}
+	return ok && from != to
+}
+
 // SaveUpdateSettings replaces the update settings; start from
 // [UpdateStatus.Settings]. A value Cove would replace with its default without
 // a word is refused.
 func (c *Client) SaveUpdateSettings(ctx context.Context, s UpdateSettings) (*UpdateStatus, error) {
 	if !slices.Contains([]UpdateChannel{UpdateChannelAuto, UpdateChannelStable, UpdateChannelPrerelease, UpdateChannelNightly}, s.Channel) ||
 		!slices.Contains([]AutoUpdate{AutoUpdateOff, AutoUpdateSafe, AutoUpdateAll}, s.AutoUpdate) ||
-		s.CheckIntervalHours < 1 || s.CheckIntervalHours > 168 || s.AutoUpdateWindow == "" {
+		s.CheckIntervalHours < 1 || s.CheckIntervalHours > 168 || !validWindow(s.AutoUpdateWindow) {
 		return nil, fmt.Errorf("cove: update settings %+v: a channel, interval, mode or window Cove does not take", s)
 	}
 	return itemCall[UpdateStatus](ctx, c, http.MethodPut, "/api/updates/settings", s)
