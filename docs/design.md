@@ -17,11 +17,27 @@ unit tests then list every request it rejects), run `dev/test.sh` against the
 new image, then replace the old spec file. `openapi/used.txt` is the list
 both check; it has to grow with the client.
 
+## Versioning
+
+Versions describe the **Go API**, by semver; the Cove release a version is tested
+against is stated apart from it, in the README's table, `TestedCoveVersion` and the
+changelog.
+
+- **Patch**: fixes, same Cove.
+- **Minor**: new calls or fields, or a new Cove release. Callers keep compiling.
+- **Major**: only when the Go API has to break.
+
+Not part of the promise: struct types gain fields, so name the fields in literals and
+do not compare them with `==`; types for fixed values gain constants; the text of errors
+changes (match with `errors.Is` and `errors.As`); and what Cove itself does with a
+request can change with Cove. What goes away is marked `Deprecated:` for at least one
+minor release and removed in the next major.
+
 ## Hand-written types
 
 The spec is OpenAPI 3.1 with nullable unions on almost every field, and many
 responses are undocumented ("200 OK", no schema). A generator would produce
-535 types, most of them unused, and nothing for the responses that matter.
+600 types, many of them unused, and nothing for the responses that matter.
 The types here hold the fields callers read, decoded leniently: an unknown
 field is ignored, so an additive Cove change is not a break.
 
@@ -105,8 +121,8 @@ holds.)
 **It does not define a media-manager interface.** Consumers declare the few
 methods they call, and a Stash client and this one can both satisfy it.
 
-**Every wrapper is tested.** The surface grows toward Cove's whole API, one
-area at a time, and each call arrives with a unit test that puts its request
+**Every wrapper is tested.** The client covers Cove's whole API, and
+each call has a unit test that puts its request
 through the OpenAPI check and a test against a real Cove where the rig can
 answer; `TestEveryCallIsTested` holds it to that. An untested wrapper is worse than
 none.

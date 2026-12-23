@@ -82,6 +82,7 @@ text, and the release workflow refuses a tag that has no section there.
 ## Documentation
 
 - [README.md](README.md): what it is and what it covers
+- [SECURITY.md](SECURITY.md): what the client guards, and reporting
 - [docs/cove-api.md](docs/cove-api.md): Cove's API where its spec is silent
 - [docs/usage.md](docs/usage.md): the API and how to use it
 - [docs/design.md](docs/design.md): why the client is shaped this way

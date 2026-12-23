@@ -44,8 +44,7 @@ videos, err := c.FindAllVideos(ctx, cove.VideoFilter{PathIncludes: "/media/studi
 ## What it covers
 
 It wraps 592 of the 611 operations in Cove 1.9.0's OpenAPI document, and
-lists 17 more it leaves out on purpose (duplicates of a wrapped one, and one
-Cove has retired). A test keeps this count honest.
+lists the 19 it leaves out on purpose (duplicates of a wrapped one, or retired). A test keeps this count honest.
 
 - **Videos:** reading, filtering (typed fields and any criterion Cove has),
   paging, totals and ids; lookup by path or fingerprint; creating, updating
@@ -104,6 +103,7 @@ each release of this module is tested against one Cove release,
 
 | cove-go | Cove |
 |---|---|
+| 1.0.x | 1.9.0 |
 | 0.7.x | 1.9.0 |
 | 0.6.x | 1.9.0 |
 | 0.5.x | 1.9.0 |
@@ -123,7 +123,8 @@ if err == nil && s.Version != cove.TestedCoveVersion {
 
 Newer releases usually add fields rather than change them, and the client
 ignores what it does not know. A Cove bump is checked with a diff of the
-OpenAPI documents limited to what the client uses.
+OpenAPI documents limited to what the client uses, and comes as a minor release of
+cove-go: see [versioning](docs/design.md#versioning).
 
 ## Three things that surprise people
 
@@ -174,11 +175,13 @@ dev/test.sh         # both suites
 
 ## Status
 
-Before 1.0. Every request the tests send and every field the client reads are
+v1: the whole Cove 1.9.0 API, and a Go API frozen within v1: nothing changes in a way
+that breaks a caller until v2. Every request the tests send and every field the client reads are
 checked against Cove's OpenAPI document. Nearly every call also has a test
 against a live server, writes included; the rest are
-[listed with the reason](docs/testing.md#live-suites). The Go API is being reviewed before it freezes at 1.0;
-[docs/upgrading-to-v1.md](docs/upgrading-to-v1.md) lists each change.
+[listed with the reason](docs/testing.md#live-suites). Coming from a 0.x release,
+[docs/upgrading-to-v1.md](docs/upgrading-to-v1.md) lists every change to make. Only the
+latest minor release gets fixes; see [SECURITY.md](SECURITY.md).
 
 ## License
 
