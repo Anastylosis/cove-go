@@ -39,7 +39,6 @@ func TestListOptionsRefusals(t *testing.T) {
 		"blank query":        third(c.FindVideos(ctx, VideoFilter{}, ListOptions{Query: " "})),
 		"blank sort":         third(c.FindVideos(ctx, VideoFilter{}, ListOptions{Sort: " "})),
 		"seed without use":   third(c.FindVideos(ctx, VideoFilter{}, ListOptions{Seed: 1})),
-		"random spans":       second(c.FindSpans(ctx, SpanSearch{}, ListOptions{Sort: "random", Seed: 1})),
 		"query of spans":     second(c.FindSpans(ctx, SpanSearch{}, ListOptions{Query: "a"})),
 		"query of issues":    third(c.FileHealthIssues(ctx, FileHealthFilter{}, ListOptions{Query: "a"})),
 		"order of issues":    third(c.FileHealthIssues(ctx, FileHealthFilter{}, ListOptions{Sort: "size"})),

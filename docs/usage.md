@@ -188,7 +188,7 @@ vs, total, err = c.FindVideos(ctx, cove.VideoFilter{}, best)
 the audit log and file health issues, 100 for spans and the registry, 25 for face
 assignments. Asking for more is refused, as is any option the list does not have.
 
-Without a `Sort`, entities come in the order they were created, which does not shift
+Without a `Sort`, entities (and spans, by their video) come in the order they were created, which does not shift
 while something writes. The keys are Cove's:
 
 | list | `Sort` |
@@ -202,7 +202,7 @@ while something writes. The keys are Cove's:
 | faces | `label`, `performer_name`, `appearance_count`, `video_count`, … |
 
 **Cove does not refuse a key it does not know**: it sorts by the last update (faces by
-appearances), and the client cannot tell. For `random`, pass the same `Seed` with every
+appearances, group items by their place), and the client cannot tell. For `random`, pass the same `Seed` with every
 page.
 
 `Query` is Cove's text search, which looks at more than the title. In a

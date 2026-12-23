@@ -121,3 +121,48 @@ func itSpans(t *testing.T, c *Client, video, tagID, segmentID int) {
 		t.Errorf("CountSpans of a query = %+v", n)
 	}
 }
+
+func TestIntegrationSpanOrder(t *testing.T) {
+	ctx := context.Background()
+	c := writeClient(t)
+	vs := rigVideos(t, c, 2)
+	tag := must(c.CreateTag(ctx, TagCreate{Name: "cove-go-it-" + randHex(3)}))(t)
+	t.Cleanup(func() { _ = c.DeleteTag(context.Background(), tag.ID) })
+	for _, v := range vs {
+		sg := must(c.CreateSegment(ctx, v.ID, SegmentCreate{EndSec: ptr(1.0), TagID: tag.ID, Kind: "tag"}))(t)
+		t.Cleanup(func() { _ = c.DeleteSegment(context.Background(), v.ID, sg.ID) })
+	}
+	stored := SpanSearch{ProfileID: 1, TagIDs: []int{tag.ID}}
+	derived := SpanSearch{Derived: &SpanQuery{Operator: SpanUnion, Operands: []SpanOperand{{TagIDs: []int{tag.ID}}}, MinDurationSec: ptr(0.0)}}
+	order := func(s SpanSearch, o ListOptions) []int {
+		t.Helper()
+		var ids []int
+		for _, it := range must(c.FindSpans(ctx, s, o))(t).Items {
+			ids = append(ids, it.VideoID)
+		}
+		return ids
+	}
+	want := []int{vs[0].ID, vs[1].ID}
+	for _, organized := range []bool{!vs[0].Organized, vs[0].Organized} {
+		must(c.UpdateVideo(ctx, vs[0].ID, VideoUpdate{Organized: ptr(organized)}))(t)
+		for name, s := range map[string]SpanSearch{"stored": stored, "derived": derived} {
+			if got := order(s, ListOptions{}); !slices.Equal(got, want) {
+				t.Errorf("%s spans after an edit = %v, want %v", name, got, want)
+			}
+			if got := order(s, ListOptions{Sort: "updated_at"}); !slices.Equal(got, []int{want[1], want[0]}) {
+				t.Errorf("%s spans by update = %v", name, got)
+			}
+			shuffles := map[int]bool{}
+			for seed := 1; seed <= 20; seed++ {
+				a := order(s, ListOptions{Sort: "random", Seed: seed})
+				if !slices.Equal(a, order(s, ListOptions{Sort: "random", Seed: seed})) {
+					t.Errorf("%s spans: seed %d gave two orders", name, seed)
+				}
+				shuffles[a[0]] = true
+			}
+			if len(shuffles) != 2 {
+				t.Errorf("%s spans: the seed changes nothing", name)
+			}
+		}
+	}
+}

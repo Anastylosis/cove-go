@@ -15,7 +15,7 @@ import (
 type ListOptions struct {
 	Page    int    // 1-based; 0 is the first
 	PerPage int    // 0 is the most the list gives; more than that is refused
-	Sort    string // Cove's name for the order; it takes one it does not know for "updated_at"
+	Sort    string // Cove's name for the order; one it does not know is not refused
 	Desc    bool
 	Query   string // Cove's text search
 	Seed    int    // of the Sort "random": the same for every page

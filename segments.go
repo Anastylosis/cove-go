@@ -487,20 +487,17 @@ type SpanPage struct {
 	PendingVideoCount int `json:"pendingVideoCount"`
 }
 
-// FindSpans returns one page (at most 100) of the spans matching s, by
-// their last update, oldest first, unless o.Sort is "start_sec", "duration", "tag_name",
-// "host_title", …. The text to search for belongs in s.
+// FindSpans returns one page (at most 100) of the spans matching s, by when
+// their video was created, unless o.Sort is "start_sec", "duration", "tag_name",
+// "host_title", "random", …. The text to search for belongs in s.
 func (c *Client) FindSpans(ctx context.Context, s SpanSearch, o ListOptions) (*SpanPage, error) {
-	f, err := o.find(listRules{max: 100, noQuery: true})
+	f, err := o.find(listRules{max: 100, noQuery: true, sort: entityList.sort})
 	if err != nil {
 		return nil, err
 	}
-	if o.Seed != 0 {
-		return nil, errors.New("cove: spans have no random order")
-	}
-	more := map[string]any{"page": f.Page, "perPage": f.PerPage, "direction": f.Direction}
-	if f.Sort != "" {
-		more["sort"] = f.Sort
+	more := map[string]any{"page": f.Page, "perPage": f.PerPage, "direction": f.Direction, "sort": f.Sort}
+	if f.Seed != 0 {
+		more["seed"] = f.Seed
 	}
 	body, err := s.body(more)
 	if err != nil {
