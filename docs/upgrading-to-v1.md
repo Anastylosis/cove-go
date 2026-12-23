@@ -403,7 +403,11 @@ is not two times such as `03:00-05:00`, a fingerprint sync without a source, and
 - a bulk update that both sets and clears a field;
 - an empty, non-nil `KeeperSelection.GroupIDs`, which meant every group: leave it nil;
 - a random order for group items, a performer's groups and face reviews, and `Desc` without
-  a `Sort` for co-stars: Cove ignores them there.
+  a `Sort` for co-stars: Cove ignores them there;
+- a rating below 0 or above 100, wherever one is set: Cove saved 0 or 100;
+- a dynamic group with a source Cove does not have, or none, in `CreateGroup` and
+  `UpdateGroup` too: it stayed empty. A query needs `Kind: GroupDynamic` beside it, also to
+  change the query of a group that is dynamic already: Cove drops a static group's.
 
 ### Places in a group
 

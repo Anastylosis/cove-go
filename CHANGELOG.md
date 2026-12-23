@@ -4,7 +4,7 @@ What changed in each release of cove-go, newest first. Breaking changes
 come with before/after code in the upgrade notes where the repo has them;
 how this file is kept is in [CONTRIBUTING.md](CONTRIBUTING.md#cutting-a-release).
 
-## v1.0.0 (2026-12-22) — the API is frozen
+## v1.0.0 (2026-12-23) — the API is frozen
 
 Coverage: 592 of the 611 operations in Cove 1.9.0's OpenAPI document; the other
 19 are duplicates of these, or retired. From here on nothing breaks a caller
@@ -35,8 +35,14 @@ Breaking since v0.7.0, with before and after in docs/upgrading-to-v1.md:
 - PluginConfig and UIPreferences give numbers as json.Number.
 - FindSpans without a Sort gives the spans by when their video was created, not
   updated, oldest first, so that paging survives an edit.
+- A rating outside 0 to 100 is refused, where Cove saved the nearest end, and so is
+  creating or updating a group with a query source Cove does not have, or with a
+  query but without Kind GroupDynamic.
 
 Fixed:
+- ScrapeVideoURL missed fields a scraper gave under another name Cove takes, such as
+  Synopsis, ReleaseDate or PerformerNames, and those given as a number. Performers or
+  tags in one string are split at the commas, as Cove does.
 - A path of white space that is not plain spaces, such as a lone non-breaking one,
   passed for StartClean, StartScan and StartGenerate, and Cove took it for the
   whole library.

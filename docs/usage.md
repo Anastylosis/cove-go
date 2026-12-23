@@ -747,7 +747,9 @@ if errors.Is(err, cove.ErrNotFound) { /* no scraper for it, or it read nothing *
 
 Cove picks the first of its video scrapers (Stash-format YAML ones in its
 scraper folder included) whose URL patterns match, and fetches the page
-itself.
+itself. A field is read under every name Cove takes for it (`Synopsis` or
+`Description` for `Details`, `PerformerNames` for `Performers`); performers or
+tags given as one string are split at the commas, as Cove does.
 
 
 ### Scrape attempts
@@ -1355,7 +1357,8 @@ or from a segment span.
 `SetGroupQuery` makes a group dynamic, with a source from
 `DynamicGroupSources`, and **the snapshot drops the items it had before**; `SnapshotGroup` turns it back into a static group
 holding what the query finds now. Cove refuses item changes in a dynamic group
-(400).
+(400). `CreateGroup` and `UpdateGroup` take a query too, with `Kind: GroupDynamic`
+beside it; a source Cove does not have is refused everywhere.
 
 ## Custom fields, tag groups and tag applications
 

@@ -150,7 +150,7 @@ re-checks them.
 - Ratings, favorites, plays, likes and history are per user (the user behind
   the token or session), kept apart from the entity: `GET /api/videos/{id}`
   has no rating, and an update's `rating` goes to the engagement service.
-  Ratings clamp to 0..100 and have aspects (`overall` by default). The
+  Ratings clamp to 0..100 (the client refuses others) and have aspects (`overall` by default). The
   `/api/videos/{id}/rating` routes are the same as the generic
   `/api/engagement/video/{id}/rating`.
 - `DELETE /api/videos/{id}/play` takes back the latest play and clears
