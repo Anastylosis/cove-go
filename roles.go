@@ -308,27 +308,37 @@ func (c *Client) RevokeShareLink(ctx context.Context, id string) error {
 	return c.do(ctx, http.MethodDelete, "/api/share-links/"+url.PathEscape(id), nil, nil)
 }
 
+// AuditOutcome is how something in the audit log ended.
+type AuditOutcome string
+
+// Audit outcomes.
+const (
+	AuditSuccess AuditOutcome = "success"
+	AuditFail    AuditOutcome = "fail"
+	AuditDeny    AuditOutcome = "deny"
+)
+
 // AuditEvent is something done on the server, as its audit log keeps it.
 type AuditEvent struct {
-	ID            int64     `json:"id"`
-	At            time.Time `json:"occurredAt"`
-	ActorID       *int      `json:"actorUserId"`
-	ActorUsername *string   `json:"actorUsername"`
-	ActorKind     string    `json:"actorKind"` // user, api_token, …
-	IP            *string   `json:"ip"`
-	UserAgent     *string   `json:"userAgent"`
-	Action        string    `json:"action"` // such as "video.delete"
-	TargetKind    *string   `json:"targetKind"`
-	TargetID      *string   `json:"targetId"`
-	Outcome       string    `json:"outcome"` // success, fail or deny
-	Detail        *string   `json:"detail"`  // JSON
+	ID            int64        `json:"id"`
+	At            time.Time    `json:"occurredAt"`
+	ActorID       *int         `json:"actorUserId"`
+	ActorUsername *string      `json:"actorUsername"`
+	ActorKind     string       `json:"actorKind"` // user, api_token, …
+	IP            *string      `json:"ip"`
+	UserAgent     *string      `json:"userAgent"`
+	Action        string       `json:"action"` // such as "video.delete"
+	TargetKind    *string      `json:"targetKind"`
+	TargetID      *string      `json:"targetId"`
+	Outcome       AuditOutcome `json:"outcome"`
+	Detail        *string      `json:"detail"` // JSON
 }
 
 // AuditFilter narrows [Client.AuditEvents]. The zero value matches all.
 type AuditFilter struct {
 	ActionPrefix string // such as "user." for everything done to users
 	ActorID      int
-	Outcome      string // success, fail or deny
+	Outcome      AuditOutcome
 }
 
 // AuditEvents returns one page (at most 200) of the audit log, newest first, and the total.
@@ -344,7 +354,7 @@ func (c *Client) AuditEvents(ctx context.Context, f AuditFilter, o ListOptions) 
 		v.Set("actor", strconv.Itoa(f.ActorID))
 	}
 	if f.Outcome != "" {
-		v.Set("outcome", f.Outcome)
+		v.Set("outcome", string(f.Outcome))
 	}
 	var p page[AuditEvent]
 	if err := c.do(ctx, http.MethodGet, withQuery("/api/audit", v), nil, &p); err != nil {

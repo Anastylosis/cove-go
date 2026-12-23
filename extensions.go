@@ -439,11 +439,21 @@ type RegistryUpdate struct {
 	LatestVersion  string `json:"latestVersion"`
 }
 
+// RegistryType is a kind of extension to search the registry for.
+type RegistryType string
+
+// Registry types.
+const (
+	RegistryScraper    RegistryType = "scraper"
+	RegistryDownloader RegistryType = "downloader"
+	RegistryOther      RegistryType = "extension"
+)
+
 // RegistrySearch picks extensions in the registry; the zero value, all.
 // Cove leaves out what it cannot read from the registry at the moment.
 type RegistrySearch struct {
 	Category string
-	Type     string // "scraper", "downloader" or "extension"
+	Type     RegistryType
 }
 
 // SearchRegistry returns one page (at most 100) of the extensions in Cove's
@@ -451,7 +461,7 @@ type RegistrySearch struct {
 // own order unless o.Sort is "updated" or "name"; there is no Desc.
 func (c *Client) SearchRegistry(ctx context.Context, s RegistrySearch, o ListOptions) ([]RegistryExtension, int, error) {
 	// Cove ignores a type or an order it does not know.
-	if !slices.Contains([]string{"", "scraper", "downloader", "extension"}, s.Type) {
+	if !slices.Contains([]RegistryType{"", RegistryScraper, RegistryDownloader, RegistryOther}, s.Type) {
 		return nil, 0, fmt.Errorf("cove: unknown registry type %q", s.Type)
 	}
 	if !slices.Contains([]string{"", "updated", "name"}, o.Sort) {
@@ -461,7 +471,7 @@ func (c *Client) SearchRegistry(ctx context.Context, s RegistrySearch, o ListOpt
 	if err != nil {
 		return nil, 0, err
 	}
-	setValues(v, map[string]string{"category": s.Category, "type": s.Type})
+	setValues(v, map[string]string{"category": s.Category, "type": string(s.Type)})
 	v["pageSize"] = v["perPage"]
 	v.Del("perPage")
 	var out struct {

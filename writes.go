@@ -46,11 +46,32 @@ type VideoUpdate struct {
 	CustomFields map[string]any `json:"customFields,omitzero"`
 }
 
+// VRProjection is how a VR video is wrapped around the viewer.
+type VRProjection string
+
+// VR projections.
+const (
+	VREquirectangular VRProjection = "equirectangular"
+	VRFisheye         VRProjection = "fisheye"
+	VRMKX200          VRProjection = "mkx200"
+	VRFlat            VRProjection = "flat"
+)
+
+// VRStereoMode is where each eye's picture is.
+type VRStereoMode string
+
+// VR stereo modes.
+const (
+	VRMono       VRStereoMode = "mono"
+	VRSideBySide VRStereoMode = "sideBySide"
+	VRTopBottom  VRStereoMode = "topBottom"
+)
+
 // VideoVR is an explicit VR layout.
 type VideoVR struct {
-	Projection  string `json:"projection"` // equirectangular, fisheye, mkx200, flat
-	FieldOfView int    `json:"fieldOfView"`
-	StereoMode  string `json:"stereoMode"` // mono, sideBySide, topBottom
+	Projection  VRProjection `json:"projection"`
+	FieldOfView int          `json:"fieldOfView"`
+	StereoMode  VRStereoMode `json:"stereoMode"`
 	// Inferred, when read, says Cove guessed the layout; it is not sent.
 	Inferred bool `json:"inferred,omitempty"`
 }

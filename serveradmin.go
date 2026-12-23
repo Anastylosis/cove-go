@@ -486,23 +486,44 @@ func (c *Client) StashImportResult(ctx context.Context, jobID string) (*StashLib
 	return itemCall[StashLibrary](ctx, c, http.MethodGet, "/api/stash-migration/import/"+url.PathEscape(jobID), nil)
 }
 
+// UpdateChannel is which Cove releases a server follows.
+type UpdateChannel string
+
+// Update channels; [UpdateChannelAuto] is that of the running build.
+const (
+	UpdateChannelAuto       UpdateChannel = "auto"
+	UpdateChannelStable     UpdateChannel = "stable"
+	UpdateChannelPrerelease UpdateChannel = "prerelease"
+	UpdateChannelNightly    UpdateChannel = "nightly"
+)
+
+// AutoUpdate is which updates Cove installs by itself.
+type AutoUpdate string
+
+// Automatic updates.
+const (
+	AutoUpdateOff  AutoUpdate = "off"
+	AutoUpdateSafe AutoUpdate = "safe"
+	AutoUpdateAll  AutoUpdate = "all"
+)
+
 // UpdateSettings are how Cove looks for its own updates.
 type UpdateSettings struct {
-	CheckEnabled       bool   `json:"checkEnabled"`
-	Channel            string `json:"channel"`            // auto, stable, prerelease or nightly
-	CheckIntervalHours int    `json:"checkIntervalHours"` // 1 to 168
-	ShowBanner         bool   `json:"showBanner"`
-	AutoUpdate         string `json:"autoUpdate"`       // off, safe or all
-	AutoUpdateWindow   string `json:"autoUpdateWindow"` // "03:00-05:00"
+	CheckEnabled       bool          `json:"checkEnabled"`
+	Channel            UpdateChannel `json:"channel"`
+	CheckIntervalHours int           `json:"checkIntervalHours"` // 1 to 168
+	ShowBanner         bool          `json:"showBanner"`
+	AutoUpdate         AutoUpdate    `json:"autoUpdate"`
+	AutoUpdateWindow   string        `json:"autoUpdateWindow"` // "03:00-05:00"
 }
 
 // UpdateStatus is where Cove stands with its own updates.
 type UpdateStatus struct {
-	CurrentVersion   string `json:"currentVersion"`
-	Channel          string `json:"channel"`
-	EffectiveChannel string `json:"effectiveChannel"`
-	InstallKind      string `json:"installKind"` // "docker", …
-	LaunchMode       string `json:"launchMode"`
+	CurrentVersion   string        `json:"currentVersion"`
+	Channel          UpdateChannel `json:"channel"`
+	EffectiveChannel UpdateChannel `json:"effectiveChannel"`
+	InstallKind      string        `json:"installKind"` // "docker", …
+	LaunchMode       string        `json:"launchMode"`
 	// CanApply says Cove can update itself; a container cannot.
 	CanApply          bool       `json:"canApply"`
 	CannotApplyReason *string    `json:"cannotApplyReason"`
@@ -554,8 +575,8 @@ func (c *Client) CheckForUpdate(ctx context.Context) (*UpdateStatus, error) {
 // [UpdateStatus.Settings]. A value Cove would replace with its default without
 // a word is refused.
 func (c *Client) SaveUpdateSettings(ctx context.Context, s UpdateSettings) (*UpdateStatus, error) {
-	if !slices.Contains([]string{"auto", "stable", "prerelease", "nightly"}, s.Channel) ||
-		!slices.Contains([]string{"off", "safe", "all"}, s.AutoUpdate) ||
+	if !slices.Contains([]UpdateChannel{UpdateChannelAuto, UpdateChannelStable, UpdateChannelPrerelease, UpdateChannelNightly}, s.Channel) ||
+		!slices.Contains([]AutoUpdate{AutoUpdateOff, AutoUpdateSafe, AutoUpdateAll}, s.AutoUpdate) ||
 		s.CheckIntervalHours < 1 || s.CheckIntervalHours > 168 || s.AutoUpdateWindow == "" {
 		return nil, fmt.Errorf("cove: update settings %+v: a channel, interval, mode or window Cove does not take", s)
 	}

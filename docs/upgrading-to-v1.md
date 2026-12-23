@@ -350,10 +350,11 @@ r.PositionSec = nil
 
 A report that said nothing used to send the user back to the start.
 
-### `Gender` and `Circumcised` have types
+### More fixed values have types
 
-`Performer`, `PerformerCreate`, `PerformerUpdate` and `PerformerBulkUpdate` use them.
-Constants and literals still compile; a `string` needs `cove.Gender(s)`. Scraped and
+`Gender` and `Circumcised` of a performer, `VRProjection`, `VRStereoMode`,
+`AuditOutcome`, `RegistryType`, `UpdateChannel` and `AutoUpdate`, with constants.
+Literals still compile; a `string` needs converting, such as `cove.Gender(s)`. Scraped and
 metadata-server performers keep plain strings, which can be anything.
 
 ### Named types for fixed values
