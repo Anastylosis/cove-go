@@ -4,14 +4,17 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
+	"io/fs"
 	"mime"
 	"mime/multipart"
 	"net/http"
 	"net/url"
 	"os"
+	"path/filepath"
 	"regexp"
 	"sort"
 	"strconv"
@@ -61,6 +64,10 @@ var (
 )
 
 func TestMain(m *testing.M) {
+	if _, err := os.Stat(filepath.Dir(targetSpec)); errors.Is(err, fs.ErrNotExist) {
+		fmt.Println("the tests need Cove's OpenAPI document, which is in the repository and not in the module: skipped")
+		os.Exit(0)
+	}
 	if err := loadSpec(targetSpec, usedList); err != nil {
 		fmt.Fprintln(os.Stderr, "loading OpenAPI document:", err)
 		os.Exit(2)

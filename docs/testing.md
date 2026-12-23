@@ -61,9 +61,8 @@ Notes:
   its own `http.Client` with a custom `Transport` bypasses the check.
 - The cache nonce `_cg` (see [cove-api.md](cove-api.md)) is the one query
   parameter allowed without being in the document.
-- The check covers the request, not the response: Cove documents almost no
-  response bodies. Decoding is pinned by the stub bodies and, on a real
-  server, by the integration suite.
+- The check covers the request; what the client reads is checked by name, below,
+  and on a real server by the integration suite.
 - The integration suite runs with the same check, so every request a live
   test sends is validated too.
 
@@ -83,7 +82,8 @@ Cove release fails the test until the Go type gains it.
 reads with Cove's response schema, both ways: a misspelt name is one Cove does not
 send, and a property the type leaves out has to be listed there. Responses Cove
 does not document (accounts, roles, engagement) are pinned by stubs and the live
-suites.
+suites. `TestEveryAnswerIsChecked` walks the answers of every operation the client uses:
+one that is neither compared nor listed with a reason fails.
 
 ## The coverage sentence
 

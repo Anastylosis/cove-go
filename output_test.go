@@ -1,6 +1,7 @@
 package cove
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -26,10 +27,17 @@ func readKeys(t reflect.Type, out map[string]bool) {
 	}
 }
 
-// What the Go types read is what Cove's document says it sends: a misspelt
-// tag is unknown to Cove, and a property nobody reads is listed here.
-func TestOutputTypesMatchTheSpec(t *testing.T) {
-	schemas := specDoc["components"].(map[string]any)["schemas"].(map[string]any)
+// outputType is a Go type and the schema of what it is read from: unread are
+// the properties nobody reads, extra the names only another schema has.
+type outputType struct {
+	schema string
+	typ    any
+	unread []string
+	extra  []string
+}
+
+func outputTypes() []outputType {
+	schemas := specSchemas()
 	contextTags := []string{"contextTagApplications"} // TagApplications
 	tagKeys := []string{}                             // Tag reads three schemas: what one lacks another has
 	for _, k := range []string{"TagDto", "TagDetailDto", "TagListDto"} {
@@ -37,13 +45,7 @@ func TestOutputTypesMatchTheSpec(t *testing.T) {
 			tagKeys = append(tagKeys, p)
 		}
 	}
-	// Where a type reads several schemas, extra names what only others have.
-	for _, c := range []struct {
-		schema string
-		typ    any
-		unread []string
-		extra  []string
-	}{
+	return []outputType{
 		{"VideoDto", Video{}, contextTags, nil},
 		{"VideoFileDto", VideoFile{}, nil, nil},
 		{"FieldProvenanceDto", FieldProvenance{}, nil, nil},
@@ -198,7 +200,174 @@ func TestOutputTypesMatchTheSpec(t *testing.T) {
 		{"UpdatesConfigDto", UpdateSettings{}, nil, nil},
 		{"UpdateActionResultDto", UpdateAction{}, nil, nil},
 		{"VideoListEntryDto", VideoListEntry{}, nil, nil},
-	} {
+		{"VideoRemoteIdDto", RemoteID{}, nil, nil},
+		{"TagRemoteIdDto", RemoteID{}, nil, nil},
+		{"PerformerRemoteIdDto", RemoteID{}, nil, nil},
+		{"StudioRemoteIdDto", RemoteID{}, nil, nil},
+		{"TagGraphResponseDto", TagGraph{}, nil, nil},
+		{"TagGraphNodeDto", TagGraphNode{}, nil, nil},
+		{"TagGraphLinkDto", TagGraphLink{}, nil, nil},
+		{"TagSegmentWallDto", TagSegment{}, nil, nil},
+		{"PerformerCountryOptionDto", PerformerCountry{}, nil, nil},
+		{"PerformerPairingsDto", PerformerPairings{}, nil, nil},
+		{"PerformerPairingVideoDto", PairingVideo{}, nil, nil},
+		{"PerformerPairingCoStarDto", PairingCoStar{}, nil, nil},
+		{"ScrapedPerformerDto", ScrapedPerformer{}, nil, nil},
+		{"EngagementInteractionDto", Interaction{}, nil, nil},
+		{"VideoAggregate", Totals{}, nil, nil},
+		{"ImageAggregate", Totals{}, nil, []string{"duration"}},
+		{"GalleryAggregate", Totals{}, nil, []string{"duration"}},
+		{"AudioAggregate", Totals{}, nil, nil},
+		{"TextAggregate", Totals{}, nil, []string{"duration"}},
+		{"SegmentAggregate", Totals{}, nil, []string{"fileSize"}},
+		{"VideoCoverImageDto", CoverImage{}, nil, nil},
+		{"DuplicateSearchListItem", DuplicateSearchSummary{}, nil, nil},
+		{"DuplicateSearchStarted", DuplicateSearchStarted{}, nil, nil},
+		{"DuplicateSearchSummary", DuplicateSearch{}, nil, nil},
+		{"DuplicateKeeperRule", KeeperRule{}, nil, nil},
+		{"CustomFieldJsonPathDefinitionDto", CustomFieldJSONPath{}, nil, nil},
+		{"JobHistoryInfo", Job{}, nil, nil},
+		{"JobReplayRequest", JobRequest{}, nil, nil},
+		{"ConfigBackupResultDto", BackupInfo{}, nil, nil},
+		{"BackupResultDto", BackupInfo{}, nil, nil},
+		{"GenerateEstimateDto", GenerateEstimate{}, nil, nil},
+		{"GenerateWorkCountDto", WorkCount{}, nil, nil},
+		{"GenerateSegmentKindCountDto", SegmentCoverCount{}, nil, nil},
+		{"LogEntry", LogEntry{}, nil, nil},
+		{"GlobalSearchResponseDto", SearchResults{}, nil, nil},
+		{"GlobalSearchGroupDto", SearchGroup{}, nil, nil},
+		{"GlobalSearchItemDto", SearchItem{}, nil, nil},
+		{"MetadataServerValidationResultDto", MetadataServerCheck{}, nil, nil},
+		{"MetadataServerDto", MetadataServer{}, []string{"apiKey", "maxRequestsPerMinute"}, nil},
+		{"ScraperSummaryDto", Scraper{}, nil, nil},
+		{"LibraryFolderDto", LibraryFolder{}, nil, nil},
+		{"DirectoryEntryDto", DirEntry{}, nil, nil},
+		{"VideoMergeAssessmentDto", MergeAssessment{}, nil, nil},
+		{"MetadataServerFingerprintDto", MetadataFingerprint{}, nil, nil},
+		{"MetadataServerEntityCandidateDto", MetadataServerCandidate{}, nil, nil},
+		{"MatchSignalDto", MatchSignal{}, nil, nil},
+		{"MatchServerRecordDto", MatchServerRecord{}, nil, nil},
+		{"MatchSourceErrorDto", MatchSourceError{}, nil, nil},
+		{"VideoMatchResultDto", MatchResult{}, []string{"videoId"}, nil},
+		{"EntityMatchResultDto", MatchResult{}, []string{"entityId", "entityType"}, nil},
+		{"VideoMatchResultCandidateDto", MatchCandidate{}, nil, []string{"disambiguation", "name"}},
+		{"EntityMatchResultCandidateDto", MatchCandidate{}, nil, []string{"date", "studioName", "title"}},
+		{"EntityResearchQueuedDto", ResearchRun{}, nil, nil},
+		{"VideoCutPreview", CutPreview{}, nil, nil},
+		{"TimeRangeDto", TimeRange{}, nil, nil},
+		{"VideoCutItemPreview", CutItem{}, nil, nil},
+		{"VideoConversionJobStart", ConversionStart{}, nil, nil},
+		{"VideoConversionEncoderInfo", Encoder{}, nil, nil},
+		{"ResolveScrapeRelationsResultDto", ScrapeRelations{}, nil, nil},
+		{"ScrapeRelationMatchDto", ScrapeRelation{}, nil, nil},
+		{"FileHealthCatalog", FileHealthCatalog{}, nil, nil},
+		{"BookmarkDto", Bookmark{}, nil, []string{"saved"}},
+		{"ExtensionLoginMethod", LoginMethod{}, []string{"showOnLoginPage"}, nil},
+		{"TagLookupDto", struct {
+			ID   int    `json:"id"`
+			Name string `json:"name"`
+		}{}, []string{"description", "color", "tagGroupId", "tagGroupName", "tagGroupColor", "tagGroupSortOrder", "sortName", "favorite", "hasImage"}, nil},
+		{"VideoResearchPreviewDto", ResearchPreview[MetadataServerVideo]{}, nil, nil},
+		{"EntityResearchPreviewDtoOfMetadataServerTagMatchDto", ResearchPreview[MetadataServerTag]{}, nil, nil},
+		{"EntityResearchPreviewDtoOfMetadataServerPerformerMatchDto", ResearchPreview[MetadataServerPerformer]{}, nil, nil},
+		{"EntityResearchPreviewDtoOfMetadataServerStudioMatchDto", ResearchPreview[MetadataServerStudio]{}, nil, nil},
+	}
+}
+
+func specSchemas() map[string]any {
+	return specDoc["components"].(map[string]any)["schemas"].(map[string]any)
+}
+
+// notTyped are the answers no Go type of its own reads, by a prefix of the
+// schema's name, and why.
+var notTyped = map[string]string{
+	"PaginatedResponseOf":    "a page",
+	"DuplicateGroupPage":     "a page",
+	"FileHealthIssuePage":    "a page",
+	"FileHealthStatusCounts": "part of a page",
+	"CoveConfigDto":          "Config is Cove's own JSON",
+	"FileHealthDiagnostics":  "the report is Cove's own JSON",
+	"FileHealthContainer":    "the report is Cove's own JSON",
+	"FileHealthFfprobe":      "the report is Cove's own JSON",
+	"TagProvenanceDto":       "TagApplications has it",
+	"UI":                     "ExtensionUI keeps the contributions as JSON",
+	"ExtensionAction":        "ExtensionUI keeps the contributions as JSON",
+	// Read by an unexported struct in the call, with the stub's answer for a test.
+	"PerformerScrapePreviewDto":      "one property is read",
+	"EntityRatingsDto":               "one property is read",
+	"VideoIdsDto":                    "one property is read",
+	"ImageIdsDto":                    "one property is read",
+	"GroupPlaybackManifestDto":       "one property is read",
+	"ResolvedSpanListDto":            "one property is read",
+	"FileHealthSettingsView":         "one property is read",
+	"RecomputeDerivedCountsResult":   "one property is read",
+	"AiDataPurgeResultDto":           "one property is read",
+	"FaceMoveAppearancesResultDto":   "one property is read",
+	"DownloaderPreflightResponseDto": "both properties are results of the call",
+}
+
+// Every answer of an operation the client uses is in outputTypes or notTyped.
+func TestEveryAnswerIsChecked(t *testing.T) {
+	schemas := specSchemas()
+	known := map[string]bool{}
+	for _, c := range outputTypes() {
+		known[c.schema] = true
+	}
+	used := map[string]bool{}
+	var walk func(any)
+	walk = func(v any) {
+		switch v := v.(type) {
+		case map[string]any:
+			if ref, _ := v["$ref"].(string); ref != "" {
+				name := ref[strings.LastIndex(ref, "/")+1:]
+				why := slices.ContainsFunc(slices.Collect(maps.Keys(notTyped)), func(p string) bool { return strings.HasPrefix(name, p) })
+				if used[name] {
+					return
+				}
+				used[name] = true
+				s, _ := schemas[name].(map[string]any)
+				if s["properties"] != nil && !known[name] && !why {
+					t.Errorf("%s is in an answer and in neither list", name)
+				}
+				if name != "CoveConfigDto" {
+					walk(s)
+				}
+			}
+			for _, x := range v {
+				walk(x)
+			}
+		case []any:
+			for _, x := range v {
+				walk(x)
+			}
+		}
+	}
+	paths := specDoc["paths"].(map[string]any)
+	for op := range specUsed {
+		method, path, _ := strings.Cut(op, " ")
+		o, _ := paths[path].(map[string]any)[strings.ToLower(method)].(map[string]any)
+		responses, _ := o["responses"].(map[string]any)
+		for code, r := range responses {
+			if strings.HasPrefix(code, "2") {
+				walk(r)
+			}
+		}
+	}
+	if len(used) < 200 {
+		t.Errorf("only %d answers found", len(used))
+	}
+	for p := range notTyped {
+		if !slices.ContainsFunc(slices.Collect(maps.Keys(used)), func(n string) bool { return strings.HasPrefix(n, p) }) {
+			t.Errorf("notTyped: no answer is called %s…", p)
+		}
+	}
+}
+
+// What the Go types read is what Cove's document says it sends: a misspelt
+// tag is unknown to Cove, and a property nobody reads is listed here.
+func TestOutputTypesMatchTheSpec(t *testing.T) {
+	schemas := specSchemas()
+	for _, c := range outputTypes() {
 		s, ok := schemas[c.schema].(map[string]any)
 		if !ok {
 			t.Errorf("%s is not in the document", c.schema)

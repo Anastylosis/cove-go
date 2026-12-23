@@ -69,14 +69,14 @@ text, and the release workflow refuses a tag that has no section there.
    and say what changed for someone using the library: new, fixed, changed,
    and breaking (with the upgrade notes, where the repo has them). Leave out
    what only touches tests, CI or docs. Commit it: `changelog for vX.Y.Z`.
-3. Tag with that section as the message, signed, and push the tag:
+3. Push `master` and wait for its CI. Then tag with that section as the message, signed, and push the tag:
 
    ```sh
    v=vX.Y.Z
-   grep -qF "## $v " CHANGELOG.md || echo "no section for $v: stop here"
-   { echo "$v"; echo; awk -v h="## $v " 'index($0, h) == 1 {f = 1; next} /^## v/ {f = 0} f' CHANGELOG.md; } |
-       git tag -s "$v" --cleanup=whitespace -F -
-   git push origin "$v"
+   if grep -qF "## $v " CHANGELOG.md; then
+       { echo "$v"; echo; awk -v h="## $v " 'index($0, h) == 1 {f = 1; next} /^## v/ {f = 0} f' CHANGELOG.md; } |
+           git tag -s "$v" --cleanup=whitespace -F - && git push origin "$v"
+   else echo "no section for $v"; fi
    ```
 
 ## Documentation
@@ -85,6 +85,8 @@ text, and the release workflow refuses a tag that has no section there.
 - [SECURITY.md](SECURITY.md): what the client guards, and reporting
 - [docs/cove-api.md](docs/cove-api.md): Cove's API where its spec is silent
 - [docs/usage.md](docs/usage.md): the API and how to use it
+- [docs/upgrading-to-v1.md](docs/upgrading-to-v1.md): every change that breaks a
+  caller on the way to v1
 - [docs/design.md](docs/design.md): why the client is shaped this way
 - [docs/testing.md](docs/testing.md): the request check against the OpenAPI
   document
