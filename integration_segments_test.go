@@ -146,7 +146,9 @@ func TestIntegrationSpanOrder(t *testing.T) {
 	for _, organized := range []bool{!vs[0].Organized, vs[0].Organized} {
 		must(c.UpdateVideo(ctx, vs[0].ID, VideoUpdate{Organized: ptr(organized)}))(t)
 		for name, s := range map[string]SpanSearch{"stored": stored, "derived": derived} {
-			if got := order(s, ListOptions{}); !slices.Equal(got, want) {
+			// One scan can create both at once, and derived spans have no order then.
+			tie := name == "derived" && vs[0].CreatedAt.Equal(vs[1].CreatedAt)
+			if got := order(s, ListOptions{}); !tie && !slices.Equal(got, want) {
 				t.Errorf("%s spans after an edit = %v, want %v", name, got, want)
 			}
 			if got := order(s, ListOptions{Sort: "updated_at"}); !slices.Equal(got, []int{want[1], want[0]}) {

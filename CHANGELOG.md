@@ -34,7 +34,7 @@ Breaking since v0.7.0, with before and after in docs/upgrading-to-v1.md:
   applying a scrape or an import have types.
 - PluginConfig and UIPreferences give numbers as json.Number.
 - FindSpans without a Sort gives the spans by when their video was created, not
-  updated, so that paging survives an edit.
+  updated, oldest first, so that paging survives an edit.
 
 Fixed:
 - A path of white space that is not plain spaces, such as a lone non-breaking one,
@@ -48,7 +48,8 @@ Fixed:
   Cove had stored for it.
 - ScrapeVideoURL gives ErrNotFound again when the scrapers read nothing.
 - A content rule without a scope value, an access override without an entity and an
-  update window Cove does not take are refused; Cove saved them to no effect.
+  update window Cove does not take are refused; Cove saved the first two to no
+  effect, so that a denying rule denied nothing, and put its own window in place.
 - A fingerprint sync without a source is refused; Cove sent the key to
   localhost:3000. So is a fix of more than 50,000 file health issues, and an
   order a list would ignore.

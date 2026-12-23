@@ -411,7 +411,7 @@ is not two times such as `03:00-05:00`, a fingerprint sync without a source, and
 where it was when that number was already its `OrderIndex`; passing an `OrderIndex` back can
 now move the item, because those can skip numbers.
 
-### `FindSpans` starts with the last created
+### `FindSpans` starts with the oldest video
 
 **Behaviour.** Without a `Sort` it orders by when the video was created, not updated.
 
