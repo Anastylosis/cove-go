@@ -4,11 +4,11 @@
 #   open http://localhost:5074   (create the admin account on first run)
 #
 # Pinned: Cove's API is unversioned, so each cove-go release is tested
-# against one Cove release. Bump deliberately.
+# against one Cove release. Bump deliberately. RIG_VERSION starts another one.
 name: cove-go
 services:
   cove:
-    image: ghcr.io/yourcove/cove:1.9.0
+    image: ghcr.io/yourcove/cove:${RIG_VERSION:-1.9.0}
     restart: unless-stopped
     ports:
       - "127.0.0.1:5074:5073"

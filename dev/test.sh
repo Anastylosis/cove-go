@@ -10,5 +10,7 @@ set -a
 . dev/credentials.env
 set +a
 
-go test -tags integration -count=1 "$@" ./...
-COVE_RIG=1 go test -tags integration_rw -count=1 "$@" ./...
+rc=0
+go test -tags integration -count=1 "$@" ./... || rc=1
+COVE_RIG=1 go test -tags integration_rw -count=1 "$@" ./... || rc=1
+exit $rc

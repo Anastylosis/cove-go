@@ -4,6 +4,7 @@ package cove
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -96,8 +97,8 @@ func TestIntegrationStatus(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if s.Version != TestedCoveVersion {
-		t.Errorf("server is Cove %s, package is tested against %s", s.Version, TestedCoveVersion)
+	if want := cmp.Or(os.Getenv("RIG_VERSION"), TestedCoveVersion); s.Version != want {
+		t.Errorf("server is Cove %s, want %s", s.Version, want)
 	}
 }
 

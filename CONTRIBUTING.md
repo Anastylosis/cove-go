@@ -34,6 +34,11 @@ the rig and what each test may touch are described in
 
 ## Bumping the tested Cove release
 
+`cove-release.yml` runs the live suites against a new Cove release every
+Monday and opens an issue with what failed and what changed. The same here:
+`RIG_VERSION=1.10.0 dev/reset.sh`, then `dev/test.sh` with it set too, and
+`dev/diff.sh`.
+
 1. Change the image tag in `dev/docker-compose.yml` (CI follows it), run
    `dev/reset.sh`.
 2. Save `http://localhost:5074/openapi/v1.json` as `openapi/v<new>.json`.

@@ -1,0 +1,29 @@
+name: Cove release check
+
+on:
+  schedule:
+    - cron: '23 5 * * 1'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Test this release and leave the issues alone (empty takes the newest)
+        required: false
+        type: string
+
+concurrency:
+  group: server-release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    uses: Anastylosis/.github/.github/workflows/server-release.yml@v1
+    permissions:
+      contents: read
+      issues: write
+    with:
+      server: Cove
+      server-repository: yourcove/cove
+      version: ${{ inputs.version }}
