@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -18,8 +19,8 @@ func TestGroupRequests(t *testing.T) {
 	if g.ID != 7 || *g.FrontImagePath != "/api/groups/7/image" {
 		t.Errorf("GetGroup = %+v", g)
 	}
-	_ = must(c.CreateGroup(ctx, GroupCreate{Name: "G", Date: "2026-03", TagIDs: []int{1}, Kind: GroupDynamic,
-		QuerySourceKey: "filter", AllowedHostTypes: []Kind{KindVideo}}))(t)
+	_ = must(c.CreateGroup(ctx, GroupCreate{Name: "G", Date: "2026-03", TagIDs: []int{1}, Kind: GroupStatic,
+		AllowedHostTypes: []Kind{KindVideo}}))(t)
 	_ = must(c.UpdateGroup(ctx, 7, GroupUpdate{Name: ptr("H"), Rating: ptr(80), URLs: []string{}, Kind: ptr(GroupStatic)}))(t)
 	_ = must(c.ClearGroupFields(ctx, 7, GroupFieldAliases, GroupFieldStudio))(t)
 	noErr(t, c.DeleteGroup(ctx, 7))
@@ -41,7 +42,7 @@ func TestGroupRequests(t *testing.T) {
 
 	for i, w := range []struct{ method, path, body string }{
 		{"GET", "/api/groups/7", ""},
-		{"POST", "/api/groups", `{"name":"G","date":"2026-03","tagIds":[1],"kind":"dynamic","querySourceKey":"filter","allowedHostTypes":["video"]}`},
+		{"POST", "/api/groups", `{"name":"G","date":"2026-03","tagIds":[1],"kind":"static","allowedHostTypes":["video"]}`},
 		{"PUT", "/api/groups/7", `{"name":"H","rating":80,"kind":"static","urls":[]}`},
 		{"PUT", "/api/groups/7", `{"clearFields":["aliases","studioId"]}`},
 		{"DELETE", "/api/groups/7", ""},
@@ -238,4 +239,44 @@ func TestSetGroupQueryChecksTheSource(t *testing.T) {
 		{"PUT", "/api/groups/7/query", `{"querySourceKey":"filter","queryJson":"{\"mode\":\"videos\"}","cacheTtlSec":60}`},
 		{"GET", "/api/groups/dynamic-sources", ""},
 	})
+}
+
+func TestDynamicGroupsCheckTheSource(t *testing.T) {
+	ctx := context.Background()
+	var sent []string
+	c := serve(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet {
+			_, _ = w.Write([]byte(`[{"key":"filter","displayName":"F"}]`))
+			return
+		}
+		b, _ := io.ReadAll(r.Body)
+		sent = append(sent, r.Method+" "+r.URL.Path+" "+string(b))
+		_, _ = w.Write([]byte(groupJSON))
+	})
+	_ = must(c.CreateGroup(ctx, GroupCreate{Name: "G", Kind: GroupDynamic, QuerySourceKey: "Filter"}))(t) // Cove ignores the case
+	_ = must(c.UpdateGroup(ctx, 7, GroupUpdate{Kind: ptr(GroupDynamic), QuerySourceKey: ptr("filter"), QueryJSON: ptr("{}")}))(t)
+	want := []string{
+		`POST /api/groups {"name":"G","kind":"dynamic","querySourceKey":"Filter"}`,
+		`PUT /api/groups/7 {"kind":"dynamic","querySourceKey":"filter","queryJson":"{}"}`,
+	}
+	if !slices.Equal(sent, want) {
+		t.Errorf("sent %q, want %q", sent, want)
+	}
+	for i, err := range []error{
+		second(c.CreateGroup(ctx, GroupCreate{Name: "G", Kind: GroupDynamic, QuerySourceKey: "filtr"})),
+		second(c.CreateGroup(ctx, GroupCreate{Name: "G", Kind: GroupDynamic})),
+		second(c.CreateGroup(ctx, GroupCreate{Name: "G", QuerySourceKey: "filter"})),
+		second(c.CreateGroup(ctx, GroupCreate{Name: "G", Kind: GroupStatic, QueryJSON: "{}"})),
+		second(c.UpdateGroup(ctx, 7, GroupUpdate{Kind: ptr(GroupDynamic), QuerySourceKey: ptr("filtr")})),
+		second(c.UpdateGroup(ctx, 7, GroupUpdate{Kind: ptr(GroupDynamic)})),
+		second(c.UpdateGroup(ctx, 7, GroupUpdate{QuerySourceKey: ptr("filter")})),
+		second(c.UpdateGroup(ctx, 7, GroupUpdate{Kind: ptr(GroupStatic), QueryJSON: ptr("{}")})),
+	} {
+		if err == nil {
+			t.Errorf("case %d accepted", i)
+		}
+	}
+	if len(sent) != len(want) {
+		t.Errorf("a refused group was sent: %q", sent[len(want):])
+	}
 }

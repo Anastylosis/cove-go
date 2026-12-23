@@ -86,7 +86,8 @@ type GroupCreate struct {
 	TagIDs       []int          `json:"tagIds,omitempty"`
 	CustomFields map[string]any `json:"customFields,omitempty"`
 	// Kind is static unless set; a dynamic group takes its items from
-	// QuerySourceKey (see [Client.DynamicGroupSources]) and QueryJSON.
+	// QuerySourceKey (see [Client.DynamicGroupSources]) and QueryJSON. An
+	// unknown source is refused, and so is a query without the kind.
 	Kind             GroupKind `json:"kind,omitempty"`
 	QuerySourceKey   string    `json:"querySourceKey,omitempty"`
 	QueryJSON        string    `json:"queryJson,omitempty"`
@@ -108,7 +109,8 @@ type GroupUpdate struct {
 	Description *string `json:"description,omitempty"`
 	// Rating is 0 to 100, the rating of the user behind the token or login.
 	Rating *int `json:"rating,omitempty"`
-	// Setting Kind to static drops the query.
+	// Setting Kind to static drops the query. GroupDynamic needs a QuerySourceKey
+	// Cove has, and a query needs GroupDynamic, also for a group that is one.
 	Kind             *GroupKind `json:"kind,omitempty"`
 	QuerySourceKey   *string    `json:"querySourceKey,omitempty"`
 	QueryJSON        *string    `json:"queryJson,omitempty"`
@@ -197,6 +199,13 @@ func (c *Client) CreateGroup(ctx context.Context, g GroupCreate) (*Group, error)
 	if strings.TrimSpace(g.Name) == "" {
 		return nil, errors.New("cove: a group needs a name")
 	}
+	if g.Kind == GroupDynamic {
+		if err := c.checkGroupSource(ctx, g.QuerySourceKey); err != nil {
+			return nil, err
+		}
+	} else if g.QuerySourceKey != "" || g.QueryJSON != "" {
+		return nil, errors.New("cove: a group with a query needs Kind GroupDynamic") // Cove would drop the query
+	}
 	return c.groupCall(ctx, http.MethodPost, "/api/groups", g)
 }
 
@@ -208,6 +217,17 @@ func (c *Client) UpdateGroup(ctx context.Context, id int, u GroupUpdate) (*Group
 	if err := refuseBlank("ClearGroupFields", map[string]*string{"name": u.Name, "aliases": u.Aliases,
 		"date": u.Date, "director": u.Director, "description": u.Description}); err != nil {
 		return nil, err
+	}
+	if u.Kind != nil && *u.Kind == GroupDynamic {
+		var key string
+		if u.QuerySourceKey != nil {
+			key = *u.QuerySourceKey
+		}
+		if err := c.checkGroupSource(ctx, key); err != nil {
+			return nil, err
+		}
+	} else if u.QuerySourceKey != nil || u.QueryJSON != nil {
+		return nil, errors.New("cove: a group with a query needs Kind GroupDynamic") // Cove would drop it for a static group
 	}
 	return c.groupCall(ctx, http.MethodPut, fmt.Sprintf("/api/groups/%d", id), u)
 }
@@ -330,17 +350,25 @@ type GroupQuery struct {
 // key not in [Client.DynamicGroupSources] is refused: Cove would take it and
 // find nothing.
 func (c *Client) SetGroupQuery(ctx context.Context, id int, q GroupQuery) error {
-	if strings.TrimSpace(q.SourceKey) == "" {
+	if err := c.checkGroupSource(ctx, q.SourceKey); err != nil {
+		return err
+	}
+	return c.do(ctx, http.MethodPut, fmt.Sprintf("/api/groups/%d/query", id), q, nil)
+}
+
+// checkGroupSource refuses a source key Cove does not have. Cove ignores its case.
+func (c *Client) checkGroupSource(ctx context.Context, key string) error {
+	if strings.TrimSpace(key) == "" {
 		return errors.New("cove: a group query needs a source key")
 	}
 	sources, err := c.DynamicGroupSources(ctx)
 	if err != nil {
 		return err
 	}
-	if !slices.ContainsFunc(sources, func(s DynamicGroupSource) bool { return s.Key == q.SourceKey }) {
-		return fmt.Errorf("cove: no dynamic group source %q", q.SourceKey)
+	if !slices.ContainsFunc(sources, func(s DynamicGroupSource) bool { return strings.EqualFold(s.Key, strings.TrimSpace(key)) }) {
+		return fmt.Errorf("cove: no dynamic group source %q", key)
 	}
-	return c.do(ctx, http.MethodPut, fmt.Sprintf("/api/groups/%d/query", id), q, nil)
+	return nil
 }
 
 // SnapshotGroup turns a dynamic group into a static one holding the items

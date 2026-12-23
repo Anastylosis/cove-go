@@ -141,6 +141,17 @@ func TestIntegrationGroups(t *testing.T) {
 	if len(srcs) == 0 {
 		t.Fatal("no dynamic group sources")
 	}
+	dyn := must(c.CreateGroup(ctx, GroupCreate{Name: name + " dyn", Kind: GroupDynamic, QuerySourceKey: srcs[0].Key}))(t)
+	t.Cleanup(func() { _ = c.DeleteGroup(context.Background(), dyn.ID) })
+	if dyn.Kind != GroupDynamic {
+		t.Errorf("created dynamic group = %+v", dyn)
+	}
+	if got := must(c.UpdateGroup(ctx, dyn.ID, GroupUpdate{Kind: ptr(GroupStatic)}))(t); got.Kind != GroupStatic {
+		t.Errorf("made static, kind = %s", got.Kind)
+	}
+	if got := must(c.UpdateGroup(ctx, dyn.ID, GroupUpdate{Kind: ptr(GroupDynamic), QuerySourceKey: &srcs[0].Key}))(t); got.Kind != GroupDynamic {
+		t.Errorf("made dynamic again, kind = %s", got.Kind)
+	}
 	noErr(t, c.SetGroupQuery(ctx, sub.ID, GroupQuery{SourceKey: srcs[0].Key}))
 	if got := must(c.GetGroup(ctx, sub.ID))(t); got.Kind != GroupDynamic {
 		t.Errorf("after a query kind = %s", got.Kind)
