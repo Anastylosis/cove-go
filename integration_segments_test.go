@@ -76,7 +76,7 @@ func TestIntegrationSegments(t *testing.T) {
 
 	itSpans(t, c, video, tag.ID, a.ID)
 
-	if n := must(c.RemoveSegmentTag(ctx, tag.ID, a.ID, b.ID))(t); n != 2 {
+	if n := must(c.RemoveTagFromSegments(ctx, tag.ID, []int{a.ID, b.ID}))(t); n != 2 {
 		t.Errorf("RemoveSegmentTag = %d", n)
 	}
 	if _, err := c.GetSegment(ctx, a.ID); !errors.Is(err, ErrNotFound) {

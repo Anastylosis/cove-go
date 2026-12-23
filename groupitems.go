@@ -156,10 +156,7 @@ func (c *Client) UpdateGroupItem(ctx context.Context, groupID, id int, u GroupIt
 	if err := refuseBlank("ClearGroupItemFields", map[string]*string{"title": u.Title, "notes": u.Notes}); err != nil {
 		return nil, err
 	}
-	return c.putGroupItem(ctx, groupID, id, func(p *groupItemPut) {
-		if u.Position != nil {
-			p.OrderIndex = *u.Position
-		}
+	return c.putGroupItem(ctx, groupID, id, u.Position, func(p *groupItemPut) {
 		if u.Kind != nil {
 			p.Kind = *u.Kind
 		}
@@ -183,7 +180,7 @@ func (c *Client) ClearGroupItemFields(ctx context.Context, groupID, id int, fiel
 	if _, err := clearBody("group item", []GroupItemField{GroupItemFieldTitle, GroupItemFieldNotes}, fields); err != nil {
 		return nil, err
 	}
-	return c.putGroupItem(ctx, groupID, id, func(p *groupItemPut) {
+	return c.putGroupItem(ctx, groupID, id, nil, func(p *groupItemPut) {
 		for _, f := range fields {
 			switch f {
 			case GroupItemFieldTitle:
@@ -195,7 +192,7 @@ func (c *Client) ClearGroupItemFields(ctx context.Context, groupID, id int, fiel
 	})
 }
 
-func (c *Client) putGroupItem(ctx context.Context, groupID, id int, edit func(*groupItemPut)) (*GroupItem, error) {
+func (c *Client) putGroupItem(ctx context.Context, groupID, id int, position *int, edit func(*groupItemPut)) (*GroupItem, error) {
 	items, err := c.GroupItems(ctx, groupID)
 	if err != nil {
 		return nil, err
@@ -209,14 +206,13 @@ func (c *Client) putGroupItem(ctx context.Context, groupID, id int, edit func(*g
 	if p == nil {
 		return nil, fmt.Errorf("cove: group %d item %d: %w", groupID, id, ErrNotFound)
 	}
-	stored := p.OrderIndex
 	edit(p)
-	if p.OrderIndex == stored {
-		// Cove reads the position as a rank among everything in the group, but
-		// the stored numbers can repeat or skip: send the item's rank.
-		if p.OrderIndex, err = c.groupItemRank(ctx, groupID, id, stored, items); err != nil {
-			return nil, err
-		}
+	// Cove reads the position as a rank among everything in the group, but the
+	// stored numbers can repeat or skip: for an item that stays, send its rank.
+	if position != nil {
+		p.OrderIndex = *position
+	} else if p.OrderIndex, err = c.groupItemRank(ctx, groupID, id, p.OrderIndex, items); err != nil {
+		return nil, err
 	}
 	var out GroupItem
 	if err := c.do(ctx, http.MethodPut, fmt.Sprintf("/api/groups/%d/items/%d", groupID, id), p, &out); err != nil {
@@ -260,7 +256,7 @@ func (c *Client) RemoveGroupHosts(ctx context.Context, groupID int, kind GroupIt
 
 // ReorderGroupItems puts the listed items in this order after the first start
 // of those not listed.
-func (c *Client) ReorderGroupItems(ctx context.Context, groupID, start int, ids ...int) error {
+func (c *Client) ReorderGroupItems(ctx context.Context, groupID int, ids []int, start int) error {
 	if len(ids) == 0 {
 		return errors.New("cove: reordering needs items")
 	}

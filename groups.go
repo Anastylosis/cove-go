@@ -232,7 +232,8 @@ func (c *Client) DeleteGroup(ctx context.Context, id int) error {
 	return c.do(ctx, http.MethodDelete, fmt.Sprintf("/api/groups/%d", id), nil, nil)
 }
 
-// DeleteGroups deletes groups in a background job and returns its id.
+// DeleteGroups deletes groups in a background job and returns its id. The job
+// skips a built-in group: see [Job.UnitsSkipped].
 func (c *Client) DeleteGroups(ctx context.Context, ids []int) (string, error) {
 	return c.bulkDelete(ctx, "groups", ids)
 }
@@ -288,7 +289,7 @@ func (c *Client) FindGroupByName(ctx context.Context, name string) (*Group, erro
 
 // ReorderGroups gives the groups consecutive sort orders from start, in
 // the order listed.
-func (c *Client) ReorderGroups(ctx context.Context, start int, ids ...int) error {
+func (c *Client) ReorderGroups(ctx context.Context, ids []int, start int) error {
 	if len(ids) == 0 {
 		return errors.New("cove: reordering needs groups")
 	}
@@ -387,8 +388,9 @@ func (c *Client) RemoveSubGroup(ctx context.Context, id, subID int) error {
 }
 
 // ReorderSubGroups puts the listed sub-groups in this order among the places
-// sub-groups hold; items stay where they are.
-func (c *Client) ReorderSubGroups(ctx context.Context, id int, subIDs ...int) error {
+// sub-groups hold; items stay where they are. Cove ignores an id that is not a
+// sub-group of this one.
+func (c *Client) ReorderSubGroups(ctx context.Context, id int, subIDs []int) error {
 	if len(subIDs) == 0 {
 		return errors.New("cove: reordering needs sub-groups")
 	}

@@ -145,8 +145,9 @@ func (c *Client) RecordInteraction(ctx context.Context, hostType Kind, hostID in
 }
 
 // Interactions returns the user's latest interactions, newest first, at most
-// limit (Cove's default, 100, when not positive); hostType and hostID narrow
-// them when set.
+// limit (Cove's default, 100, when not positive; it gives at most 500).
+// hostType and hostID narrow them to one entity; "search" and "collection" go
+// without an id.
 func (c *Client) Interactions(ctx context.Context, hostType Kind, hostID, limit int) ([]Interaction, error) {
 	v := url.Values{}
 	if hostType != "" {
@@ -177,7 +178,9 @@ func (c *Client) RecordPlay(ctx context.Context, videoID int) error {
 	return c.do(ctx, http.MethodPost, fmt.Sprintf("/api/videos/%d/play", videoID), nil, nil)
 }
 
-// RemovePlay takes back the user's latest play of the video.
+// RemovePlay takes back the user's latest play of the video, **and deletes the
+// latest watching session with it**, which may be from another play:
+// [Client.RecordPlay] makes none.
 func (c *Client) RemovePlay(ctx context.Context, videoID int) error {
 	return c.do(ctx, http.MethodDelete, fmt.Sprintf("/api/videos/%d/play", videoID), nil, nil)
 }

@@ -30,7 +30,7 @@ func TestSegmentRequests(t *testing.T) {
 	if tot := must(c.SegmentTotals(ctx, SegmentFilter{}))(t); tot.Count != 2 || tot.DurationSec != 3.5 {
 		t.Errorf("SegmentTotals = %+v", tot)
 	}
-	if n := must(c.RemoveSegmentTag(ctx, 4, 3, 2))(t); n != 2 {
+	if n := must(c.RemoveTagFromSegments(ctx, 4, []int{3, 2}))(t); n != 2 {
 		t.Errorf("RemoveSegmentTag = %d", n)
 	}
 	for i, w := range []struct{ method, path, body string }{
@@ -89,7 +89,7 @@ func TestSegmentUpdateKeepsTheRest(t *testing.T) {
 	for i, err := range []error{
 		func() error { _, err := c.UpdateSegment(ctx, 7, 3, SegmentUpdate{Kind: ptr("")}); return err }(),
 		func() error { _, err := c.ClearSegmentFields(ctx, 7, 3, "startSec"); return err }(),
-		func() error { _, err := c.RemoveSegmentTag(ctx, 4); return err }(),
+		func() error { _, err := c.RemoveTagFromSegments(ctx, 4, nil); return err }(),
 	} {
 		if err == nil {
 			t.Errorf("refusal %d accepted", i)

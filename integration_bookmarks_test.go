@@ -63,6 +63,11 @@ func TestIntegrationPlayback(t *testing.T) {
 	if len(h.Sessions) != 1 || h.Sessions[0].TotalWatchedSec != 10 || !h.Sessions[0].Completed || h.Sessions[0].State != string(PlaybackEnded) {
 		t.Errorf("sessions = %+v, want one of 10 seconds", h.Sessions)
 	}
+	noErr(t, c.RecordPlay(ctx, video))
+	noErr(t, c.RemovePlay(ctx, video)) // takes the session with it, though the play had none
+	if h := must(c.History(ctx, KindVideo, video))(t); len(h.Sessions) != 0 {
+		t.Errorf("sessions after RemovePlay = %+v", h.Sessions)
+	}
 	if err := c.RecordPlayback(ctx, PlaybackReport{HostType: KindVideo, HostID: 1 << 30, State: PlaybackActive}); !errors.Is(err, ErrNotFound) {
 		t.Errorf("a missing video = %v, want ErrNotFound", err)
 	}

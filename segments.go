@@ -266,10 +266,10 @@ func (c *Client) SegmentTotals(ctx context.Context, f SegmentFilter) (*Totals, e
 	return c.totals(ctx, KindSegment, f.object())
 }
 
-// RemoveSegmentTag takes the tag off the listed segments that carry it and
+// RemoveTagFromSegments takes the tag off the listed segments that carry it and
 // returns how many did. A segment of kind "tag" is deleted: without its tag
 // it marks nothing.
-func (c *Client) RemoveSegmentTag(ctx context.Context, tagID int, segmentIDs ...int) (int, error) {
+func (c *Client) RemoveTagFromSegments(ctx context.Context, tagID int, segmentIDs []int) (int, error) {
 	if len(segmentIDs) == 0 {
 		return 0, errors.New("cove: removing a tag needs segments")
 	}

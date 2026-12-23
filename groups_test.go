@@ -32,12 +32,12 @@ func TestGroupRequests(t *testing.T) {
 	if err != nil || total != 1 || len(gs) != 1 {
 		t.Errorf("FindGroups = %v, %d, %v", gs, total, err)
 	}
-	noErr(t, c.ReorderGroups(ctx, 3, 8, 7))
+	noErr(t, c.ReorderGroups(ctx, []int{8, 7}, 3))
 	noErr(t, c.SnapshotGroup(ctx, 7))
 	noErr(t, c.AddSubGroup(ctx, 7, 8, SubGroupOptions{Position: ptr(0), Description: "first"}))
 	noErr(t, c.AddSubGroup(ctx, 7, 9, SubGroupOptions{}))
 	noErr(t, c.RemoveSubGroup(ctx, 7, 8))
-	noErr(t, c.ReorderSubGroups(ctx, 7, 9, 8))
+	noErr(t, c.ReorderSubGroups(ctx, 7, []int{9, 8}))
 
 	for i, w := range []struct{ method, path, body string }{
 		{"GET", "/api/groups/7", ""},
@@ -69,9 +69,9 @@ func TestGroupRequests(t *testing.T) {
 		second(c.FindAllGroups(ctx, GroupFilter{Kind: "Static"})),
 		func() error { _, err := c.DeleteGroups(ctx, nil); return err }(),
 		func() error { _, err := c.FindGroupByName(ctx, ""); return err }(),
-		c.ReorderGroups(ctx, 0),
+		c.ReorderGroups(ctx, nil, 0),
 		c.SetGroupQuery(ctx, 7, GroupQuery{}),
-		c.ReorderSubGroups(ctx, 7),
+		c.ReorderSubGroups(ctx, 7, nil),
 	} {
 		if err == nil {
 			t.Error("refusal accepted")
@@ -141,7 +141,7 @@ func TestGroupItemRequests(t *testing.T) {
 	if n := must(w.RemoveGroupHosts(ctx, 7, GroupItemImage, 5, 6))(t); n != 2 {
 		t.Errorf("RemoveGroupHosts = %d", n)
 	}
-	noErr(t, w.ReorderGroupItems(ctx, 7, 0, 3, 2))
+	noErr(t, w.ReorderGroupItems(ctx, 7, []int{3, 2}, 0))
 	noErr(t, w.ReorderGroupContents(ctx, 7, GroupContent{ID: 3}, GroupContent{ID: 8, SubGroup: true}))
 	for i, x := range []struct{ method, path, body string }{
 		{"POST", "/api/groups/7/items", `{"hostId":4,"kind":"video","orderIndex":2147483647}`},
@@ -177,7 +177,7 @@ func TestGroupItemRequests(t *testing.T) {
 		func() error { _, err := w.UpdateGroupItem(ctx, 7, 3, GroupItemUpdate{Title: ptr(" ")}); return err }(),
 		func() error { _, err := w.ClearGroupItemFields(ctx, 7, 3, "kind"); return err }(),
 		func() error { _, err := w.RemoveGroupHosts(ctx, 7, GroupItemImage); return err }(),
-		w.ReorderGroupItems(ctx, 7, 0),
+		w.ReorderGroupItems(ctx, 7, nil, 0),
 		w.ReorderGroupContents(ctx, 7),
 		func() error { _, err := w.AddGroupSpans(ctx, 7); return err }(),
 		second(w.AddGroupSpans(ctx, 7, GroupSpan{SpanKey: "k", ProfileID: 1})),
@@ -217,6 +217,10 @@ func TestGroupItemUpdateKeepsItsPlace(t *testing.T) {
 	_ = must(c.UpdateGroupItem(ctx, 7, 4, GroupItemUpdate{Position: ptr(0)}))(t)
 	if !strings.Contains(put, `"orderIndex":0,`) {
 		t.Errorf("moved to 0: sent %s", put)
+	}
+	_ = must(c.UpdateGroupItem(ctx, 7, 3, GroupItemUpdate{Position: ptr(2)}))(t) // the number it is stored with
+	if !strings.Contains(put, `"orderIndex":2,`) {
+		t.Errorf("moved to 2: sent %s", put)
 	}
 }
 

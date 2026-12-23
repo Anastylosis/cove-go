@@ -70,7 +70,7 @@ func TestIntegrationGroups(t *testing.T) {
 	if got := must(c.GetGroup(ctx, sub.ID))(t); got.Director == nil || *got.Director != "F" || len(got.Tags) != 1 {
 		t.Errorf("bulk-updated sub = %+v", got)
 	}
-	noErr(t, c.ReorderGroups(ctx, 0, sub.ID, g.ID))
+	noErr(t, c.ReorderGroups(ctx, []int{sub.ID, g.ID}, 0))
 	if a, b := must(c.GetGroup(ctx, sub.ID))(t), must(c.GetGroup(ctx, g.ID))(t); a.SortOrder != 0 || b.SortOrder != 1 {
 		t.Errorf("sort orders %d, %d", a.SortOrder, b.SortOrder)
 	}
@@ -116,7 +116,7 @@ func TestIntegrationGroups(t *testing.T) {
 	if !slices.Equal(ids, []int{r.ID, a.ID}) {
 		t.Errorf("items after reorder = %v, want %v", ids, []int{r.ID, a.ID})
 	}
-	noErr(t, c.ReorderGroupItems(ctx, g.ID, 0, a.ID, r.ID))
+	noErr(t, c.ReorderGroupItems(ctx, g.ID, []int{a.ID, r.ID}, 0))
 	if its, total, err := c.FindGroupItems(ctx, g.ID, ListOptions{PerPage: 1, Sort: "title"}); err != nil || total != 2 || len(its) != 1 {
 		t.Errorf("item page = %v, %d, %v", its, total, err)
 	}
@@ -131,7 +131,7 @@ func TestIntegrationGroups(t *testing.T) {
 	if n := must(c.RemoveGroupHosts(ctx, g.ID, GroupItemVideo, vs[0].ID))(t); n != 1 {
 		t.Errorf("removed %d hosts, want 1", n)
 	}
-	noErr(t, c.ReorderSubGroups(ctx, g.ID, sub.ID))
+	noErr(t, c.ReorderSubGroups(ctx, g.ID, []int{sub.ID}))
 	noErr(t, c.RemoveSubGroup(ctx, g.ID, sub.ID))
 	if err := c.RemoveSubGroup(ctx, g.ID, sub.ID); !errors.Is(err, ErrNotFound) {
 		t.Errorf("removing it again = %v", err)
