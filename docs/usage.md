@@ -491,7 +491,7 @@ if !a.Equivalent && a.DependencyCount > 0 && a.CanAlign {
     pr, err := c.FindAlignment(ctx, videoID, *a.SourceFileID, fileID)
     pv, err := c.PreviewAlignment(ctx, videoID, cove.AlignmentReview{ /* files, durations, pr.Anchors */ })
     // every pv.Items entry needs Mapped, or to be listed in Delete
-    _, _, err = c.ChangePrimaryFile(ctx, videoID, cove.PrimaryFileChange{
+    _, err = c.ChangePrimaryFile(ctx, videoID, cove.PrimaryFileChange{
         FileID: fileID, ExpectedPrimaryFileID: *a.SourceFileID, Resolution: cove.PrimaryAlign, Anchors: pr.Anchors,
     })
 }
@@ -530,12 +530,12 @@ st, err := c.StartDuplicateSearch(ctx, cove.DuplicateSearchOptions{
 err = c.SetDuplicateKeepers(ctx, st.SearchID, groupID, cove.DuplicateKeepers{VideoIDs: []int{keepID}})
 err = c.IgnoreDuplicateGroup(ctx, st.SearchID, groupID) // RestoreDuplicateGroup undoes it
 // or by rules again, over every group:
-updated, changed, err := c.SelectDuplicateKeepers(ctx, st.SearchID, cove.KeeperSelection{Rules: rules})
+picked, err := c.SelectDuplicateKeepers(ctx, st.SearchID, cove.KeeperSelection{Rules: rules}) // picked.Changed
 // then:
-queued, jobID, err := c.ResolveDuplicates(ctx, st.SearchID, cove.DuplicateResolution{
+queued, err := c.ResolveDuplicates(ctx, st.SearchID, cove.DuplicateResolution{
     GroupIDs:    groupIDs,
     DeleteFiles: true, // or Action: cove.ResolveMerge, with Metadata as for MergeVideos
-})
+}) // wait for queued.JobID
 ```
 
 Keeper rules apply in order, each breaking the ties of the one before:
@@ -1096,6 +1096,7 @@ _, err = io.Copy(f, s) // s.Size is the bytes to come, -1 when unknown
 | `MediaVideo`, `MediaAudio`, `MediaImage` | the file as it is on disk |
 | `MediaTranscode` | a video encoded to MP4 while it is read |
 | `MediaHLSMaster`, `MediaHLS`, `MediaHLSSegment` | HLS playlists and their pieces |
+| `MediaFromPath` | what a playlist line or `ExtensionUI` names by its server path |
 | `MediaScreenshot`, `MediaImageThumbnail` | pictures |
 | `MediaPreview`, `MediaSprite`, `MediaSpriteVTT`, `MediaVRCard`, `MediaVRPreview` | what `StartGenerate` made; `ErrNotFound` until then |
 | `MediaCaption` | a caption file, as WebVTT if you like |
@@ -1313,6 +1314,10 @@ for _, r := range rules {
 saved, err := c.ReplaceDisplayRules(ctx, id, p.Version, append(defs, cove.DisplayRuleDefinition{ /* a new one */ }))
 ```
 
+A rule that another program saved with a blank filter (`""`, not null) matches nothing.
+`Definition` cannot tell the two apart, so sending such a rule back makes it match
+everything: look for one before replacing rules you did not write.
+
 ## Groups
 
 A group is an ordered set of items: whole videos, ranges of a video, and
@@ -1474,13 +1479,13 @@ at the end:
 ```go
 err = c.RecordPlayback(ctx, cove.PlaybackReport{
     HostType: cove.KindVideo, HostID: videoID, MediaDurationSec: 600,
-    PositionSec: 42, State: cove.PlaybackActive,
+    PositionSec: new(42.0), State: cove.PlaybackActive,
     Intervals: []cove.SpanInterval{{StartSec: 30, EndSec: 42}},
 })
 ```
 
-`PositionSec` becomes the resume time of a video, audio or segment, so a report
-without one sends the user back to the start; a negative one leaves it. Without
+`PositionSec` becomes the resume time of a video, audio or segment; nil
+leaves it. Without
 `MediaDurationSec` no video or audio is ever completed. Fields such as `Surface` or
 `Context` go into every report: one without them clears them. Only a report that is
 `PlaybackEnded` or `PlaybackAbandoned` counts a play or a completion, and only
@@ -1605,7 +1610,7 @@ completes even if the plugin failed** or has no such task; Cove only logs it.
 Cove checks for missing files, media it cannot read and failed previews.
 
 ```go
-run, job, err := c.StartFileHealth(ctx, cove.FileHealthOptions{}) // wait with WaitJob
+run, err := c.StartFileHealth(ctx, cove.FileHealthOptions{}) // wait for run.JobID
 sum, err := c.FileHealthSummary(ctx)
 issues, total, err := c.FileHealthIssues(ctx, cove.FileHealthFilter{CheckID: "missing-files"}, cove.ListOptions{PerPage: 50})
 res, err := c.FixFileHealthIssues(ctx, cove.FixReprobe, issueID)

@@ -18,9 +18,9 @@ func TestFileHealthRequests(t *testing.T) {
 		t.Errorf("FileHealthSettings = %+v", s)
 	}
 	_ = must(c.UpdateFileHealthSettings(ctx, FileHealthSettingUpdate{CheckID: "missing-files", Enabled: ptr(false)}))(t)
-	r, j, err := c.StartFileHealth(ctx, FileHealthOptions{CheckIDs: []string{"missing-files"}, Paths: []string{"/m"}})
-	if err != nil || r != run || j != "j-1" {
-		t.Errorf("StartFileHealth = %q, %q, %v", r, j, err)
+	st, err := c.StartFileHealth(ctx, FileHealthOptions{CheckIDs: []string{"missing-files"}, Paths: []string{"/m"}})
+	if err != nil || st.RunID != run || st.JobID != "j-1" {
+		t.Errorf("StartFileHealth = %+v, %v", st, err)
 	}
 	if x := must(c.GetFileHealthRun(ctx, run))(t); x.Status != "completed" {
 		t.Errorf("GetFileHealthRun = %+v", x)

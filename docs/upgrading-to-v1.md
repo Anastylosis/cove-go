@@ -328,6 +328,34 @@ a `PerPage` you get the largest page everywhere, also where it was Cove's smalle
 default: performers' co-stars and groups, spans, the audit log, file health issues and
 the registry. A negative page or size is an error.
 
+### Structs in place of bare results
+
+| v0.7 | v1.0 |
+|---|---|
+| `updated, changed, err := c.SelectDuplicateKeepers(…)` | `r, err := …`: `r.Updated`, `r.Changed` |
+| `queued, jobID, err := c.ResolveDuplicates(…)` | `r, err := …`: `r.Groups`, `r.JobID` |
+| `mapped, deleted, err := c.ChangePrimaryFile(…)` | `r, err := …`: `r.Mapped`, `r.Deleted` |
+| `runID, jobID, err := c.StartFileHealth(…)` | `r, err := …`: `r.RunID`, `r.JobID` |
+
+### `PlaybackReport.PositionSec` is a pointer
+
+```go
+// v0.7
+r.PositionSec = 42
+r.PositionSec = -1 // leave the resume time
+// v1.0
+r.PositionSec = new(42.0)
+r.PositionSec = nil
+```
+
+A report that said nothing used to send the user back to the start.
+
+### `Gender` and `Circumcised` have types
+
+`Performer`, `PerformerCreate`, `PerformerUpdate` and `PerformerBulkUpdate` use them.
+Constants and literals still compile; a `string` needs `cove.Gender(s)`. Scraped and
+metadata-server performers keep plain strings, which can be anything.
+
 ### Named types for fixed values
 
 From v0.6.0 job statuses (`JobStatus`), duplicate match types, keeper rules, resolution

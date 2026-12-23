@@ -143,18 +143,19 @@ type FileHealthRunCheck struct {
 	CompletedAt  *time.Time `json:"completedAt"`
 }
 
-// StartFileHealth runs the checks in a background job and returns the run's
-// id and the job's. A run already going gives [ErrConflict].
-func (c *Client) StartFileHealth(ctx context.Context, o FileHealthOptions) (runID, jobID string, err error) {
-	var out struct {
-		RunID string `json:"runId"`
-		JobID string `json:"jobId"`
-	}
+// FileHealthStarted names what [Client.StartFileHealth] started.
+type FileHealthStarted struct {
+	RunID string `json:"runId"` // for [Client.GetFileHealthRun]
+	JobID string `json:"jobId"` // for [Client.WaitJob]
+}
+
+// StartFileHealth runs the checks in a background job. A run already going
+// gives [ErrConflict].
+func (c *Client) StartFileHealth(ctx context.Context, o FileHealthOptions) (*FileHealthStarted, error) {
 	if err := checkPaths(o.Paths); err != nil {
-		return "", "", err
+		return nil, err
 	}
-	err = c.do(ctx, http.MethodPost, "/api/file-health/runs", o, &out)
-	return out.RunID, out.JobID, err
+	return itemCall[FileHealthStarted](ctx, c, http.MethodPost, "/api/file-health/runs", o)
 }
 
 // FileHealthRuns returns the latest runs, newest first, at most limit (1 to

@@ -318,21 +318,22 @@ type PrimaryFileChange struct {
 	Delete                []TimedRef            `json:"deleteDependencies,omitempty"`
 }
 
-// ChangePrimaryFile applies ch and returns how many timed items were moved
+// PrimaryFileChanged counts the timed items a change of primary file moved
 // and deleted.
-func (c *Client) ChangePrimaryFile(ctx context.Context, videoID int, ch PrimaryFileChange) (mapped, deleted int, err error) {
+type PrimaryFileChanged struct {
+	Mapped  int `json:"mapped"`
+	Deleted int `json:"deleted"`
+}
+
+// ChangePrimaryFile applies ch.
+func (c *Client) ChangePrimaryFile(ctx context.Context, videoID int, ch PrimaryFileChange) (*PrimaryFileChanged, error) {
 	switch {
 	case ch.FileID <= 0 || ch.ExpectedPrimaryFileID <= 0:
-		return 0, 0, errors.New("cove: a primary file change needs the file and the expected primary")
+		return nil, errors.New("cove: a primary file change needs the file and the expected primary")
 	case ch.Resolution != PrimaryDirect && ch.Resolution != PrimaryAlign && ch.Resolution != PrimaryDelete:
-		return 0, 0, fmt.Errorf("cove: unknown resolution %q", ch.Resolution)
+		return nil, fmt.Errorf("cove: unknown resolution %q", ch.Resolution)
 	case ch.Resolution == PrimaryAlign && len(ch.Anchors) == 0:
-		return 0, 0, errors.New("cove: aligning needs anchors")
+		return nil, errors.New("cove: aligning needs anchors")
 	}
-	var out struct {
-		Mapped  int `json:"mapped"`
-		Deleted int `json:"deleted"`
-	}
-	err = c.do(ctx, http.MethodPost, fmt.Sprintf("/api/videos/%d/alignments/apply", videoID), ch, &out)
-	return out.Mapped, out.Deleted, err
+	return itemCall[PrimaryFileChanged](ctx, c, http.MethodPost, fmt.Sprintf("/api/videos/%d/alignments/apply", videoID), ch)
 }

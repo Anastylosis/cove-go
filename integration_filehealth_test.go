@@ -22,8 +22,10 @@ func TestIntegrationFileHealth(t *testing.T) {
 		noErr(t, os.Remove(filepath.Join(s.host, n)))
 	}
 
-	run, job, err := c.StartFileHealth(ctx, FileHealthOptions{CheckIDs: []string{"missing-files"}, Paths: []string{s.box}})
-	waitJob(t, c, job, err)
+	st, err := c.StartFileHealth(ctx, FileHealthOptions{CheckIDs: []string{"missing-files"}, Paths: []string{s.box}})
+	noErr(t, err)
+	run := st.RunID
+	waitJob(t, c, st.JobID, nil)
 	t.Cleanup(func() { _ = c.DeleteFileHealthRun(context.Background(), run) })
 	r := must(c.GetFileHealthRun(ctx, run))(t)
 	if r.Status != "completed" || len(r.Checks) != 1 || r.CompletedAt == nil {

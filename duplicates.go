@@ -312,18 +312,19 @@ type KeeperSelection struct {
 	OverwriteManual bool `json:"overwriteManual,omitempty"`
 }
 
-// SelectDuplicateKeepers applies keeper rules to a finished search's groups
-// and returns how many groups it looked at and how many changed.
-func (c *Client) SelectDuplicateKeepers(ctx context.Context, searchID string, sel KeeperSelection) (updated, changed int, err error) {
+// KeepersSelected counts the groups [Client.SelectDuplicateKeepers] went
+// through.
+type KeepersSelected struct {
+	Updated int `json:"updatedGroupCount"` // the rules applied to
+	Changed int `json:"changedGroupCount"` // of those, with another keeper now
+}
+
+// SelectDuplicateKeepers applies keeper rules to a finished search's groups.
+func (c *Client) SelectDuplicateKeepers(ctx context.Context, searchID string, sel KeeperSelection) (*KeepersSelected, error) {
 	if searchID == "" || len(sel.Rules) == 0 {
-		return 0, 0, errors.New("cove: selecting keepers needs a search id and rules")
+		return nil, errors.New("cove: selecting keepers needs a search id and rules")
 	}
-	var out struct {
-		Updated int `json:"updatedGroupCount"`
-		Changed int `json:"changedGroupCount"`
-	}
-	err = c.do(ctx, http.MethodPost, "/api/videos/duplicate-searches/"+url.PathEscape(searchID)+"/auto-select", sel, &out)
-	return out.Updated, out.Changed, err
+	return itemCall[KeepersSelected](ctx, c, http.MethodPost, "/api/videos/duplicate-searches/"+url.PathEscape(searchID)+"/auto-select", sel)
 }
 
 // ResolutionAction is what happens to the videos of a group not kept.
@@ -362,34 +363,30 @@ func (r DuplicateResolution) MarshalJSON() ([]byte, error) {
 	return json.Marshal(m)
 }
 
-// ResolveDuplicates queues the groups for resolution in a background job and
-// returns how many were queued and the job's id. Removing a video removes the
+// DuplicatesQueued is what [Client.ResolveDuplicates] started.
+type DuplicatesQueued struct {
+	Groups int    `json:"queuedGroupCount"`
+	JobID  string `json:"jobId"` // for [Client.WaitJob]; empty when nothing was queued
+}
+
+// ResolveDuplicates queues the groups for resolution in a background job.
+// Removing a video removes the
 // clips cut from it too.
-func (c *Client) ResolveDuplicates(ctx context.Context, searchID string, r DuplicateResolution) (queued int, jobID string, err error) {
+func (c *Client) ResolveDuplicates(ctx context.Context, searchID string, r DuplicateResolution) (*DuplicatesQueued, error) {
 	if searchID == "" || len(r.GroupIDs) == 0 {
-		return 0, "", errors.New("cove: resolving needs a search id and groups")
+		return nil, errors.New("cove: resolving needs a search id and groups")
 	}
 	if r.Action != "" && r.Action != ResolveRemove && r.Action != ResolveMerge {
-		return 0, "", fmt.Errorf("cove: unknown resolution %q", r.Action)
+		return nil, fmt.Errorf("cove: unknown resolution %q", r.Action)
 	}
 	switch r.FileHandling {
 	case "", MergeRemove:
 	case MergeAttach:
 		if r.Action != ResolveMerge || r.DeleteFiles {
-			return 0, "", errors.New(`cove: attaching files needs Action ResolveMerge and no DeleteFiles`)
+			return nil, errors.New(`cove: attaching files needs Action ResolveMerge and no DeleteFiles`)
 		}
 	default:
-		return 0, "", fmt.Errorf("cove: unknown file handling %q", r.FileHandling)
+		return nil, fmt.Errorf("cove: unknown file handling %q", r.FileHandling)
 	}
-	var out struct {
-		Queued int     `json:"queuedGroupCount"`
-		JobID  *string `json:"jobId"`
-	}
-	if err := c.do(ctx, http.MethodPost, "/api/videos/duplicate-searches/"+url.PathEscape(searchID)+"/resolve", r, &out); err != nil {
-		return 0, "", err
-	}
-	if out.JobID != nil {
-		jobID = *out.JobID
-	}
-	return out.Queued, jobID, nil
+	return itemCall[DuplicatesQueued](ctx, c, http.MethodPost, "/api/videos/duplicate-searches/"+url.PathEscape(searchID)+"/resolve", r)
 }

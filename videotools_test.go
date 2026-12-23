@@ -75,9 +75,9 @@ func TestAlignmentRequests(t *testing.T) {
 	if len(pv.Items) != 2 || pv.Items[0].Mapped.EndSec != 3.5 || pv.Items[1].Mapped != nil || pv.Comparisons[0].TargetThumbnail != nil {
 		t.Errorf("PreviewAlignment = %+v", pv)
 	}
-	m, d, err := c.ChangePrimaryFile(ctx, 5, PrimaryFileChange{FileID: 10, ExpectedPrimaryFileID: 9, Resolution: "align", Anchors: pr.Anchors, Delete: []TimedRef{{"clip", 2}}})
-	if err != nil || m != 2 || d != 1 {
-		t.Errorf("ChangePrimaryFile = %d, %d, %v", m, d, err)
+	ch, err := c.ChangePrimaryFile(ctx, 5, PrimaryFileChange{FileID: 10, ExpectedPrimaryFileID: 9, Resolution: "align", Anchors: pr.Anchors, Delete: []TimedRef{{"clip", 2}}})
+	if err != nil || ch.Mapped != 2 || ch.Deleted != 1 {
+		t.Errorf("ChangePrimaryFile = %+v, %v", ch, err)
 	}
 	for i, w := range []struct{ method, path, body string }{
 		{"GET", "/api/videos/5/alignments", ""},
@@ -93,15 +93,15 @@ func TestAlignmentRequests(t *testing.T) {
 	for _, err := range []error{
 		func() error { _, err := c.PreviewAlignment(ctx, 5, AlignmentReview{}); return err }(),
 		func() error {
-			_, _, err := c.ChangePrimaryFile(ctx, 5, PrimaryFileChange{FileID: 10, Resolution: "direct"})
+			_, err := c.ChangePrimaryFile(ctx, 5, PrimaryFileChange{FileID: 10, Resolution: "direct"})
 			return err
 		}(),
 		func() error {
-			_, _, err := c.ChangePrimaryFile(ctx, 5, PrimaryFileChange{FileID: 10, ExpectedPrimaryFileID: 9, Resolution: "move"})
+			_, err := c.ChangePrimaryFile(ctx, 5, PrimaryFileChange{FileID: 10, ExpectedPrimaryFileID: 9, Resolution: "move"})
 			return err
 		}(),
 		func() error {
-			_, _, err := c.ChangePrimaryFile(ctx, 5, PrimaryFileChange{FileID: 10, ExpectedPrimaryFileID: 9, Resolution: "align"})
+			_, err := c.ChangePrimaryFile(ctx, 5, PrimaryFileChange{FileID: 10, ExpectedPrimaryFileID: 9, Resolution: "align"})
 			return err
 		}(),
 	} {

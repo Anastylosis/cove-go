@@ -515,7 +515,7 @@ func TestScopesAreNotWidened(t *testing.T) {
 		second(c.StartClean(ctx, CleanOptions{Paths: []string{"/media/a"}, WholeLibrary: true})),
 		second(c.ReplaceCustomFields(ctx, nil)),
 		func() error {
-			_, _, err := c.StartFileHealth(ctx, FileHealthOptions{Paths: []string{"//"}})
+			_, err := c.StartFileHealth(ctx, FileHealthOptions{Paths: []string{"//"}})
 			return err
 		}(),
 	} {

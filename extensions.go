@@ -369,7 +369,8 @@ type ExtensionUninstall struct {
 
 // UninstallExtension removes an extension and its files, wherever it was
 // installed from, and returns the ids of all it removed. A built-in one is
-// back at Cove's next start: [Client.DisableExtension] lasts.
+// back at Cove's next start: [Client.DisableExtension] lasts. After an error
+// some of the dependents may be gone: [Client.Extensions] tells.
 func (c *Client) UninstallExtension(ctx context.Context, u ExtensionUninstall) ([]string, error) {
 	if strings.TrimSpace(u.ExtensionID) == "" {
 		return nil, errors.New("cove: an extension needs its id")

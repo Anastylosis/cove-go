@@ -91,11 +91,11 @@ func TestIntegrationPrimaryFileAlignment(t *testing.T) {
 	if len(pv.Items) != 0 || pv.Message == "" {
 		t.Errorf("preview = %+v", pv)
 	}
-	if _, _, err := c.ChangePrimaryFile(ctx, v.ID, PrimaryFileChange{FileID: other, ExpectedPrimaryFileID: other, Resolution: "direct"}); !errors.Is(err, ErrConflict) {
+	if _, err := c.ChangePrimaryFile(ctx, v.ID, PrimaryFileChange{FileID: other, ExpectedPrimaryFileID: other, Resolution: "direct"}); !errors.Is(err, ErrConflict) {
 		t.Errorf("a stale expected primary = %v", err)
 	}
-	if m, del, err := c.ChangePrimaryFile(ctx, v.ID, PrimaryFileChange{FileID: other, ExpectedPrimaryFileID: primary, Resolution: "direct"}); err != nil || m != 0 || del != 0 {
-		t.Errorf("change primary = %d, %d, %v", m, del, err)
+	if ch, err := c.ChangePrimaryFile(ctx, v.ID, PrimaryFileChange{FileID: other, ExpectedPrimaryFileID: primary, Resolution: "direct"}); err != nil || ch.Mapped != 0 || ch.Deleted != 0 {
+		t.Errorf("change primary = %+v, %v", ch, err)
 	}
 	if got := must(c.GetVideo(ctx, v.ID))(t); *got.PrimaryFileID != other {
 		t.Errorf("primary = %d, want %d", *got.PrimaryFileID, other)

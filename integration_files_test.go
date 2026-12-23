@@ -575,9 +575,9 @@ func TestIntegrationDuplicateWorkflow(t *testing.T) {
 	if got := must(c.DuplicateGroups(ctx, srch.SearchID))(t)[0]; !slices.Equal(got.KeepVideoIDs, []int{lose.ID}) {
 		t.Errorf("after a choice keep = %v", got.KeepVideoIDs)
 	}
-	updated, changed, err := c.SelectDuplicateKeepers(ctx, srch.SearchID, KeeperSelection{Rules: []KeeperRule{{Type: "path", Values: []string{"/keep."}}}, OverwriteManual: true})
-	if err != nil || updated != 1 || changed != 1 {
-		t.Errorf("select keepers = %d, %d, %v", updated, changed, err)
+	ks, err := c.SelectDuplicateKeepers(ctx, srch.SearchID, KeeperSelection{Rules: []KeeperRule{{Type: "path", Values: []string{"/keep."}}}, OverwriteManual: true})
+	if err != nil || ks.Updated != 1 || ks.Changed != 1 {
+		t.Errorf("select keepers = %+v, %v", ks, err)
 	}
 	noErr(t, c.IgnoreDuplicateGroup(ctx, srch.SearchID, g.ID))
 	if info := must(c.GetDuplicateSearch(ctx, srch.SearchID))(t); info.Counts.Ignored != 1 {
@@ -585,11 +585,11 @@ func TestIntegrationDuplicateWorkflow(t *testing.T) {
 	}
 	noErr(t, c.RestoreDuplicateGroup(ctx, srch.SearchID, g.ID))
 
-	queued, job, err := c.ResolveDuplicates(ctx, srch.SearchID, DuplicateResolution{GroupIDs: []int{g.ID}, DeleteFiles: true})
-	if err != nil || queued != 1 || job == "" {
-		t.Fatalf("resolve = %d, %q, %v", queued, job, err)
+	q, err := c.ResolveDuplicates(ctx, srch.SearchID, DuplicateResolution{GroupIDs: []int{g.ID}, DeleteFiles: true})
+	if err != nil || q.Groups != 1 || q.JobID == "" {
+		t.Fatalf("resolve = %+v, %v", q, err)
 	}
-	if _, err := c.WaitJob(ctx, job, pollEvery); err != nil {
+	if _, err := c.WaitJob(ctx, q.JobID, pollEvery); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := c.GetVideo(ctx, lose.ID); !errors.Is(err, ErrNotFound) {
@@ -623,9 +623,9 @@ func TestIntegrationDuplicateMergeAttach(t *testing.T) {
 	if len(groups) != 1 {
 		t.Fatalf("groups = %+v", groups)
 	}
-	_, job, err := c.ResolveDuplicates(ctx, srch.SearchID, DuplicateResolution{GroupIDs: []int{groups[0].ID}, Action: "merge", FileHandling: "attach"})
+	q, err := c.ResolveDuplicates(ctx, srch.SearchID, DuplicateResolution{GroupIDs: []int{groups[0].ID}, Action: "merge", FileHandling: "attach"})
 	noErr(t, err)
-	if _, err := c.WaitJob(ctx, job, pollEvery); err != nil {
+	if _, err := c.WaitJob(ctx, q.JobID, pollEvery); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := c.GetVideo(ctx, lose.ID); !errors.Is(err, ErrNotFound) {
