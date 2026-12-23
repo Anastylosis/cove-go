@@ -11,7 +11,8 @@ import (
 
 // ScrapedVideo is what one of Cove's scrapers read from a page. Scrapers are
 // Stash-format YAML (or Cove's own); the fields are the ones a tagging tool
-// compares and fills.
+// compares and fills. Each is read under every name Cove itself takes for it,
+// such as Synopsis for Details.
 type ScrapedVideo struct {
 	// ScraperID is the scraper Cove picked for the URL.
 	ScraperID      string
@@ -65,22 +66,22 @@ func (c *Client) ScrapeVideoURL(ctx context.Context, pageURL string) (*ScrapedVi
 	r := scrapeResult(out.Result)
 	v := &ScrapedVideo{
 		ScraperID:      out.ScraperID,
-		Title:          r.first("Title"),
+		Title:          r.first("Title", "Name"),
 		Code:           r.first("Code"),
-		Date:           r.first("Date"),
-		Details:        r.first("Details"),
+		Date:           r.first("Date", "ReleaseDate"),
+		Details:        r.first("Details", "Description", "Synopsis"),
 		Director:       r.first("Director"),
 		URLs:           r.all("URLs", "URL"),
-		StudioName:     r.first("Studio"),
-		PerformerNames: r.all("Performers"),
-		TagNames:       r.all("Tags"),
+		StudioName:     r.first("Studio", "StudioName"),
+		PerformerNames: r.names("Performers", "Performer", "PerformerNames"),
+		TagNames:       r.names("Tags", "Tag", "TagNames"),
 		RemoteSiteID:   r.first("RemoteSiteID"),
 	}
 	return v, nil
 }
 
-// scrapeResult is a scraper's raw answer. A field can be a string, a list of
-// strings, an object with a Name, or a list of those, depending on how the
+// scrapeResult is a scraper's raw answer. A field can be a string, a number, an
+// object with a Name or Title, or a list of those, depending on how the
 // scraper's selectors matched.
 type scrapeResult map[string]json.RawMessage
 
@@ -96,11 +97,39 @@ func (r scrapeResult) raw(key string) json.RawMessage {
 	return nil
 }
 
-func (r scrapeResult) first(key string) string {
-	if vs := values(r.raw(key)); len(vs) > 0 {
-		return vs[0]
+// first is the first value under the first of the keys that has one.
+func (r scrapeResult) first(keys ...string) string {
+	for _, k := range keys {
+		if vs := values(r.raw(k)); len(vs) > 0 {
+			return vs[0]
+		}
 	}
 	return ""
+}
+
+// names is the values under the first of the keys that has any. A lone string
+// is a list with commas, as Cove reads it.
+func (r scrapeResult) names(keys ...string) []string {
+	for _, k := range keys {
+		raw := r.raw(k)
+		var s string
+		if json.Unmarshal(raw, &s) != nil {
+			if vs := values(raw); len(vs) > 0 {
+				return vs
+			}
+			continue
+		}
+		var out []string
+		for part := range strings.SplitSeq(s, ",") {
+			if part = strings.TrimSpace(part); part != "" {
+				out = append(out, part)
+			}
+		}
+		if len(out) > 0 {
+			return out
+		}
+	}
+	return nil
 }
 
 func (r scrapeResult) all(keys ...string) []string {
@@ -122,12 +151,19 @@ func values(raw json.RawMessage) []string {
 		}
 		return nil
 	}
+	var num json.Number
+	if raw[0] != 'n' && json.Unmarshal(raw, &num) == nil {
+		return []string{num.String()}
+	}
 	var named struct {
-		Name string `json:"Name"`
+		Name  string `json:"Name"`
+		Title string `json:"Title"`
 	}
 	if raw[0] == '{' && json.Unmarshal(raw, &named) == nil {
-		if n := strings.TrimSpace(named.Name); n != "" {
-			return []string{n}
+		for _, n := range []string{named.Name, named.Title} {
+			if n = strings.TrimSpace(n); n != "" {
+				return []string{n}
+			}
 		}
 		return nil
 	}

@@ -110,6 +110,17 @@ func TestScrapeVideoURLShapes(t *testing.T) {
 	wantReq(t, *got, 0, "POST", "/api/system/scrapers/scrape-url-auto", `{"entityType":"video","url":"http://p"}`)
 }
 
+// The other names Cove takes for a field; the first with a value counts.
+func TestScrapeVideoURLNames(t *testing.T) {
+	c, _ := replier(t, 200, `{"scraperId":"s","result":{"title":"","name":"T","ReleaseDate":"2021-03-04","Details":" ","Synopsis":"About",
+"StudioName":"Studio, Inc","PerformerNames":["A, Jr",{"Title":"B"}],"TagNames":"x, y,","Code":1234}}`)
+	v := must(c.ScrapeVideoURL(context.Background(), "http://p"))(t)
+	if v.Title != "T" || v.Date != "2021-03-04" || v.Details != "About" || v.StudioName != "Studio, Inc" || v.Code != "1234" ||
+		strings.Join(v.PerformerNames, "|") != "A, Jr|B" || strings.Join(v.TagNames, "|") != "x|y" {
+		t.Errorf("scraped = %+v", v)
+	}
+}
+
 func TestScrapeVideoURLNotFound(t *testing.T) {
 	for body, notFound := range map[string]bool{
 		`{"error":"No scraper matched this URL"}`:                                                      true,
