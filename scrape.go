@@ -28,9 +28,10 @@ type ScrapedVideo struct {
 	RemoteSiteID string
 }
 
-// ScrapeVideoURL asks Cove to scrape a page with the first video scraper
-// whose URL patterns match it. No scraper for the URL, or a scraper that read
-// nothing, gives [ErrNotFound]. Cove fetches the page itself.
+// ScrapeVideoURL asks Cove to scrape a page with the video scrapers
+// whose URL patterns match it, one after another until one reads something. No
+// scraper for the URL, or none that read anything, gives [ErrNotFound]; one that
+// failed is another error. Cove fetches the page itself.
 func (c *Client) ScrapeVideoURL(ctx context.Context, pageURL string) (*ScrapedVideo, error) {
 	if strings.TrimSpace(pageURL) == "" {
 		return nil, errors.New("cove: scrape needs a URL")
@@ -49,7 +50,7 @@ func (c *Client) ScrapeVideoURL(ctx context.Context, pageURL string) (*ScrapedVi
 		}
 		_ = json.Unmarshal([]byte(he.Body), &msg)
 		switch msg.Error {
-		case "No scraper matched this URL", "Scrape returned no results":
+		case "No scraper matched this URL", "Matching scrapers returned no results":
 			return nil, fmt.Errorf("cove: scrape %s: %s: %w", pageURL, msg.Error, ErrNotFound)
 		}
 		// Not wrapped: an HTTPError 404 would read as ErrNotFound.

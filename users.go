@@ -113,7 +113,7 @@ func (c *Client) postRoles(ctx context.Context, id int, roles []string) (*User, 
 
 // SetUserPassword sets another account's password; [Client.ChangePassword]
 // is for one's own. Clients that sign in with the old password must be made
-// again.
+// again. The user no longer has to change it at the next sign-in.
 func (c *Client) SetUserPassword(ctx context.Context, id int, password string) error {
 	c.remember(password)
 	return c.do(ctx, http.MethodPost, userPath(id, "/password"), map[string]string{"newPassword": password}, nil)

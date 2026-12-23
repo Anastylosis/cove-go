@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 )
 
 // MetadataServerTag is a tag entry on a metadata server.
@@ -214,8 +215,8 @@ func (c *Client) ImportPerformerFromMetadataServer(ctx context.Context, id int, 
 type StudioImport struct {
 	Endpoint string `json:"endpoint"`
 	RemoteID string `json:"studioId"`
-	// FieldStrategies is as in [PerformerImport], except that the name and
-	// the image are replaced unless [MetadataIgnore] is given for them.
+	// FieldStrategies is as in [PerformerImport], except that the
+	// name is replaced unless [MetadataIgnore] is given for it.
 	FieldStrategies MetadataStrategies `json:"fieldStrategies"`
 	// AlsoOn links the same studio's entries on other servers.
 	AlsoOn []MatchServerRecord `json:"alsoOn,omitempty"`
@@ -237,11 +238,20 @@ func (c *Client) ImportStudioFromMetadataServer(ctx context.Context, id int, imp
 type EntityOverride struct {
 	RemoteID string `json:"remoteId"`
 	Name     string `json:"name"`
-	// Action is "skip", "create", "existing" (use LocalID) or empty for
-	// Cove's own matching.
-	Action  string `json:"action"`
-	LocalID *int   `json:"localId,omitempty"`
+	// Action is empty for Cove's own matching.
+	Action  OverrideAction `json:"action"`
+	LocalID *int           `json:"localId,omitempty"`
 }
+
+// OverrideAction is what an import does with one related entity.
+type OverrideAction string
+
+// Override actions.
+const (
+	OverrideSkip     OverrideAction = "skip"
+	OverrideCreate   OverrideAction = "create"
+	OverrideExisting OverrideAction = "existing" // use LocalID
+)
 
 // VideoImport says what [Client.ImportVideoFromMetadataServer] takes from a
 // metadata-server entry. The zero value fills the fields the video leaves
@@ -307,6 +317,15 @@ func (v VideoImport) MarshalJSON() ([]byte, error) {
 // and links it, and returns the video as saved. It needs Cove to reach the
 // server.
 func (c *Client) ImportVideoFromMetadataServer(ctx context.Context, id int, imp VideoImport) (*Video, error) {
+	overrides := slices.Concat(imp.PerformerOverrides, imp.TagOverrides)
+	if imp.StudioOverride != nil {
+		overrides = append(overrides, *imp.StudioOverride)
+	}
+	for _, o := range overrides {
+		if !slices.Contains([]OverrideAction{"", OverrideSkip, OverrideCreate, OverrideExisting}, o.Action) {
+			return nil, fmt.Errorf("cove: unknown override %q for %s", o.Action, o.Name)
+		}
+	}
 	var v Video
 	if err := c.importRemote(ctx, "videos", id, imp.Endpoint, imp.RemoteID, imp, &v); err != nil {
 		return nil, err

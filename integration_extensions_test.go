@@ -165,8 +165,8 @@ func TestIntegrationPlugins(t *testing.T) {
 		t.Errorf("running a disabled plugin = %v, want ErrConflict", err)
 	}
 	noErr(t, c.SetPluginConfig(ctx, id, map[string]any{"a": "x", "b": 2}))
-	noErr(t, c.SetPluginConfig(ctx, id, map[string]any{"b": 3}))
-	if m := must(c.PluginConfig(ctx, id))(t); len(m) != 1 || m["b"] != 3.0 {
+	noErr(t, c.SetPluginConfig(ctx, id, map[string]any{"b": json.Number("9007199254740993")}))
+	if m := must(c.PluginConfig(ctx, id))(t); len(m) != 1 || m["b"] != json.Number("9007199254740993") {
 		t.Errorf("PluginConfig = %v, want only the last set", m)
 	}
 	noErr(t, c.ReloadPlugins(ctx))

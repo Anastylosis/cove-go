@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"time"
 )
@@ -80,7 +81,7 @@ func (c *Client) GetScrapeAttempt(ctx context.Context, id string) (*ScrapeAttemp
 }
 
 // ScrapeAttempts returns the latest attempts for an entity, newest first,
-// at most limit (Cove's default, 20, when not positive).
+// at most limit (Cove's default, 20, when not positive; it gives at most 100).
 func (c *Client) ScrapeAttempts(ctx context.Context, kind Kind, id, limit int) ([]ScrapeAttempt, error) {
 	if kind == "" || id <= 0 {
 		return nil, errors.New("cove: listing scrape attempts needs an entity")
@@ -96,19 +97,52 @@ func (c *Client) ScrapeAttempts(ctx context.Context, kind Kind, id, limit int) (
 // ScrapeSelection says what to do with one scraped tag or performer:
 // Action is include, create or exclude.
 type ScrapeSelection struct {
-	Name   string `json:"name"`
-	Action string `json:"action"`
+	Name   string          `json:"name"`
+	Action SelectionAction `json:"action"`
+}
+
+// SelectionAction is what happens to one scraped name.
+type SelectionAction string
+
+// Selection actions.
+const (
+	SelectInclude SelectionAction = "include" // only if the library has it
+	SelectCreate  SelectionAction = "create"
+	SelectExclude SelectionAction = "exclude"
+)
+
+// CollectionMode is what applying a scrape does to a list.
+type CollectionMode string
+
+// Collection modes.
+const (
+	CollectionMerge   CollectionMode = "merge"
+	CollectionReplace CollectionMode = "replace"
+	CollectionSkip    CollectionMode = "skip"
+)
+
+// checkModes refuses a mode Cove would take for a merge.
+func checkModes(modes map[string]CollectionMode) error {
+	for k, m := range modes {
+		if m != CollectionMerge && m != CollectionReplace && m != CollectionSkip {
+			return fmt.Errorf("cove: unknown collection mode %q for %s", m, k)
+		}
+	}
+	return nil
 }
 
 // ScrapeAttemptApply says how [Client.ApplyScrapeAttempt] writes a result.
-// The zero value fills empty fields, merges lists (the studio is replaced),
-// and creates the tags, performers and studio the library lacks.
+// The zero value **writes no title, date or other single field**, merges lists
+// (the studio is replaced), and creates the tags, performers and studio the
+// library lacks.
 type ScrapeAttemptApply struct {
-	// ReplaceFields names scalar fields to overwrite rather than fill.
+	// ReplaceFields names the single fields to write, over what is there: title,
+	// code, details, director, photographer, date, image. Cove leaves the others,
+	// empty ones too.
 	ReplaceFields []string `json:"replaceFields,omitempty"`
 	// CollectionModes maps tags, performers, studio and urls to merge,
 	// replace or skip.
-	CollectionModes map[string]string `json:"collectionModes,omitempty"`
+	CollectionModes map[string]CollectionMode `json:"collectionModes,omitempty"`
 	// The Skip… switches link only what the library has.
 	SkipCreatingTags       bool `json:"-"`
 	SkipCreatingPerformers bool `json:"-"`
@@ -149,6 +183,14 @@ func (a ScrapeAttemptApply) MarshalJSON() ([]byte, error) {
 func (c *Client) ApplyScrapeAttempt(ctx context.Context, id string, a ScrapeAttemptApply) (*ScrapeAttempt, error) {
 	if id == "" {
 		return nil, errors.New("cove: a scrape attempt id is needed")
+	}
+	if err := checkModes(a.CollectionModes); err != nil {
+		return nil, err
+	}
+	for _, s := range slices.Concat(a.TagSelections, a.PerformerSelections) {
+		if s.Action != SelectInclude && s.Action != SelectCreate && s.Action != SelectExclude {
+			return nil, fmt.Errorf("cove: unknown action %q for %s", s.Action, s.Name)
+		}
 	}
 	var out ScrapeAttempt
 	if err := c.do(ctx, http.MethodPost, fmt.Sprintf("/api/scrape-attempts/%s/apply", url.PathEscape(id)), a, &out); err != nil {

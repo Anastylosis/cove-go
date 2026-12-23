@@ -179,7 +179,8 @@ func (v *Video) scrub() {
 	}
 }
 
-// VideoFilter narrows [Client.FindVideos]. Zero fields do not filter.
+// VideoFilter narrows [Client.FindVideos]. Zero fields do not filter,
+// and neither does an empty list.
 type VideoFilter struct {
 	// PathIncludes matches a substring of any file path, case-insensitively.
 	PathIncludes string

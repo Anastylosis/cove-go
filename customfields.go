@@ -6,9 +6,58 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 )
+
+// CustomFieldType is what a custom field holds. The last ones refer to
+// entities.
+type CustomFieldType string
+
+// Custom field types.
+const (
+	CustomFieldText      CustomFieldType = "text"
+	CustomFieldLongText  CustomFieldType = "longText"
+	CustomFieldNumber    CustomFieldType = "number"
+	CustomFieldBoolean   CustomFieldType = "boolean"
+	CustomFieldDate      CustomFieldType = "date"
+	CustomFieldTimestamp CustomFieldType = "timestamp"
+	CustomFieldURL       CustomFieldType = "url"
+	CustomFieldEnum      CustomFieldType = "enum"
+	CustomFieldJSON      CustomFieldType = "json"
+	CustomFieldDuration  CustomFieldType = "duration"
+	CustomFieldPercent   CustomFieldType = "percent"
+	CustomFieldTag       CustomFieldType = "tag"
+	CustomFieldPerformer CustomFieldType = "performer"
+	CustomFieldStudio    CustomFieldType = "studio"
+	CustomFieldVideo     CustomFieldType = "video"
+	CustomFieldGallery   CustomFieldType = "gallery"
+	CustomFieldImage     CustomFieldType = "image"
+	CustomFieldGroup     CustomFieldType = "group"
+)
+
+var customFieldTypes = []CustomFieldType{CustomFieldText, CustomFieldLongText, CustomFieldNumber, CustomFieldBoolean, CustomFieldDate, CustomFieldTimestamp, CustomFieldURL, CustomFieldEnum, CustomFieldJSON, CustomFieldDuration, CustomFieldPercent, CustomFieldTag, CustomFieldPerformer, CustomFieldStudio, CustomFieldVideo, CustomFieldGallery, CustomFieldImage, CustomFieldGroup}
+
+var customFieldKinds = []Kind{KindVideo, KindPerformer, KindTag, KindStudio, KindGallery, KindImage, KindGroup, KindFace, KindAudio, KindText}
+
+// checkCustomField refuses what Cove would make a text field of, or drop.
+func checkCustomField(typ CustomFieldType, kinds []Kind, paths []CustomFieldJSONPath) error {
+	if !slices.Contains(customFieldTypes, typ) {
+		return fmt.Errorf("cove: unknown custom field type %q", typ)
+	}
+	for _, k := range kinds {
+		if !slices.Contains(customFieldKinds, k) {
+			return fmt.Errorf("cove: a %q has no custom fields", k)
+		}
+	}
+	for _, p := range paths {
+		if !slices.Contains(customFieldTypes, p.Type) {
+			return fmt.Errorf("cove: unknown custom field type %q", p.Type)
+		}
+	}
+	return nil
+}
 
 // CustomField is the definition of a custom field: its key, type and the
 // entities that carry it. See docs/usage.md for the types.
@@ -16,9 +65,9 @@ type CustomField struct {
 	ID           int                   `json:"id"`
 	Key          string                `json:"key"`
 	Label        string                `json:"label"`
-	Type         string                `json:"type"`
-	EntityTypes  []string              `json:"entityTypes"` // video, performer, tag, …
-	Options      []string              `json:"options"`     // an enum's values
+	Type         CustomFieldType       `json:"type"`
+	EntityTypes  []Kind                `json:"entityTypes"`
+	Options      []string              `json:"options"` // an enum's values
 	Filterable   bool                  `json:"filterable"`
 	Sortable     bool                  `json:"sortable"`
 	MultiValue   bool                  `json:"isMultiValue"`
@@ -31,11 +80,11 @@ type CustomField struct {
 // CustomFieldJSONPath exposes one path inside a json custom field for
 // filtering and sorting.
 type CustomFieldJSONPath struct {
-	Path       string `json:"path"`
-	Label      string `json:"label"`
-	Type       string `json:"type"`
-	Filterable bool   `json:"filterable"`
-	Sortable   bool   `json:"sortable"`
+	Path       string          `json:"path"`
+	Label      string          `json:"label"`
+	Type       CustomFieldType `json:"type"`
+	Filterable bool            `json:"filterable"`
+	Sortable   bool            `json:"sortable"`
 }
 
 // CustomFieldCreate is a new custom field. An empty Key is made from the
@@ -43,10 +92,10 @@ type CustomFieldJSONPath struct {
 type CustomFieldCreate struct {
 	Key          string                `json:"key,omitempty"`
 	Label        string                `json:"label"`
-	Type         string                `json:"type"`
-	EntityTypes  []string              `json:"entityTypes,omitempty"`
+	Type         CustomFieldType       `json:"type"`
+	EntityTypes  []Kind                `json:"entityTypes,omitempty"`
 	Options      []string              `json:"options,omitempty"`
-	Filterable   bool                  `json:"filterable,omitempty"`
+	Filterable   bool                  `json:"filterable"`
 	Sortable     bool                  `json:"sortable,omitempty"`
 	MultiValue   bool                  `json:"isMultiValue,omitempty"`
 	JSONPaths    []CustomFieldJSONPath `json:"jsonPaths,omitempty"`
@@ -58,8 +107,8 @@ type CustomFieldCreate struct {
 type CustomFieldUpdate struct {
 	Key          *string               `json:"key,omitempty"`
 	Label        *string               `json:"label,omitempty"`
-	Type         *string               `json:"type,omitempty"`
-	EntityTypes  []string              `json:"entityTypes,omitzero"`
+	Type         *CustomFieldType      `json:"type,omitempty"`
+	EntityTypes  []Kind                `json:"entityTypes,omitzero"`
 	Options      []string              `json:"options,omitzero"`
 	Filterable   *bool                 `json:"filterable,omitempty"`
 	Sortable     *bool                 `json:"sortable,omitempty"`
@@ -89,6 +138,9 @@ func (c *Client) CustomFields(ctx context.Context, kind Kind) ([]CustomField, er
 // CreateCustomField defines a custom field. A key already taken gives a 400
 // [*HTTPError].
 func (c *Client) CreateCustomField(ctx context.Context, f CustomFieldCreate) (*CustomField, error) {
+	if err := checkCustomField(f.Type, f.EntityTypes, f.JSONPaths); err != nil {
+		return nil, err
+	}
 	var out CustomField
 	if err := c.do(ctx, http.MethodPost, "/api/custom-fields", f, &out); err != nil {
 		return nil, err
@@ -98,10 +150,17 @@ func (c *Client) CreateCustomField(ctx context.Context, f CustomFieldCreate) (*C
 
 // UpdateCustomField changes a custom field's definition.
 func (c *Client) UpdateCustomField(ctx context.Context, id int, u CustomFieldUpdate) (*CustomField, error) {
-	for name, v := range map[string]*string{"key": u.Key, "label": u.Label, "type": u.Type} {
+	for name, v := range map[string]*string{"key": u.Key, "label": u.Label} {
 		if v != nil && strings.TrimSpace(*v) == "" {
 			return nil, fmt.Errorf("cove: a custom field needs a %s", name)
 		}
+	}
+	typ := CustomFieldText
+	if u.Type != nil {
+		typ = *u.Type
+	}
+	if err := checkCustomField(typ, u.EntityTypes, u.JSONPaths); err != nil {
+		return nil, err
 	}
 	var out CustomField
 	if err := c.do(ctx, http.MethodPut, fmt.Sprintf("/api/custom-fields/%d", id), u, &out); err != nil {
@@ -127,6 +186,11 @@ func (f CustomField) Definition() CustomFieldDefinition {
 func (c *Client) ReplaceCustomFields(ctx context.Context, defs []CustomFieldDefinition) ([]CustomField, error) {
 	if len(defs) == 0 {
 		return nil, errors.New("cove: an empty set would delete every custom field with its values; use DeleteCustomField")
+	}
+	for _, d := range defs {
+		if err := checkCustomField(d.Type, d.EntityTypes, d.JSONPaths); err != nil {
+			return nil, err
+		}
 	}
 	var out []CustomField
 	return out, c.do(ctx, http.MethodPut, "/api/custom-fields", defs, &out)

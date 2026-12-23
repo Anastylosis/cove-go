@@ -165,9 +165,9 @@ type ScrapedPerformer struct {
 	TagNames       []string `json:"tagNames,omitempty"`
 }
 
-// ScrapePerformer scrapes and applies the result to the performer, merging
-// it into what is there, and returns the performer as saved. Nothing found
-// gives [ErrNotFound].
+// ScrapePerformer scrapes and applies the result to the performer as the zero
+// [ScrapeApply] does, **overwriting what the result has**, and returns the
+// performer as saved. Nothing found gives [ErrNotFound].
 func (c *Client) ScrapePerformer(ctx context.Context, id int, s PerformerScrape) (*Performer, error) {
 	var p Performer
 	if err := c.do(ctx, http.MethodPost, fmt.Sprintf("/api/performers/%d/scrape", id), s, &p); err != nil {
@@ -190,19 +190,35 @@ func (c *Client) PreviewPerformerScrape(ctx context.Context, id int, s Performer
 }
 
 // ScrapeApply says how [Client.ApplyPerformerScrape] writes a result.
+// The zero value **overwrites every field the result has**, the name included,
+// merges the lists and creates the tags the library lacks.
 type ScrapeApply struct {
-	CreateMissingTags bool `json:"createMissingTags,omitempty"`
-	// ReplaceFields names the fields to overwrite; the others are filled
-	// only where empty.
-	ReplaceFields []string `json:"replaceFields,omitempty"`
+	// ReplaceFields names the only fields to write, such as "details"; nil is
+	// all of them, an empty list none.
+	ReplaceFields []string `json:"replaceFields,omitzero"`
+	// SkipCreatingTags links only the tags the library has.
+	SkipCreatingTags bool `json:"-"`
 	// CollectionModes says, for "urls", "aliases" and "tags", whether the
-	// result is merged in (the default) or replaces the list.
-	CollectionModes map[string]MetadataStrategy `json:"collectionModes,omitempty"`
+	// result is merged in (the default), replaces the list or is skipped.
+	CollectionModes map[string]CollectionMode `json:"collectionModes,omitempty"`
+}
+
+// MarshalJSON sends Cove's createMissingTags, which defaults to true there.
+func (a ScrapeApply) MarshalJSON() ([]byte, error) {
+	type plain ScrapeApply
+	m, err := mergeJSON(plain(a), map[string]bool{"createMissingTags": !a.SkipCreatingTags})
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(m)
 }
 
 // ApplyPerformerScrape writes a scrape result to the performer and returns
 // it as saved.
 func (c *Client) ApplyPerformerScrape(ctx context.Context, id int, scraped ScrapedPerformer, a ScrapeApply) (*Performer, error) {
+	if err := checkModes(a.CollectionModes); err != nil {
+		return nil, err
+	}
 	body, err := mergeJSON(a, map[string]any{"scraped": scraped})
 	if err != nil {
 		return nil, err

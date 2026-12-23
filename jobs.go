@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 )
 
 // Job is a background task on the server.
@@ -250,7 +251,7 @@ func (o GenerateOptions) check() error {
 // empty covers the whole library.
 func checkPaths(paths []string) error {
 	for _, p := range paths {
-		if strings.Trim(p, " \t\r\n/\\") == "" {
+		if strings.TrimFunc(p, func(r rune) bool { return r == '/' || r == '\\' || unicode.IsSpace(r) }) == "" {
 			return fmt.Errorf("cove: path %q would cover the whole library", p)
 		}
 	}

@@ -89,7 +89,7 @@ func (c *Client) LatestBackup(ctx context.Context) (string, error) {
 }
 
 // BackupConfig saves Cove's configuration to a file on the server and says
-// where.
+// where. A server that has never saved one gives [ErrNotFound].
 func (c *Client) BackupConfig(ctx context.Context) (*BackupInfo, error) {
 	var out BackupInfo
 	if err := c.do(ctx, http.MethodPost, "/api/database/config/backup", nil, &out); err != nil {
@@ -210,7 +210,11 @@ func (c *Client) StartImport(ctx context.Context, o ImportOptions) (string, erro
 // background job, and returns its id. It asks for "findVideos" by GraphQL, which
 // a stock Stash does not answer (its scenes are under "findScenes").
 func (c *Client) StartFingerprintSync(ctx context.Context, sourceURL, apiKey string) (string, error) {
-	return c.startJob(ctx, "/api/metadata/sync-fingerprints", map[string]any{"sourceUrl": nullable(sourceURL), "apiKey": nullable(apiKey)})
+	if strings.TrimSpace(sourceURL) == "" {
+		return "", errors.New("cove: a fingerprint sync needs a source; Cove would send the key to localhost:3000")
+	}
+	c.remember(apiKey)
+	return c.startJob(ctx, "/api/metadata/sync-fingerprints", map[string]any{"sourceUrl": sourceURL, "apiKey": nullable(apiKey)})
 }
 
 // WorkCount is how much of one kind of generation is missing.

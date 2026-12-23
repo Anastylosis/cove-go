@@ -235,7 +235,7 @@ func (c *Client) AssignFile(ctx context.Context, videoID, fileID int) error {
 	return c.do(ctx, http.MethodPost, fmt.Sprintf("/api/videos/%d/assign-file", videoID), map[string]any{"fileId": fileID}, nil)
 }
 
-// RescanVideo re-reads the video's files from disk and returns the job id.
+// RescanVideo re-reads the video's primary file from disk and returns the job id.
 // This is what refreshes sidecar captions and drops ones whose file moved.
 func (c *Client) RescanVideo(ctx context.Context, id int) (string, error) {
 	return c.startJob(ctx, fmt.Sprintf("/api/videos/%d/rescan", id), nil)

@@ -112,9 +112,10 @@ func TestScrapeVideoURLShapes(t *testing.T) {
 
 func TestScrapeVideoURLNotFound(t *testing.T) {
 	for body, notFound := range map[string]bool{
-		`{"error":"No scraper matched this URL"}`: true,
-		`{"error":"Scrape returned no results"}`:  true,
-		`{"title":"Not Found","status":404}`:      false,
+		`{"error":"No scraper matched this URL"}`:                                                      true,
+		`{"error":"Matching scrapers returned no results","attempts":[{"scraperId":"s"}]}`:             true,
+		`{"error":"Matching scrapers failed or returned no results","attempts":[{"error":"timeout"}]}`: false,
+		`{"title":"Not Found","status":404}`:                                                           false,
 	} {
 		c, _ := replier(t, 404, body)
 		_, err := c.ScrapeVideoURL(context.Background(), "http://p")

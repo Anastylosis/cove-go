@@ -83,7 +83,8 @@ func (c *Client) UpdateRole(ctx context.Context, id int, u RoleUpdate) (*Role, e
 	return itemCall[Role](ctx, c, http.MethodPut, fmt.Sprintf("/api/roles/%d", id), u)
 }
 
-// DeleteRole deletes a role; Cove refuses for a built-in one.
+// DeleteRole deletes a role, which its accounts lose; Cove refuses for a
+// built-in one.
 func (c *Client) DeleteRole(ctx context.Context, id int) error {
 	return c.do(ctx, http.MethodDelete, fmt.Sprintf("/api/roles/%d", id), nil, nil)
 }
@@ -141,7 +142,7 @@ type ContentRuleCreate struct {
 	EntityKind Kind       `json:"entityKind"`
 	Effect     RuleEffect `json:"effect"`
 	ScopeKind  RuleScope  `json:"scopeKind"`
-	ScopeValue string     `json:"scopeValue"` // "" for [ScopeAll]
+	ScopeValue string     `json:"scopeValue"` // "" for [ScopeAll], and only there
 	AppliesTo  RuleAccess `json:"appliesTo"`
 }
 
@@ -170,11 +171,22 @@ func roleQuery(roleID int) url.Values {
 
 // CreateContentRule adds a rule to a role. It takes effect at once.
 func (c *Client) CreateContentRule(ctx context.Context, r ContentRuleCreate) (*ContentRule, error) {
+	if r.ScopeKind != ScopeAll && emptyScope(r.ScopeValue) {
+		return nil, errNoScope
+	}
 	return itemCall[ContentRule](ctx, c, http.MethodPost, "/api/content-rules", r)
 }
 
-// UpdateContentRule applies u and returns the rule as saved.
+var errNoScope = errors.New("cove: a content rule needs a ScopeValue unless its scope is all: it would match nothing")
+
+func emptyScope(v string) bool { v = strings.TrimSpace(v); return v == "" || v == "{}" }
+
+// UpdateContentRule applies u and returns the rule as saved. A new ScopeKind
+// needs its ScopeValue with it.
 func (c *Client) UpdateContentRule(ctx context.Context, id int, u ContentRuleUpdate) (*ContentRule, error) {
+	if u.ScopeKind != nil && *u.ScopeKind != ScopeAll && (u.ScopeValue == nil || emptyScope(*u.ScopeValue)) {
+		return nil, errNoScope
+	}
 	if u.ScopeValue != nil && strings.TrimSpace(*u.ScopeValue) == "" {
 		empty := "{}" // what Cove makes of a blank one on create, but not here
 		u.ScopeValue = &empty
@@ -222,6 +234,9 @@ type AccessOverrideCreate struct {
 
 // CreateAccessOverride allows or denies a role one entity.
 func (c *Client) CreateAccessOverride(ctx context.Context, o AccessOverrideCreate) (*AccessOverride, error) {
+	if o.EntityID <= 0 {
+		return nil, errors.New("cove: an override needs an entity id")
+	}
 	return itemCall[AccessOverride](ctx, c, http.MethodPost, "/api/content-rules/overrides", o)
 }
 

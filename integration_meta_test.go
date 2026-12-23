@@ -457,6 +457,19 @@ func TestIntegrationTagAndPerformerExtras(t *testing.T) {
 	if got.Details == nil || *got.Details != details || len(got.URLs) != 1 {
 		t.Errorf("applied scrape = %+v", got)
 	}
+	tagName := "cove-go-it-" + randHex(4)
+	scraped := ScrapedPerformer{Name: ptr(p.Name + " x"), Details: ptr("other"), TagNames: []string{tagName}}
+	got = must(c.ApplyPerformerScrape(ctx, p.ID, scraped, ScrapeApply{ReplaceFields: []string{}, SkipCreatingTags: true}))(t)
+	if got.Name != p.Name || *got.Details != details || len(got.Tags) != 0 {
+		t.Errorf("a scrape that replaces nothing = %+v", got)
+	}
+	got = must(c.ApplyPerformerScrape(ctx, p.ID, scraped, ScrapeApply{}))(t)
+	for _, tg := range got.Tags {
+		t.Cleanup(func() { _ = c.DeleteTag(context.Background(), tg.ID) })
+	}
+	if got.Name != *scraped.Name || *got.Details != "other" || len(got.Tags) != 1 {
+		t.Errorf("a whole scrape = %+v", got)
+	}
 }
 
 func TestIntegrationEngagement(t *testing.T) {
@@ -587,8 +600,11 @@ func TestIntegrationTaxonomy(t *testing.T) {
 	name := "cove-go-it-" + randHex(3)
 	key := "cove_go_it_" + randHex(3)
 
-	cf := must(c.CreateCustomField(ctx, CustomFieldCreate{Key: key, Label: name, Type: "text", EntityTypes: []string{"performer"}}))(t)
+	cf := must(c.CreateCustomField(ctx, CustomFieldCreate{Key: key, Label: name, Type: "text", EntityTypes: []Kind{KindPerformer}}))(t)
 	t.Cleanup(func() { _ = c.DeleteCustomField(context.Background(), cf.ID) })
+	if cf.Filterable {
+		t.Error("created filterable")
+	}
 	p := must(c.CreatePerformer(ctx, PerformerCreate{Name: name}))(t)
 	t.Cleanup(func() { _ = c.DeletePerformer(context.Background(), p.ID) })
 	got := must(c.UpdatePerformer(ctx, p.ID, PerformerUpdate{CustomFields: map[string]any{key: "blue"}}))(t)
@@ -606,15 +622,17 @@ func TestIntegrationTaxonomy(t *testing.T) {
 	all := must(c.CustomFields(ctx, ""))(t)
 	var defs []CustomFieldDefinition
 	for _, f := range all {
-		defs = append(defs, CustomFieldDefinition{ID: f.ID, CustomFieldCreate: CustomFieldCreate{Key: f.Key, Label: f.Label, Type: f.Type,
-			EntityTypes: f.EntityTypes, Options: f.Options, Filterable: f.Filterable, Sortable: f.Sortable, MultiValue: f.MultiValue, JSONPaths: f.JSONPaths}})
+		defs = append(defs, f.Definition())
 	}
-	defs = append(defs, CustomFieldDefinition{CustomFieldCreate: CustomFieldCreate{Key: key + "_n", Label: name + " n", Type: "number", EntityTypes: []string{"video"}}})
+	defs = append(defs, CustomFieldDefinition{CustomFieldCreate: CustomFieldCreate{Key: key + "_n", Label: name + " n", Type: "number", EntityTypes: []Kind{KindVideo}}})
 	after := must(c.ReplaceCustomFields(ctx, defs))(t)
 	if len(after) != len(all)+1 {
 		t.Errorf("replaced set has %d fields, want %d", len(after), len(all)+1)
 	}
 	for _, f := range after {
+		if f.ID == cf.ID && f.Filterable {
+			t.Error("the field became filterable")
+		}
 		if f.Key == key+"_n" {
 			noErr(t, c.DeleteCustomField(ctx, f.ID))
 		}

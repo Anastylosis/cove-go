@@ -74,7 +74,7 @@ type TagSegment struct {
 }
 
 // TagSegments returns up to count segments carrying the tag (Cove's
-// default, 100, when count is not positive).
+// default, 100, when count is not positive; it gives at most 250).
 func (c *Client) TagSegments(ctx context.Context, tagID, count int) ([]TagSegment, error) {
 	path := fmt.Sprintf("/api/tags/%d/segments", tagID)
 	if count > 0 {

@@ -64,9 +64,9 @@ func TestPerformerExtras(t *testing.T) {
 		t.Errorf("PreviewPerformerScrape = %+v, %v", prev, err)
 	}
 	name := "Edited"
-	_, _ = sc.ApplyPerformerScrape(ctx, 2, ScrapedPerformer{Name: &name}, ScrapeApply{ReplaceFields: []string{"name"}, CollectionModes: map[string]MetadataStrategy{"tags": MetadataOverwrite}})
+	_, _ = sc.ApplyPerformerScrape(ctx, 2, ScrapedPerformer{Name: &name}, ScrapeApply{ReplaceFields: []string{"name"}, CollectionModes: map[string]CollectionMode{"tags": CollectionReplace}})
 	wantReq(t, *gotS, 0, "POST", "/api/performers/2/scrape", `{"createMissingTags":false,"inputKind":"url","name":null,"scraperId":null,"url":"https://performer.test/p"}`)
 	wantReq(t, *gotS, 1, "POST", "/api/performers/2/scrape", `{"createMissingTags":true,"inputKind":"name","name":"P","scraperId":"s1","url":null}`)
 	wantReq(t, *gotS, 2, "POST", "/api/performers/2/scrape-preview", `{"createMissingTags":false,"inputKind":"name","name":null,"scraperId":null,"url":null}`)
-	wantReq(t, *gotS, 3, "POST", "/api/performers/2/apply-scraped", `{"collectionModes":{"tags":"overwrite"},"replaceFields":["name"],"scraped":{"name":"Edited"}}`)
+	wantReq(t, *gotS, 3, "POST", "/api/performers/2/apply-scraped", `{"collectionModes":{"tags":"replace"},"createMissingTags":true,"replaceFields":["name"],"scraped":{"name":"Edited"}}`)
 }

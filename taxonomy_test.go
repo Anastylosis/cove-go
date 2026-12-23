@@ -3,6 +3,7 @@ package cove
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"testing"
 )
 
@@ -17,7 +18,7 @@ func TestCustomFieldTagGroupAndApplicationRequests(t *testing.T) {
 		body         string
 	}{
 		{func() error {
-			_, err := c.CreateCustomField(ctx, CustomFieldCreate{Label: "Eyes", Type: "enum", EntityTypes: []string{"performer"}, Options: []string{"a", "b"}, Filterable: true})
+			_, err := c.CreateCustomField(ctx, CustomFieldCreate{Label: "Eyes", Type: "enum", EntityTypes: []Kind{KindPerformer}, Options: []string{"a", "b"}, Filterable: true})
 			return err
 		}, "POST", "/api/custom-fields", `{"label":"Eyes","type":"enum","entityTypes":["performer"],"options":["a","b"],"filterable":true}`},
 		{func() error {
@@ -59,7 +60,7 @@ func TestCustomFieldTagGroupAndApplicationRequests(t *testing.T) {
 	_, _ = l.TagApplications(ctx, TagApplicationFilter{})
 	wantReq(t, *gotL, 0, "GET", "/api/custom-fields?entityType=performer", "")
 	wantReq(t, *gotL, 1, "GET", "/api/custom-fields", "")
-	wantReq(t, *gotL, 2, "PUT", "/api/custom-fields", `[{"id":3,"label":"Kept","type":"text"},{"label":"New","type":"number"}]`)
+	wantReq(t, *gotL, 2, "PUT", "/api/custom-fields", `[{"id":3,"label":"Kept","type":"text","filterable":false},{"label":"New","type":"number","filterable":false}]`)
 	wantReq(t, *gotL, 3, "GET", "/api/taggroups", "")
 	wantReq(t, *gotL, 4, "GET", "/api/tagapplications?hostId=1&hostType=video", "")
 	wantReq(t, *gotL, 5, "GET", "/api/tagapplications", "")
@@ -82,12 +83,16 @@ func TestCustomFieldTagGroupAndApplicationRequests(t *testing.T) {
 // A field re-sent by its definition keeps its id: without it Cove deletes the
 // field with its values and makes an empty one.
 func TestCustomFieldDefinitionKeepsTheField(t *testing.T) {
-	f := CustomField{ID: 3, Key: "k", Label: "L", Type: "enum", EntityTypes: []string{"video"}, Options: []string{"a"}, Filterable: true, Sortable: true, MultiValue: true, DisplayOrder: 2}
+	f := CustomField{ID: 3, Key: "k", Label: "L", Type: "enum", EntityTypes: []Kind{KindVideo}, Options: []string{"a"}, Filterable: true, Sortable: true, MultiValue: true, DisplayOrder: 2}
 	b, err := json.Marshal(f.Definition())
 	if err != nil {
 		t.Fatal(err)
 	}
 	if want := `{"id":3,"key":"k","label":"L","type":"enum","entityTypes":["video"],"options":["a"],"filterable":true,"sortable":true,"isMultiValue":true,"displayOrder":2}`; string(b) != want {
 		t.Errorf("definition = %s\nwant         %s", b, want)
+	}
+	f.Filterable = false // Cove's default is true: it has to be sent
+	if b, _ := json.Marshal(f.Definition()); !strings.Contains(string(b), `"filterable":false`) {
+		t.Errorf("definition = %s", b)
 	}
 }

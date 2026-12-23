@@ -78,18 +78,22 @@ func (c *Client) SetPluginsEnabled(ctx context.Context, enabled map[string]bool)
 }
 
 // PluginConfig returns the settings of a plugin or extension, empty when it
-// has none.
+// has none. Numbers are [json.Number], so that they go back as they came.
 func (c *Client) PluginConfig(ctx context.Context, id string) (map[string]any, error) {
 	path, err := pluginConfigPath(id)
 	if err != nil {
 		return nil, err
 	}
+	var raw rawBody
+	if err := c.do(ctx, http.MethodGet, path, nil, &raw); err != nil {
+		return nil, err
+	}
 	var out map[string]any
-	return out, c.do(ctx, http.MethodGet, path, nil, &out)
+	return out, decodeNumbers(raw, &out)
 }
 
 // SetPluginConfig replaces all settings of a plugin or extension: start from
-// [Client.PluginConfig]. A nil map is refused; an empty one clears them.
+// [Client.PluginConfig]. Cove keeps settings for an id it does not know too. A nil map is refused; an empty one clears them.
 func (c *Client) SetPluginConfig(ctx context.Context, id string, values map[string]any) error {
 	path, err := pluginConfigPath(id)
 	if err != nil {

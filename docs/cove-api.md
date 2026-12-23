@@ -124,12 +124,13 @@ re-checks them.
   videos. A video already linked is not identified again.
 - Scrapers: Cove loads Stash-format YAML scrapers from
   `scraping.scraperDirectories` (`/config/scrapers`). `POST
-  /api/system/scrapers/scrape-url-auto {url, entityType:"video"}` picks the
-  first scraper whose URL patterns match and answers `{scraperId, result}`,
+  /api/system/scrapers/scrape-url-auto {url, entityType:"video"}` tries
+  the scrapers whose URL patterns match, in turn, and answers `{scraperId, result}`,
   where `result` has the scraper's own field names (`Title`, `Date`,
   `Studio`, `Performers`, ...), each a string, a list or `{Name}` objects.
   No matching scraper is a 404 `{"error":"No scraper matched this URL"}`, a
-  scrape that read nothing a 404 `{"error":"Scrape returned no results"}`.
+  scrape that read nothing a 404 `{"error":"Matching scrapers returned no results"}`,
+  or `"Matching scrapers failed or returned no results"`, with the `attempts`.
 - Business errors (400, 409, 500) are often plain text, not JSON.
 - Request DTOs are positional C# records. The OpenAPI document lists every
   constructor parameter without a default as required, but the JSON reader

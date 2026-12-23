@@ -44,8 +44,10 @@ func (c *Client) configSecrets(cfg Config, err error) (Config, error) {
 	return cfg, err
 }
 
-// SaveConfig writes the whole configuration and returns it as saved; a field
-// left out is reset, so start from [Client.Config].
+// SaveConfig writes the whole configuration and returns it as saved. Start from
+// [Client.Config]: most fields left out are reset, and **without "security"
+// anyone gets in**. "updates" and "fileHealth" are not written: they have
+// [Client.SaveUpdateSettings] and [Client.UpdateFileHealthSettings].
 func (c *Client) SaveConfig(ctx context.Context, cfg Config) (Config, error) {
 	if len(cfg) == 0 {
 		return nil, errors.New("cove: an empty configuration would reset everything")
@@ -59,13 +61,19 @@ func (c *Client) SaveConfig(ctx context.Context, cfg Config) (Config, error) {
 }
 
 func decodeConfig(b []byte) (Config, error) {
-	d := json.NewDecoder(bytes.NewReader(b))
-	d.UseNumber()
 	var cfg Config
-	if err := d.Decode(&cfg); err != nil {
+	if err := decodeNumbers(b, (*map[string]any)(&cfg)); err != nil {
 		return nil, fmt.Errorf("cove: decode configuration: %w", err)
 	}
 	return cfg, nil
+}
+
+// decodeNumbers keeps the numbers of a map as they are: a float64 rounds
+// large ones.
+func decodeNumbers(b []byte, out *map[string]any) error {
+	d := json.NewDecoder(bytes.NewReader(b))
+	d.UseNumber()
+	return d.Decode(out)
 }
 
 // MetadataServerCheck is Cove's answer to [Client.ValidateMetadataServer].

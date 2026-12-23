@@ -35,7 +35,7 @@ func TestMaintenanceRequests(t *testing.T) {
 			_, err := c.StartImport(ctx, ImportOptions{Path: "/backups/e.json", Overwrite: true})
 			return err
 		}, "POST", "/api/metadata/import", `{"duplicateHandling":true,"filePath":"/backups/e.json"}`},
-		{func() error { _, err := c.StartFingerprintSync(ctx, "", ""); return err }, "POST", "/api/metadata/sync-fingerprints", `{"apiKey":null,"sourceUrl":null}`},
+		{func() error { _, err := c.StartFingerprintSync(ctx, "http://other.test/graphql", ""); return err }, "POST", "/api/metadata/sync-fingerprints", `{"apiKey":null,"sourceUrl":"http://other.test/graphql"}`},
 		{func() error {
 			_, err := c.EstimateGenerate(ctx, GenerateOptions{VideoIDs: []int{1}, Previews: true})
 			return err

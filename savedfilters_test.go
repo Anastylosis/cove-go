@@ -58,7 +58,7 @@ func TestScrapeAttemptRequests(t *testing.T) {
 	_ = must(c.CreateScrapeAttempt(ctx, ScrapeAttemptCreate{ScraperID: "s", EntityType: KindVideo, EntityID: 5, Fragment: map[string]any{"title": "T"}}))(t)
 	_ = must(c.GetScrapeAttempt(ctx, id))(t)
 	_ = must(c.ApplyScrapeAttempt(ctx, id, ScrapeAttemptApply{}))(t)
-	_ = must(c.ApplyScrapeAttempt(ctx, id, ScrapeAttemptApply{ReplaceFields: []string{"title"}, CollectionModes: map[string]string{"tags": "replace"},
+	_ = must(c.ApplyScrapeAttempt(ctx, id, ScrapeAttemptApply{ReplaceFields: []string{"title"}, CollectionModes: map[string]CollectionMode{"tags": CollectionReplace},
 		SkipCreatingTags: true, CandidateIndex: ptr(1), TagSelections: []ScrapeSelection{{"a", "exclude"}}, LinkedStudioID: 4}))(t)
 	r := must(c.ResolveScrapeRelations(ctx, []string{"ana"}, nil, nil))(t)
 	if len(r.Performers) != 1 || r.Performers[0].MatchedName != "Ana" {
@@ -94,6 +94,21 @@ func TestScrapeAttemptRequests(t *testing.T) {
 		}(),
 		func() error { _, err := c.GetScrapeAttempt(ctx, ""); return err }(),
 		func() error { _, err := c.ApplyScrapeAttempt(ctx, "", ScrapeAttemptApply{}); return err }(),
+		second(c.ApplyScrapeAttempt(ctx, id, ScrapeAttemptApply{CollectionModes: map[string]CollectionMode{"tags": "overwrite"}})),
+		second(c.ApplyScrapeAttempt(ctx, id, ScrapeAttemptApply{TagSelections: []ScrapeSelection{{"a", "skip"}}})),
+		second(c.ApplyPerformerScrape(ctx, 1, ScrapedPerformer{}, ScrapeApply{CollectionModes: map[string]CollectionMode{"tags": "overwrite"}})),
+		second(c.ImportVideoFromMetadataServer(ctx, 1, VideoImport{Endpoint: "e", RemoteID: "r", TagOverrides: []EntityOverride{{Name: "a", Action: "exclude"}}})),
+		second(c.CreateContentRule(ctx, ContentRuleCreate{RoleID: 4, EntityKind: KindVideo, Effect: EffectDeny, ScopeKind: ScopeTag, AppliesTo: AppliesToRead})),
+		second(c.UpdateContentRule(ctx, 4, ContentRuleUpdate{ScopeKind: ptr(ScopeStudio)})),
+		second(c.CreateAccessOverride(ctx, AccessOverrideCreate{RoleID: 4, EntityKind: KindVideo, Effect: EffectDeny, AppliesTo: AppliesToAll})),
+		second(c.FixFileHealthIssues(ctx, FixReprobe, make([]int64, 50001)...)),
+		second(c.CreateCustomField(ctx, CustomFieldCreate{Label: "L", Type: "integer"})),
+		second(c.CreateCustomField(ctx, CustomFieldCreate{Label: "L", Type: CustomFieldText, EntityTypes: []Kind{KindSegment}})),
+		second(c.UpdateCustomField(ctx, 1, CustomFieldUpdate{Type: ptr(CustomFieldType("bool"))})),
+		second(c.ReplaceCustomFields(ctx, []CustomFieldDefinition{{ID: 1, CustomFieldCreate: CustomFieldCreate{Label: "L"}}})),
+		second(c.StartFingerprintSync(ctx, " ", "key")),
+		second(c.StartClean(ctx, CleanOptions{Paths: []string{"\u00a0"}})),
+		second(c.StartClean(ctx, CleanOptions{Paths: []string{"\u3000/\v"}})),
 		func() error { _, err := c.ScrapeAttempts(ctx, "", 5, 0); return err }(),
 		func() error { _, err := c.ResolveScrapeRelations(ctx, nil, nil, nil); return err }(),
 	} {

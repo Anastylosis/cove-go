@@ -83,7 +83,7 @@ func itCustomFields(t *testing.T, c *Client, imageID int) {
 	ctx := context.Background()
 	a, b := "ita"+randHex(3), "itb"+randHex(3)
 	for _, k := range []string{a, b} {
-		f := must(c.CreateCustomField(ctx, CustomFieldCreate{Key: k, Label: k, Type: "text", EntityTypes: []string{"image"}}))(t)
+		f := must(c.CreateCustomField(ctx, CustomFieldCreate{Key: k, Label: k, Type: "text", EntityTypes: []Kind{KindImage}}))(t)
 		t.Cleanup(func() { _ = c.DeleteCustomField(context.Background(), f.ID) })
 	}
 	_ = must(c.UpdateImage(ctx, imageID, ImageUpdate{CustomFields: map[string]any{a: "1", b: "2"}}))(t)

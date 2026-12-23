@@ -101,7 +101,13 @@ func (c *Client) RevokeSessions(ctx context.Context) error {
 }
 
 // UIPreferences is the web UI's state for one user, as Cove stores it.
+// Numbers are [json.Number], so that they go back as they came.
 type UIPreferences map[string]any
+
+// UnmarshalJSON keeps the numbers.
+func (p *UIPreferences) UnmarshalJSON(b []byte) error {
+	return decodeNumbers(b, (*map[string]any)(p))
+}
 
 // SetUIPreferences replaces the signed-in user's web UI preferences and
 // returns them as saved. What p leaves out is reset, so start from
