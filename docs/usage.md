@@ -70,8 +70,8 @@ one. `WithMaxResponseBytes` overrides the 50 MiB response cap. Neither applies t
 [`OpenMedia`](#streaming).
 
 A write that is redirected fails, with the address in the error, and so does
-anything redirected to another host: Go would turn the write into a read that
-succeeds, or send its body, passwords included, elsewhere. Give `NewClient` the
+anything redirected to another host or port, or from https to http: Go would turn the write into a read that
+succeeds, or send its body, passwords included, or the token elsewhere. Give `NewClient` the
 final address, `https` if a proxy insists on it. A client of yours with its own
 `CheckRedirect` keeps it.
 
@@ -203,7 +203,7 @@ while something writes. The keys are Cove's:
 
 **Cove does not refuse a key it does not know**: it sorts by the last update (faces by
 appearances, group items by their place), and the client cannot tell. For `random`, pass the same `Seed` with every
-page.
+page; group items, face reviews and a performer's groups have no random order.
 
 `Query` is Cove's text search, which looks at more than the title. In a
 `FileHealthFilter` or a `SpanSearch` the text is part of the filter, because fixing

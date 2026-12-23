@@ -261,14 +261,14 @@ func (f FileHealthFilter) query() url.Values {
 
 // FileHealthIssues returns one page (at most 200) of the
 // issues matching f, last seen first, and the total. Sort may be
-// "firstSeen", "path" or "code" instead; Cove takes no Desc here, and Query
-// belongs in f.
+// "firstSeen", "path" (last seen first again for a user who may not read
+// files) or "code" instead; Cove takes no Desc here, and Query belongs in f.
 func (c *Client) FileHealthIssues(ctx context.Context, f FileHealthFilter, o ListOptions) ([]FileHealthIssue, int, error) {
 	paged, err := o.values(listRules{max: 200, noDesc: true, noQuery: true})
 	if err != nil {
 		return nil, 0, err
 	}
-	if !slices.Contains([]string{"", "firstSeen", "path", "code"}, o.Sort) {
+	if !slices.Contains([]string{"", "lastSeen", "firstSeen", "path", "code"}, o.Sort) {
 		return nil, 0, fmt.Errorf("cove: unknown file health order %q", o.Sort)
 	}
 	v := f.query()

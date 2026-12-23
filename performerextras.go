@@ -33,9 +33,10 @@ func (c *Client) PerformerCountries(ctx context.Context) ([]PerformerCountry, er
 }
 
 // FindPerformersAppearingWith returns one page of the performers who share
-// a video with the performer, plus the total. At most 250 a page.
+// a video with the performer, most shared videos first unless o.Sort is
+// "name" or "random", plus the total. At most 250 a page.
 func (c *Client) FindPerformersAppearingWith(ctx context.Context, id int, o ListOptions) ([]Performer, int, error) {
-	v, err := o.values(listRules{max: 250})
+	v, err := o.values(listRules{max: 250, descSorted: true})
 	if err != nil {
 		return nil, 0, err
 	}
@@ -50,9 +51,10 @@ func (c *Client) FindPerformersAppearingWith(ctx context.Context, id int, o List
 }
 
 // FindPerformerGroups returns one page of the groups the performer appears
-// in, plus the total. At most 250 a page.
+// in, by name unless o.Sort is date, created_at, updated_at or item_count,
+// plus the total. At most 250 a page.
 func (c *Client) FindPerformerGroups(ctx context.Context, id int, o ListOptions) ([]Group, int, error) {
-	v, err := o.values(listRules{max: 250})
+	v, err := o.values(listRules{max: 250, noRandom: true})
 	if err != nil {
 		return nil, 0, err
 	}

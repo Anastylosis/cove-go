@@ -28,6 +28,10 @@ Breaking since v0.7.0, with before and after in docs/upgrading-to-v1.md:
 - FindSpans without a Sort gives the spans by when their video was created, not
   updated, so that paging survives an edit.
 
+Fixed:
+- A read that was redirected to another port of the same host, or from https to
+  http, took the token along. It fails now, with the address in the error.
+
 New:
 - BulkUpdateVideos.
 - MediaFromPath, for the server paths Cove hands out, such as the lines of an

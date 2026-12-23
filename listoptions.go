@@ -27,6 +27,8 @@ type listRules struct {
 	sort           string // the order when none is asked for
 	noSort, noDesc bool
 	noQuery        bool
+	noRandom       bool
+	descSorted     bool // Desc needs a Sort: the default order ignores it
 }
 
 var entityList = listRules{max: MaxPerPage, sort: "created_at"}
@@ -44,6 +46,10 @@ func (o ListOptions) resolve(r listRules) (ListOptions, error) {
 		return o, errors.New("cove: this list has no ListOptions.Desc")
 	case r.noQuery && o.Query != "":
 		return o, errors.New("cove: this list has no ListOptions.Query")
+	case r.noRandom && (o.Seed != 0 || o.Sort == "random"):
+		return o, errors.New("cove: this list has no random order")
+	case r.descSorted && o.Desc && o.Sort == "":
+		return o, errors.New("cove: ListOptions.Desc needs a Sort here")
 	case o.Seed != 0 && o.Sort != "random":
 		return o, errors.New(`cove: ListOptions.Seed is for the Sort "random"`)
 	case o.Query != "" && strings.TrimSpace(o.Query) == "", o.Sort != "" && strings.TrimSpace(o.Sort) == "":

@@ -68,7 +68,7 @@ func (c *Client) GroupItems(ctx context.Context, groupID int) ([]GroupItem, erro
 // o.Sort is title, kind or created_at, plus the total count. o.Query looks at
 // titles.
 func (c *Client) FindGroupItems(ctx context.Context, groupID int, o ListOptions) ([]GroupItem, int, error) {
-	v, err := o.values(listRules{max: MaxPerPage})
+	v, err := o.values(listRules{max: MaxPerPage, noRandom: true})
 	if err != nil {
 		return nil, 0, err
 	}

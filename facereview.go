@@ -63,7 +63,7 @@ type FaceSupport struct {
 // first), and how many there are. Answer
 // with [Client.LinkFaces].
 func (c *Client) PerformerFaceReview(ctx context.Context, performerID int, category FaceReviewCategory, f FaceReviewFilter, o ListOptions) ([]FaceReviewItem, int, error) {
-	v, err := o.values(listRules{max: MaxPerPage})
+	v, err := o.values(listRules{max: MaxPerPage, noRandom: true, descSorted: true})
 	if err != nil {
 		return nil, 0, err
 	}
