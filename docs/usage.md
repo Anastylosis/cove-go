@@ -124,8 +124,8 @@ after a write sees the write.
 ```go
 if f := v.PrimaryFile(); f != nil { // the one Cove plays; nil without files
     fmt.Println(f.Path, f.Basename, f.Duration, f.Width, f.Height)
+    fmt.Println(f.Fingerprint("oshash"), f.Fingerprint("md5"), f.Fingerprint("phash"))
 }
-fmt.Println(f.Fingerprint("oshash"), f.Fingerprint("md5"), f.Fingerprint("phash"))
 ```
 
 Paths are as Cove sees them: inside its container (`/media/...`), not the
@@ -506,7 +506,7 @@ when the files differ and items exist; "delete" deletes them all.
 ```go
 st, err := c.StartDuplicateSearch(ctx, cove.DuplicateSearchOptions{MatchType: cove.MatchPhash, Distance: 4})
 _, err = c.WaitJob(ctx, st.JobID, time.Second)
-groups, err := c.DuplicateGroups(ctx, st.SearchID)
+groups, err := c.DuplicateGroups(ctx, st.SearchID, "") // still to resolve
 for _, g := range groups { ids := g.VideoIDs() }
 ```
 
@@ -516,7 +516,7 @@ perceptual hash within `Distance` bits (at most 16), transitively; `MatchTitle`,
 carry full videos (without fingerprints) and the keeper Cove's rules would
 pick. `DurationDiff` is the duration difference allowed, in seconds, and is
 always sent: 0 means the same length. `DuplicateGroups` returns the groups still to
-resolve; name a status (`"ignored"`, `"resolved"`, `"all"`, …) for others. Searches expire after seven days;
+resolve; name a status (`GroupIgnored`, `GroupResolved`, `GroupAny`, …) for others. Searches expire after seven days;
 `DeleteDuplicateSearch` drops one.
 
 ### Choosing keepers and resolving
@@ -769,10 +769,10 @@ rel, err := c.ResolveScrapeRelations(ctx, performerNames, tagNames, studioNames)
 
 An attempt is kept whatever happens: `Status` is `Success`, `NoMatch` (also
 for a scraper Cove does not have) or `Failure`. The zero `ScrapeAttemptApply`
-fills empty fields, merges tags, performers and URLs, replaces the studio, and
-creates what the library lacks; `CollectionModes` (`merge`, `replace`,
-`skip`), `ReplaceFields`, the `Skip…` switches and the selections change
-that. Applying an attempt without a result is a 500 from Cove.
+**writes no title, date or other single field**, not even an empty one: name them in
+`ReplaceFields`. It merges tags, performers and URLs, replaces the studio, and
+creates what the library lacks; `CollectionModes`, the `Skip…` switches and the
+selections change that. Applying an attempt without a result is a 500 from Cove.
 `ResolveScrapeRelations` says which scraped names the library already has,
 by name or alias.
 
@@ -1004,16 +1004,17 @@ scraped, err := c.PreviewPerformerScrape(ctx, id, cove.PerformerScrape{URL: page
 // look at it, edit it, then:
 p, err := c.ApplyPerformerScrape(ctx, id, *scraped, cove.ScrapeApply{
     ReplaceFields:   []string{"details"},
-    CollectionModes: map[string]cove.MetadataStrategy{"tags": cove.MetadataOverwrite},
+    CollectionModes: map[string]cove.CollectionMode{"tags": cove.CollectionReplace},
 })
-// or in one step, merging:
+// or in one step, as the zero ScrapeApply:
 p, err = c.ScrapePerformer(ctx, id, cove.PerformerScrape{Name: "Example Performer"})
 ```
 
 A scrape reads a page (`URL`) or searches by `Name`; with neither, it
-searches by the performer's name. Applying fills empty fields and merges
-URLs, aliases and tags, except where `ReplaceFields` and `CollectionModes`
-say otherwise. A scrape that finds nothing, including one with no scraper for
+searches by the performer's name. **Applying overwrites every field the result
+has**, the name included, or those in `ReplaceFields` alone, creates missing tags
+unless told to skip that, and merges URLs, aliases and tags, except where
+`CollectionModes` says otherwise. A scrape that finds nothing, including one with no scraper for
 the site, is `ErrNotFound`.
 
 ### Merging and aliases
@@ -1253,7 +1254,7 @@ found, total, err := c.FindSegments(ctx, cove.SegmentFilter{TagIDs: []int{tagID}
 
 Cove replaces a segment whole when it is changed, so `UpdateSegment` and
 `ClearSegmentFields` read it first and send it back with your changes; a change
-by someone else in between is lost. `RemoveSegmentTag` takes a tag off many
+by someone else in between is lost. `RemoveTagFromSegments` takes a tag off many
 segments and **deletes those of kind `"tag"`**, which mark nothing without it.
 `SegmentKinds` and `SegmentSources` list the values in use.
 
@@ -1360,8 +1361,8 @@ holding what the query finds now. Cove refuses item changes in a dynamic group
 
 ```go
 f, err := c.CreateCustomField(ctx, cove.CustomFieldCreate{
-    Label: "Eye shape", Type: "enum", Options: []string{"round", "almond"},
-    EntityTypes: []string{"performer"},
+    Label: "Eye shape", Type: cove.CustomFieldEnum, Options: []string{"round", "almond"},
+    EntityTypes: []cove.Kind{cove.KindPerformer}, Filterable: true,
 })
 p, err := c.UpdatePerformer(ctx, id, cove.PerformerUpdate{CustomFields: map[string]any{f.Key: "round"}})
 fields, err := c.CustomFields(ctx, cove.KindPerformer) // "" for all
@@ -1407,8 +1408,8 @@ extension applied.
 ## Saved filters
 
 ```go
-f, err := c.CreateSavedFilter(ctx, cove.SavedFilterCreate{Mode: "videos", Name: "To sort", ObjectFilter: filterJSON})
-fs, err := c.SavedFilters(ctx, "videos") // "" for every list
+f, err := c.CreateSavedFilter(ctx, cove.SavedFilterCreate{Mode: cove.FilterVideos, Name: "To sort", ObjectFilter: filterJSON})
+fs, err := c.SavedFilters(ctx, cove.FilterVideos) // "" for every list
 ```
 
 Saved filters belong to the user behind the token or login; another user's
@@ -1451,7 +1452,7 @@ all, err := c.Engagements(ctx, cove.KindVideo, 1, 2, 3)
 for every call that works across kinds.
 
 ```go
-err = c.RecordPlay(ctx, videoID)        // RemovePlay, ResetPlays
+err = c.RecordPlay(ctx, videoID)        // RemovePlay (deletes the latest session too), ResetPlays
 n, err := c.AddLike(ctx, cove.KindVideo, videoID)
 n, err = c.AddLikeAt(ctx, cove.KindVideo, videoID, when) // a past like, for an import
 err = c.RemoveLikeAt(ctx, cove.KindVideo, videoID, when) // RemoveLike, ResetLikes
@@ -1523,7 +1524,7 @@ if !st.OwnerExists {
 }
 err = c.Health(ctx)                   // 503, retryable, while the database is down
 results, err := c.Search(ctx, "example", 8) // Cove's global search box, by kind
-logs, err := c.Logs(ctx, "Warning", 100)
+logs, err := c.Logs(ctx, cove.LogWarning, 100) // of exactly this severity
 ```
 
 ### Users, roles and sharing

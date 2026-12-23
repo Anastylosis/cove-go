@@ -336,6 +336,19 @@ the registry. A negative page or size is an error.
 | `queued, jobID, err := c.ResolveDuplicates(…)` | `r, err := …`: `r.Groups`, `r.JobID` |
 | `mapped, deleted, err := c.ChangePrimaryFile(…)` | `r, err := …`: `r.Mapped`, `r.Deleted` |
 | `runID, jobID, err := c.StartFileHealth(…)` | `r, err := …`: `r.RunID`, `r.JobID` |
+| `checks, fixes, err := c.FileHealthChecks(…)` | `r, err := …`: `r.Checks`, `r.Fixes` |
+
+### Arguments that were easy to swap
+
+| v0.7 | v1.0 |
+|---|---|
+| `ReorderGroupItems(ctx, groupID, start, ids...)` | `ReorderGroupItems(ctx, groupID, ids, start)` |
+| `ReorderGroups(ctx, start, ids...)` | `ReorderGroups(ctx, ids, start)` |
+| `ReorderSubGroups(ctx, id, subIDs...)` | `ReorderSubGroups(ctx, id, subIDs)` |
+| `RemoveSegmentTag(ctx, tagID, segmentIDs...)` | `RemoveTagFromSegments(ctx, tagID, segmentIDs)` |
+| `DuplicateGroups(ctx, searchID)` | `DuplicateGroups(ctx, searchID, "")` |
+
+The ids are a slice.
 
 ### `PlaybackReport.PositionSec` is a pointer
 
@@ -350,6 +363,53 @@ r.PositionSec = nil
 
 A report that said nothing used to send the user back to the start.
 
+### Custom fields
+
+`CustomField.Type` is a `CustomFieldType` and `EntityTypes` a `[]Kind`:
+
+```go
+// v0.7
+cove.CustomFieldCreate{Label: "Eye shape", Type: "enum", EntityTypes: []string{"performer"}}
+// v1.0
+cove.CustomFieldCreate{Label: "Eye shape", Type: cove.CustomFieldEnum, EntityTypes: []cove.Kind{cove.KindPerformer}, Filterable: true}
+```
+
+**Behaviour.** `Filterable` is always sent. Left out, Cove took it as true, so a new field
+was filterable whatever you said, and `ReplaceCustomFields` made every field so. A type or
+kind Cove does not know is refused: it made a text field, or dropped the kind.
+
+### Applying a scrape
+
+- `ScrapeApply.CreateMissingTags` is now `SkipCreatingTags`. Cove creates them unless told
+  not to, and `CreateMissingTags: false` was never sent.
+- `ScrapeApply.ReplaceFields` set to an empty list writes no field. It was dropped, and
+  **without it Cove overwrites every field the result has**, the name included.
+- `CollectionModes` of `ScrapeApply` and `ScrapeAttemptApply` map to a `CollectionMode`
+  (`CollectionMerge`, `CollectionReplace`, `CollectionSkip`), in place of a
+  `MetadataStrategy` and a `string`.
+- `ScrapeSelection.Action` is a `SelectionAction`, `EntityOverride.Action` an
+  `OverrideAction`. An unknown one is refused.
+
+### More is refused
+
+**Behaviour.** From v1.0.0 these give an error, where Cove did something else and reported
+success: a content rule without a scope value unless its scope is all, an access override
+without an entity id, a path of nothing but white space of any kind, an update window that
+is not two times such as `03:00-05:00`, a fingerprint sync without a source, and more than
+50,000 issues for one fix.
+
+### Numbers in settings
+
+`PluginConfig` and `UIPreferences` give numbers as `json.Number`, not `float64`, which rounds
+large ones on their way back.
+
+### `Logs` takes one severity
+
+**Behaviour.** `Logs` gives the lines of exactly the severity asked for, as Cove always did,
+not those above it. Its names are the ones of `SetLogLevel`: `cove.LogInfo` where the log
+says `Information`, `cove.LogTrace` for `Verbose` and `cove.LogCritical` for `Fatal`, in
+`LogEntry.Level` too. The log's own names are refused.
+
 ### Redirects stay on the server
 
 **Behaviour.** From v1.0.0 a read redirected to another port, or from https to http, fails
@@ -359,7 +419,8 @@ usual ports is still followed.
 ### More fixed values have types
 
 `Gender` and `Circumcised` of a performer, `VRProjection`, `VRStereoMode`,
-`AuditOutcome`, `RegistryType`, `UpdateChannel` and `AutoUpdate`, with constants.
+`AuditOutcome`, `RegistryType`, `UpdateChannel`, `AutoUpdate`, `DuplicateGroupStatus`,
+`FilterMode` and `LogSeverity`, with constants.
 Literals still compile; a `string` needs converting, such as `cove.Gender(s)`. A gender or
 circumcision Cove does not know is refused: Cove emptied the field and reported success.
 Other sources spell them their own way (`NON_BINARY`), so map them first: scraped

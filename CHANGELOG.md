@@ -16,19 +16,46 @@ Breaking since v0.7.0, with before and after in docs/upgrading-to-v1.md:
   Cove has them. GroupItemQuery is gone, and the search and order fields of some
   filters moved there. A page larger than the list gives is refused, and without
   a size you get the largest one everywhere.
-- SelectDuplicateKeepers, ResolveDuplicates, ChangePrimaryFile and
-  StartFileHealth return a struct.
+- SelectDuplicateKeepers, ResolveDuplicates, ChangePrimaryFile, StartFileHealth
+  and FileHealthChecks return a struct.
+- ReorderGroups, ReorderGroupItems, ReorderSubGroups and RemoveTagFromSegments
+  (was RemoveSegmentTag) take their ids as a slice, and DuplicateGroups always
+  takes a status: swapped arguments compiled before.
 - PlaybackReport.PositionSec is a pointer: nil leaves the resume time, where a
   report that said nothing used to reset it.
 - Gender, Circumcised, VRProjection, VRStereoMode, AuditOutcome, RegistryType,
-  UpdateChannel and AutoUpdate are types with constants. A gender or
+  UpdateChannel, AutoUpdate, DuplicateGroupStatus, FilterMode and LogSeverity
+  are types with constants. A gender or
   circumcision Cove does not know is refused; it emptied the field before.
 - A bulk update that both sets and clears a field is refused, and so is an empty,
   non-nil KeeperSelection.GroupIDs, which used to mean every group.
+- CustomField.EntityTypes is a []Kind and its Type a CustomFieldType; unknown
+  ones are refused, and Filterable is always sent.
+- ScrapeApply.CreateMissingTags is SkipCreatingTags, and the modes and actions of
+  applying a scrape or an import have types.
+- PluginConfig and UIPreferences give numbers as json.Number.
 - FindSpans without a Sort gives the spans by when their video was created, not
   updated, so that paging survives an edit.
 
 Fixed:
+- A path of white space that is not plain spaces, such as a lone non-breaking one,
+  passed for StartClean, StartScan and StartGenerate, and Cove took it for the
+  whole library.
+- ReplaceCustomFields made every field filterable, and CreateCustomField could not
+  make one that is not.
+- An empty, non-nil ScrapeApply.ReplaceFields overwrote every field, and missing
+  tags were created whatever CreateMissingTags said.
+- UpdateGroupItem left an item where it was when its new Position was the number
+  Cove had stored for it.
+- ScrapeVideoURL gives ErrNotFound again when the scrapers read nothing.
+- A content rule without a scope value, an access override without an entity and an
+  update window Cove does not take are refused; Cove saved them to no effect.
+- The documentation of applying a scrape said fields are filled where empty. They
+  are overwritten (ScrapeApply) or left alone (ScrapeAttemptApply). RemovePlay
+  deletes the latest watching session too, and deleting a performer's image the
+  scraped one: both are documented now.
+- Logs found nothing for "Info", "Trace" or "Critical", the names SetLogLevel
+  takes, and its documentation promised the levels above as well.
 - A read that was redirected to another port of the same host, or from https to
   http, took the token along. It fails now, with the address in the error.
 
