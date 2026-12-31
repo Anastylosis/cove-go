@@ -1,8 +1,9 @@
 # cove-go
 
 [![CI](https://github.com/Anastylosis/cove-go/actions/workflows/ci.yml/badge.svg)](https://github.com/Anastylosis/cove-go/actions/workflows/ci.yml)
+[![codecov](https://codecov.io/gh/Anastylosis/cove-go/branch/master/graph/badge.svg)](https://codecov.io/gh/Anastylosis/cove-go)
 [![Go Reference](https://pkg.go.dev/badge/github.com/Anastylosis/cove-go.svg)](https://pkg.go.dev/github.com/Anastylosis/cove-go)
-[![Go Report Card](https://goreportcard.com/badge/github.com/Anastylosis/cove-go)](https://goreportcard.com/report/github.com/Anastylosis/cove-go)
+[![Release](https://img.shields.io/github/v/release/Anastylosis/cove-go)](https://github.com/Anastylosis/cove-go/releases/latest)
 
 A Go client for the REST API of a running [Cove](https://yourcove.net) server.
 
@@ -188,29 +189,10 @@ the server, so concurrent edits survive. URLs have no such operation:
   OpenAPI document is silent
 - [docs/upgrading-to-v1.md](docs/upgrading-to-v1.md): every breaking change
   on the way to v1, with the code before and after
-- [docs/testing.md](docs/testing.md): how requests are checked against
+- [docs/testing.md](docs/testing.md): the tests, and how requests are checked against
   Cove's OpenAPI document
 - [CONTRIBUTING.md](CONTRIBUTING.md): tests, the dev rig, bumping Cove,
   cutting a release
-
-## Tests
-
-`go test ./...` needs no network: every unit test drives an `httptest` stub,
-and CI enforces that nothing reaches out. Every request the tests send is
-validated against Cove's OpenAPI document; see
-[docs/testing.md](docs/testing.md).
-
-Two live suites run against a real Cove: a read-only one, safe against any
-server, and one that writes, which refuses to run anywhere but the
-disposable rig in `dev/`. On every push, CI builds the rig from the pinned
-Cove image and generated clips and runs both; locally the same three
-commands do it:
-
-```sh
-dev/make-media.sh   # two generated clips
-dev/reset.sh        # Cove 1.9.0 on :5074: owner, libraries, token, scan
-dev/test.sh         # both suites
-```
 
 ## Status
 
@@ -224,5 +206,5 @@ latest minor release gets fixes; see [SECURITY.md](SECURITY.md).
 
 ## License
 
-MIT. The OpenAPI document in `openapi/` is Cove's, under AGPL-3.0; it is
+MIT, see [LICENSE](LICENSE). The OpenAPI document in `openapi/` is Cove's, under AGPL-3.0; it is
 not part of the module download (see [openapi/README.md](openapi/README.md)).
